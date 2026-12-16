@@ -1,6 +1,6 @@
 # Nightjar preflight — 2026-12-16 UTC (Dec 17 IST)
 
-**Not ready for an unattended shift.** The workflow resume probe and Python tool checks passed. The one headless request reached Google, but the configured model had zero free-tier quota. No successful Gemini response was obtained.
+**Not ready for an unattended shift.** Both pinned Gemini models answered through Omega. Headless Tirion called SonarQube without an approval prompt and received `NONE` (not a pass). The one-request cap stopped the turn before a final answer, so Tirion exited **1**. The workflow resume probe and Python tool checks passed; the full Fixer run and passing gates remain unverified.
 
 **VERIFIED** means the named command, declaration or service documentation supports the specific claim. **DIFFERENT/MISSING** marks a mismatch, failure or missing live evidence. A CLI help entry is not proof of a remote operation. **PENDING** means the live check or end-to-end result remains unverified for the reason given below. Local package probes used a temporary directory outside both repositories, not an official run. No project scaffold, target changes or run logs were created.
 
@@ -65,16 +65,23 @@ resume(workflow: AgentWorkflow, input: AgentWorkflowRunInput,
 
 ### Gemini in Omega
 
-**VERIFIED — local routing, not inference.** Use **`google:gemini-4-neon`** for the same base model as this machine's nightly Tirion profile. `gemini:gemini-4-neon` also resolved. The direct Google route uses `https://generativelanguage.googleapis.com/v1beta/openai`, reading `GEMINI_API_KEY` (alias `GOOGLE_API_KEY`). `models.js:5504–5505,5633–5670` and `framework.d.ts:154–161` distinguish the provider ID from the underlying model name. With no providers supplied, `runAgent` can infer a provider; for an explicit runtime the tested registration pattern is:
+**VERIFIED — live inference.** `tirion providers show google --json` listed the exact IDs below. For each, `@future-agi/omega-core` 1.4.2 used `createProviderFromModel` with `GEMINI_API_KEY` parsed from `.env`, `retry: false` and `totalTimeoutMs: 45000`. Each `provider.generate` call sent `Reply with exactly OK.` with no tools. A fetch guard checked the outgoing model ID and allowed only one POST per model, with no redirects.
+
+| Google model ID | Omega provider ID | Requests | HTTP | Reply |
+|---|---|---:|---:|---|
+| `gemini-3.8-flash` | `google:gemini-3.8-flash` | 1 | 200 | `OK` |
+| `gemini-3.5-flash-lite` | `google:gemini-3.5-flash-lite` | 1 | 200 | `OK` |
+
+**VERIFIED — routing.** The direct Google route uses `https://generativelanguage.googleapis.com/v1beta/openai`. The full `google:` ID selects the provider; only the bare model ID goes on the wire (`models.js:5504–5505,5540–5565`, `models.d.ts:1737–1787,1808–1815`, `types.d.ts:309–323,638–639`). For an explicit runtime, the registration pattern is:
 
 ```ts
-const model = "google:gemini-4-neon";
+const model = "google:gemini-3.8-flash"; // Detective
 const providers = new ProviderRegistry().register(createProviderFromModel(model));
 const runtime = new OmegaRuntime({ providers, tools: new ToolRegistry() });
 // Use the same model string in agent({ name, instructions, model }).
 ```
 
-The offline probe passed `{env: {}}` to `createProviderFromModel` and asserted `runtime.providers.get(spec.model) === provider` for both prefixes. **DIFFERENT/MISSING:** neither key variable was set in the shell or `.env`; Tirion's saved credential is not evidence of Omega authentication. This model is **not** a working free-tier recommendation; see the Google response below.
+The earlier offline probe used `{env: {}}` and checked `runtime.providers.get(spec.model) === provider`. The live checks above exercised the providers directly, not the entire agent workflow.
 
 ### Cookbook cross-check
 
@@ -111,25 +118,27 @@ The offline probe passed `{env: {}}` to `createProviderFromModel` and asserted `
 | VERIFIED | 75 | Provider connection lost after retries. Inspect `exit_classification` (`connection_lost`, or even `cancelled` for a cancelled run) and reconcile completed work before retrying. |
 | VERIFIED | 130 / 143 | SIGINT / SIGTERM respectively; run timeout or update termination also gives 143. |
 
-**DIFFERENT/MISSING — Vortex.** `tirion vortex status` exited **1**: disabled in this folder's settings, with no project, folder or connection. This does **not** establish a plan restriction. Do not claim Guide/Verify/Solve ran. Keep the independent PR gate mandatory.
+### Vortex
 
-### One headless Google request
+**Unavailable.** The Tirion maintainer confirmed in `tirioncode/tirion` discussion #4 that Vortex is a paid add-on. The earlier `tirion vortex status` check exited **1** (disabled, no connection). **Use Vortex** stays off; set no `TIRION_VORTEX_*` variables. Guide, Verify and Solve did not run. The independent SonarQube PR gate remains mandatory.
 
-**VERIFIED — selection.** `tirion providers list` showed `google` (OK), distinct from `chatgpt (openai_codex)`. `tirion providers show google` identified Google Gemini API and listed `gemini-4-neon`. `tirion config show roles.build` and `tirion config show model_profiles.gpt-6-3-astra.provider_profile` confirmed the default Build route is ChatGPT. `tirion config show model_profiles.gemini-night.provider_profile` and `.base_model` resolved **`google`** and **`gemini-4-neon`**. `gemini-night` is a *model* profile, not the provider name. Leave the default for interactive work only.
+### Headless Google request — SonarQube gate
 
-**DIFFERENT/MISSING — environment alone is not a routing lock.** With the two variables below, `tirion config show model.provider` returned `google` from the environment, but `tirion config show routing.enabled` still returned `on`. With the matching `--build-provider-profile google --build-base-model gemini-4-neon` flags the latter returned `off` (CLI). Pin both for unattended Build and disallow unverified alternate routes. The flags take precedence. No saved settings were changed.
+**VERIFIED — selection.** `tirion config show model_profiles.gemini-night.provider_profile` and `.base_model` resolved to `google` and `gemini-3.5-flash-lite` (Gemini 3.5 Flash Lite). `gemini-night` is the model profile, not the provider name. The earlier routing check found `routing.enabled` stayed `on` with `TIRION_BUILD_PROVIDER_PROFILE` and `TIRION_BUILD_BASE_MODEL` alone; the matching CLI flags turned it `off`.
 
-The single probe used an empty temporary directory (`$probe`) and additional test-only restrictions. No tools, persistent session or ChatGPT fallback were requested:
+The probe supplied `GEMINI_API_KEY` and `SONARQUBE_TOKEN` from `.env` to the child process. It used the user-level MCP server, **without `--allow-network` or `--mcp-config`**. Per `tirion --help` and the bundled `automate/headless-details.md`, `--allow-tool` limits tool visibility; it does not grant permission.
 
 ```sh
-export TIRION_BUILD_PROVIDER_PROFILE=google TIRION_BUILD_BASE_MODEL=gemini-4-neon
-printf '%s\n' 'Say hello.' | tirion --prompt - --format result-json --mode build -C "$probe" \
-  --prompt-permission-mode fail-on-ask --timeout 90 --max-model-requests 1 \
-  --build-provider-profile "$TIRION_BUILD_PROVIDER_PROFILE" --build-base-model "$TIRION_BUILD_BASE_MODEL" \
-  --ephemeral --no-memory-auto-save --no-subagents --deny-tool '*'
+tirion --prompt 'Call get_project_quality_gate_status for project goodchanges_nightjar and report the status.' \
+  --mode build --build-provider-profile google --build-base-model gemini-3.5-flash-lite \
+  --prompt-permission-mode fail-on-ask --max-model-requests 1 --timeout 90 \
+  --format jsonl --verbose --ephemeral --no-memory-auto-save --no-subagents \
+  --allow-tool mcp__sonarqube_ci__get_project_quality_gate_status
 ```
 
-**VERIFIED — route; DIFFERENT/MISSING — successful greeting.** Parsed stdout contained `provider: google`, `configured_model: gemini-4-neon`, `exit_code: 1`, `exit_classification: failure`. The process also exited 1, with no tool calls. Google returned `RESOURCE_EXHAUSTED`: the free-tier input-token and request limits per minute and per day were **0** for this model. This was not exit 75. No second prompt was sent. A profile marked OK proves neither quota nor a working generation. Select a Google model with actual nonzero quota and repeat the one-request preflight before relying on the Fixer. Do not retry a zero allowance in a loop.
+**VERIFIED — tool call.** The JSONL header confirmed `google` / `gemini-3.5-flash-lite` and `fail-on-ask`. `tool_call_started` named `goodchanges_nightjar`; `tool_call_completed` reported `Success` from `sonarqube_ci` **without an approval prompt**. The gate returned **`NONE`**, not a pass.
+
+**DIFFERENT/MISSING — final answer.** Tirion exited **1** (`run_outcome: incomplete`). The CLI reported the model-request limit after the tool returned. There was no second model request to summarize the result and no final answer. This differs from the earlier `gemini-4-neon` greeting, which exited 1 before any tool call because Google returned `RESOURCE_EXHAUSTED` (zero free-tier quota).
 
 ## 3. Python tooling
 
@@ -155,6 +164,17 @@ detect-test-pollution (--fuzz | --failing-test NODEID) (--tests PATH | --testids
 **DIFFERENT/MISSING — bounded runs and order.** Installed `detect_test_pollution.py:20–25,110–145,149–195,198–246,249–291` disables `randomly` internally, removes the victim and appends it after the candidate list. Pass the observed prefix **including** the victim, not later tests. There is no CLI seed, iteration bound or timeout; `--fuzz` loops until failure. Bound the process externally. Its printed fuzz suggestion can say `--testids-filename`; the parser actually accepts `--testids-file`. No polluter was fabricated or identified and no unbounded fuzz run was started.
 
 ## 4. SonarQube Cloud
+
+### SonarQube MCP
+
+**VERIFIED — user-level configuration.** In Tirion's `user-settings.toml`, `[mcp.servers.sonarqube_ci]` is enabled and required (`required = true`). It uses HTTP transport at `https://api.sonarcloud.io/mcp`, header `SONARQUBE_ORG: goodchanges` and `bearer_token_env_var = "SONARQUBE_TOKEN"`. This binding is separate from `SONAR_TOKEN` used for the earlier Web API checks.
+
+| `enabled_tools` | Matching `[permissions]` allow rule |
+|---|---|
+| `get_project_quality_gate_status` | `MCP(mcp__sonarqube_ci__get_project_quality_gate_status)` |
+| `search_sonar_issues_in_projects` | `MCP(mcp__sonarqube_ci__search_sonar_issues_in_projects)` |
+
+Only these two read tools are enabled. `change_*` tools are deliberately not enabled. The headless check in §2 exercised only the gate tool, not issue search.
 
 ### Live checks — organization `goodchanges`
 
@@ -230,10 +250,8 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 
 | Status | What still needs proof | Why it is not verified in Prompt 0 |
 |---|---|---|
-| PENDING | Live Omega Gemini inference | Neither Google key variable was available to Omega. The local provider probe verified routing only. |
-| PENDING | A successful Gemini-only Tirion turn and an end-to-end Fixer run | The single allowed greeting reached Google but failed with zero free-tier quota. The Omega subagent probes used local commands, not the Fixer. |
-| PENDING | Vortex Guide, Verify and Solve | `tirion vortex status` reported disabled and no connected project. Plan eligibility was not tested. |
-| PENDING | Induced Tirion timeout, signal, permission and connection-loss behavior | The exit contract was checked in the installed help and guides. The one live prompt exercised a provider failure, not every failure path. |
+| PENDING | A complete Gemini-only Tirion turn and an end-to-end Fixer run | The gate tool succeeded, but the one-request cap prevented a final answer. No fix was attempted. |
+| PENDING | Induced Tirion timeout, signal, permission and connection-loss behavior | The exit contract was checked in the installed help and guides. An allowed MCP call does not test a forced approval failure. |
 | PENDING | Durable recovery of a full shift, budgets and external effects | The four recipes were source references. Local probes exercised JSON checkpoint resume and in-memory supervision, not a persistent worker, process kill or restart against a Nightjar ledger. Those require implementation and a separate rehearsal. |
 | PENDING | Target-suite replay, actual polluter isolation and fix stability | The fresh venv used passing controls only. No target flake or fix was supplied, and unbounded fuzzing was not started. |
 | PENDING | Passing main gates, exact-analysis CI correlation and populated gate metrics | Both projects had one analysis but returned `NONE` and no gate measures. No scanner job was run. Nightjar had no file component for a file-level query. |
@@ -244,8 +262,19 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 
 - **Holds:** Omega's workflow/checkpoint and CLI subagent patterns, the pytest flags, file-scoped Sonar issues and fork-scoped PR discovery. Keep them; persist ordered test IDs and a separate idempotency ledger.
 - **Different:** `spendBudget` is a runtime option, and Tirion caps requests per turn. Track a separate persistent nightly request budget. Reconcile prior work even after exit 75.
-- **Blocked:** Google accepted the route but rejected the request for zero quota. Use a quota-enabled Google model, supply Omega's own key securely, pin the route and verify a successful preflight. No ChatGPT fallback.
-- **Pending:** Vortex is off, both main gates read `NONE`, and there is no PR. Keep the existing gate, use one analysis method per project and require `OK` for the intended revision before considering a merge. Verify PR creation and a positive JSON view only on a real fix.
+- **Pending:** Both main gates read `NONE`, and there is no PR. Keep the existing gate, use one analysis method per project and require `OK` for the intended revision before considering a merge. Verify PR creation and a positive JSON view only on a real fix.
+
+### Model decision
+
+Pin each role to its listed model. **No runtime fallback** to another model or provider.
+
+| Role | Model | Pinned route | RPM | TPM | RPD |
+|---|---|---|---:|---:|---:|
+| Fixer (Tirion) | Gemini 3.5 Flash Lite | `gemini-night` → `google` / `gemini-3.5-flash-lite` | 15 | 250K | 500 |
+| Detective (Omega) | Gemini 3.8 Flash | `google:gemini-3.8-flash` | 5 | 250K | 20 |
+| Reporter (Omega) | Gemini 3.5 Flash Lite | `google:gemini-3.5-flash-lite` | 15 | 250K | 500 |
+
+Daily request limits reset at **midnight Pacific (1:30 PM IST during the December shift)**. RPM and TPM are per-minute limits. These are planning limits, not measurements from the single-request checks.
 
 ## Appendix: installed Omega export inventory
 
