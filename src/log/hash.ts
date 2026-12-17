@@ -15,6 +15,11 @@ export function canonicalJson(value: unknown): string {
     throw new TypeError('Expected plain JSON data');
   }
   const record = value as Record<string, unknown>;
-  const pairs = Object.keys(record).sort().map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`);
+  // The hash format orders UTF-16 code units, independent of the machine's locale.
+  const keys = Object.keys(record).sort((a, b) => {
+    if (a === b) return 0;
+    return a < b ? -1 : 1;
+  });
+  const pairs = keys.map(key => `${JSON.stringify(key)}:${canonicalJson(record[key])}`);
   return `{${pairs.join(',')}}`;
 }

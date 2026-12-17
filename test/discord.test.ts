@@ -83,6 +83,27 @@ test('the run continues on a pending webhook, and a late failure is logged witho
   expect(print).toHaveBeenLastCalledWith(expect.stringContaining('not proof'));
 });
 
+test('the end witness includes model interruption and a late result cannot change it while posting', async () => {
+  const root = workspace({ discordWitness: true });
+  const night = new Night(root, nightId);
+  const work = Promise.withResolvers<string>();
+  const post = Promise.withResolvers<Response>();
+  send.mockReturnValueOnce(post.promise);
+  const result = night.runStep('summary', 'reporter', () => work.promise);
+  const print = vi.fn();
+  night.finish(print);
+  const head = night.ledger.head;
+  expect(head.count).toBe(2);
+  expect(JSON.parse(String(send.mock.calls[0]![1]?.body))).toEqual({ content: JSON.stringify(head) });
+  work.resolve('too late');
+  await expect(result).resolves.toEqual({ status: 'interrupted' });
+  post.resolve(new Response(null, { status: 204 }));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(print).toHaveBeenCalledOnce();
+  expect(print).toHaveBeenCalledWith(expect.stringContaining(head.lastHash));
+  expect(JSON.parse(mirror(root, 'HEAD.json'))).toEqual(head);
+});
+
 test('a stalled hourly request cannot hold up the final snapshot or change it later', async () => {
   const root = workspace();
   const ledger = writer(root);

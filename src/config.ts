@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 const text = z.string().trim().min(1).refine(value => !value.includes('\0'));
 const positive = z.int().positive();
+const flash = 'gemini-3.8-flash';
+const lite = 'gemini-3.5-flash-lite';
 
 function validTimezone(timeZone: string): boolean {
   try {
@@ -28,8 +30,17 @@ export const configSchema = z.strictObject({
   autoMerge: z.boolean().default(false),
   discordWitness: z.boolean().default(false),
   budgets: z.strictObject({
-    maxGeminiRequestsPerNight: z.int().nonnegative(),
-    tirionMaxModelRequests: z.int().nonnegative(),
+    models: z.strictObject({
+      detective: z.literal(flash).default(flash),
+      fixer: z.literal(lite).default(lite),
+      reporter: z.literal(lite).default(lite),
+    }).prefault({}),
+    pools: z.strictObject({
+      [flash]: z.int().min(0).max(15).default(15),
+      [lite]: z.int().min(0).max(450).default(450),
+    }).prefault({}),
+    maxAttemptsPerWorkKey: positive.default(3),
+    tirionMaxModelRequests: z.int().min(2),
     tirionTimeoutSec: positive,
   }),
 });

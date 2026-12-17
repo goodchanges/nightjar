@@ -4,7 +4,7 @@ import { Ledger } from '../../src/state/ledger.ts';
 let ledger: Ledger;
 process.stdin.once('data', () => {
   try {
-    ledger = new Ledger(process.cwd(), 'writer-test');
+    ledger = new Ledger(process.cwd(), 'writer-test', 'UTC');
     process.stdout.write('holding\n');
   } catch (error) {
     const busy = error instanceof Error && error.message === 'another Nightjar is running';

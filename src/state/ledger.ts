@@ -3,9 +3,11 @@ import type Database from 'better-sqlite3';
 import type { Config } from '../config.ts';
 import type { Head, Observation } from '../log/events.ts';
 import { RunLog, type CommitHooks } from '../log/runlog.ts';
-import { reserveModel, type Grant, type ModelStep } from './budget.ts';
+import {
+  interruptModels, reserveModel, settleModel, type ModelStep, type Reservation, type Settlement, type SettlementResult,
+} from './budget.ts';
 import { openState } from './database.ts';
-import { begin, complete, type Iteration, type IterationKey, type TestResult } from './iterations.ts';
+import { begin, complete, type Iteration, type IterationAgent, type IterationKey, type TestResult } from './iterations.ts';
 
 export type WitnessSlot = number | 'end';
 
@@ -16,13 +18,14 @@ export class Ledger {
   readonly #log: RunLog;
   readonly #nightId: string;
 
-  constructor(root: string, nightId: string) {
+  constructor(root: string, nightId: string, timezone: string) {
     this.#nightId = nightId;
     const { db, lock } = openState(root, nightId);
     this.#db = db;
     this.#lock = lock;
     try {
-      this.#log = new RunLog(db, join(root, 'runs', nightId));
+      this.#log = new RunLog(db, join(root, 'runs', nightId), timezone);
+      this.interruptModels();
     } catch (error) {
       this.close();
       throw error;
@@ -39,18 +42,29 @@ export class Ledger {
   }
 
   /** Undefined means already committed: do not start a subprocess in that case. */
-  beginIteration(key: IterationKey): Iteration | undefined {
-    return this.#log.transaction(emit => begin(this.#db, this.#nightId, key, emit));
+  beginIteration(key: IterationKey, agent: IterationAgent): Iteration | undefined {
+    return this.#log.transaction(emit => begin(this.#db, this.#nightId, key, agent, emit));
   }
 
   completeIteration(
-    id: number, results: readonly TestResult[], options: CommitHooks & { junitPath?: string } = {},
+    id: number, results: readonly TestResult[], options: CommitHooks & { agent: IterationAgent; junitPath?: string },
   ): boolean {
-    return this.#log.transaction(emit => complete(this.#db, id, results, options.junitPath, emit), options);
+    return this.#log.transaction(emit => complete(this.#db, id, results, options, emit), options);
   }
 
-  reserveModel(stepIndex: number, role: ModelStep, budgets: Config['budgets']): Grant | undefined {
-    return this.#log.transaction(emit => reserveModel(this.#db, this.#nightId, stepIndex, role, budgets, emit));
+  interruptModels(): void {
+    this.#log.transaction(emit => interruptModels(this.#db, emit));
+  }
+
+  reserveModel(role: ModelStep, workKey: string, budgets: Config['budgets']): Reservation {
+    return this.#log.transaction(emit => reserveModel(this.#db, role, workKey, budgets, emit));
+  }
+
+  settleModel(role: ModelStep, workKey: string, attempt: number, outcome: Settlement): SettlementResult {
+    const settled = this.#log.transaction(emit => settleModel(this.#db, role, workKey, attempt, outcome, emit));
+    // Propagate encoding errors only after the failure and its event have committed.
+    if ('error' in settled) throw settled.error;
+    return settled;
   }
 
   claimWitness(slot: WitnessSlot): Head | undefined {

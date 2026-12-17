@@ -5,7 +5,7 @@ import { configSchema, loadConfig } from '../src/config.ts';
 import { Night } from '../src/night.ts';
 import { config, mirror, nightId, query, workspace } from './helpers.ts';
 
-test('loads shift defaults without guessing a timezone or free-tier caps', () => {
+test('loads shift defaults and keeps explicitly lowered pool caps', () => {
   const root = workspace();
   expect(loadConfig(join(root, 'nightjar.config.json'))).toEqual({
     ...config, surveyIterations: 150, isolationRepeats: 50, verifyRepeats: 200,
@@ -14,13 +14,31 @@ test('loads shift defaults without guessing a timezone or free-tier caps', () =>
   expect(configSchema.parse({ ...config, autoMerge: true, shiftEnd: '23:59' }).autoMerge).toBe(true);
 });
 
+test('pins each role, defaults to three attempts and caps each model pool once', () => {
+  const budgets = { tirionMaxModelRequests: 2, tirionTimeoutSec: 1800 };
+  expect(configSchema.parse({ ...config, budgets }).budgets).toEqual({
+    ...budgets, maxAttemptsPerWorkKey: 3,
+    models: { detective: 'gemini-3.8-flash', fixer: 'gemini-3.5-flash-lite', reporter: 'gemini-3.5-flash-lite' },
+    pools: { 'gemini-3.8-flash': 15, 'gemini-3.5-flash-lite': 450 },
+  });
+});
+
 test.each([
   { timezone: 'not/a/zone' }, { shiftEnd: '24:00' }, { shiftEnd: '07:60' },
   { baseBranch: '  ' }, { forkRemote: '' }, { targetRepoPath: 'invalid\0path' },
   { targetTestPath: null }, { autoMerge: 'false' }, { surveyIterations: 0 },
   { isolationRepeats: -1 }, { verifyRepeats: 1.5 }, { maxGateRounds: -1 },
   { budgets: { ...config.budgets, tirionTimeoutSec: 0 } },
-  { budgets: { ...config.budgets, maxGeminiRequestsPerNight: -1 } },
+  { budgets: { ...config.budgets, maxGeminiRequestsPerNight: 3 } },
+  { budgets: { ...config.budgets, maxAttemptsPerWorkKey: 0 } },
+  { budgets: { ...config.budgets, maxAttemptsPerWorkKey: 1.5 } },
+  { budgets: { ...config.budgets, tirionMaxModelRequests: 0 } },
+  { budgets: { ...config.budgets, tirionMaxModelRequests: 1 } },
+  { budgets: { ...config.budgets, pools: { 'gemini-3.8-flash': 16 } } },
+  { budgets: { ...config.budgets, pools: { 'gemini-3.5-flash-lite': 451 } } },
+  { budgets: { ...config.budgets, pools: { 'gemini-3.8-flash': -1 } } },
+  { budgets: { ...config.budgets, models: { ...config.budgets.models, reporter: 'gemini-3.8-flash' } } },
+  { budgets: { ...config.budgets, models: { ...config.budgets.models, detective: 'fallback' } } },
   { budgets: { ...config.budgets, maxUsd: 1 } }, { budgets: undefined },
 ])('rejects invalid config %j', override => {
   expect(configSchema.safeParse({ ...config, ...override }).success).toBe(false);
@@ -37,21 +55,30 @@ test('config errors name fields but never include input text', () => {
 test('applies per-turn and nightly limits durably while survey and patrol continue', () => {
   const root = workspace();
   const first = new Night(root, nightId);
-  expect(first.runStep(1, 'fixer', grant => grant)).toEqual({ maxModelRequests: 2, timeoutSec: 1800 });
+  const result = { status: 'done', result: 'patched' };
+  expect(first.runStep('test_a:round-1', 'fixer', grant => {
+    expect(grant).toMatchObject({ maxModelRequests: 2, timeoutSec: 1800, attempt: 1 });
+    return 'patched';
+  })).toEqual(result);
   const print = vi.fn();
   first.finish(print);
   const resumed = new Night(root, nightId);
   const forbidden = vi.fn();
-  resumed.runStep(1, 'fixer', forbidden);
-  expect(resumed.runStep(2, 'fixer', grant => grant.maxModelRequests)).toBe(1);
-  for (const [index, role] of (['detective', 'reporter', 'fixer'] as const).entries()) {
-    resumed.runStep(3 + index, role, forbidden);
+  expect(resumed.runStep('test_a:round-1', 'fixer', forbidden)).toEqual(result);
+  expect(resumed.runStep('test_a:round-2', 'fixer', forbidden)).toEqual({ status: 'budget-reached' });
+  expect(resumed.runStep('summary', 'reporter', grant => grant.model))
+    .toEqual({ status: 'done', result: 'gemini-3.5-flash-lite' });
+  expect(resumed.runStep('test_b', 'detective', grant => grant.model))
+    .toEqual({ status: 'done', result: 'gemini-3.8-flash' });
+  for (const role of ['detective', 'reporter', 'fixer'] as const) {
+    expect(resumed.runStep('other', role, forbidden)).toEqual({ status: 'budget-reached' });
   }
   expect(forbidden).not.toHaveBeenCalled();
   expect(resumed.runStep(20, 'survey', () => 'survey')).toBe('survey');
   expect(resumed.runStep(21, 'patrol', () => 'patrol')).toBe('patrol');
-  expect(query(root, "SELECT name FROM steps WHERE status = 'budget reached' ORDER BY name"))
-    .toEqual([{ name: 'detective' }, { name: 'fixer' }, { name: 'reporter' }]);
+  expect(query(root, 'SELECT * FROM steps')).toEqual([]);
+  expect(query(root, "SELECT agent FROM events WHERE event = 'budget.reached' ORDER BY seq"))
+    .toEqual(['fixer', 'detective', 'reporter', 'fixer'].map(agent => ({ agent })));
   expect(mirror(root, 'run.log')).toContain('budget reached');
   const head = resumed.ledger.head;
   resumed.finish(print);
@@ -62,21 +89,22 @@ test('applies per-turn and nightly limits durably while survey and patrol contin
 });
 
 test('a zero nightly cap never dispatches even the first model call', () => {
-  const root = workspace({ budgets: { ...config.budgets, maxGeminiRequestsPerNight: 0 } });
+  const pools = { 'gemini-3.8-flash': 0, 'gemini-3.5-flash-lite': 0 };
+  const root = workspace({ budgets: { ...config.budgets, pools } });
   const night = new Night(root, nightId);
   const work = vi.fn();
-  night.runStep(1, 'detective', work);
-  night.runStep(2, 'fixer', work);
+  night.runStep('one', 'detective', work);
+  night.runStep('two', 'fixer', work);
   expect(work).not.toHaveBeenCalled();
   expect(query(root, 'SELECT * FROM side_effects')).toEqual([]);
-  expect(mirror(root, 'run.log')).toMatch(/detective: budget reached\n.*fixer: budget reached/);
+  expect(mirror(root, 'run.log')).toMatch(/detective: budget reached.*\n.*fixer: budget reached/);
   night.finish(vi.fn());
 });
 
-test('zero Tirion allowance does not consume independent Gemini requests', () => {
-  const root = workspace({ budgets: { ...config.budgets, tirionMaxModelRequests: 0 } });
-  const night = new Night(root, nightId);
-  expect(night.runStep(0, 'fixer', () => 'ran')).toBeUndefined();
-  expect(night.runStep(1, 'detective', grant => grant)).toEqual({ maxModelRequests: 1 });
+test('one exhausted Detective pool cannot prevent a full Fixer turn', () => {
+  const night = new Night(workspace(), nightId);
+  expect(night.runStep('one', 'detective', grant => grant.maxModelRequests)).toEqual({ status: 'done', result: 1 });
+  expect(night.runStep('two', 'detective', vi.fn())).toEqual({ status: 'budget-reached' });
+  expect(night.runStep('one', 'fixer', grant => grant.maxModelRequests)).toEqual({ status: 'done', result: 2 });
   night.finish(vi.fn());
 });

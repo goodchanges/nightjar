@@ -41,7 +41,7 @@ function acquireWriter(stateDir: string): Database.Database {
   try {
     lock.pragma('busy_timeout = 0');
     lock.pragma('journal_mode = DELETE');
-    lock.exec('BEGIN EXCLUSIVE');
+    lock.exec('BEGIN IMMEDIATE'); // Only one RESERVED writer; concurrent SHARED readers do not block it.
     return lock; // Keep the rollback transaction open. Closing the handle releases it.
   } catch (error) {
     lock.close();
@@ -52,10 +52,12 @@ function acquireWriter(stateDir: string): Database.Database {
   }
 }
 
+export function isNightId(nightId: string): boolean {
+  return /^[a-z0-9][a-z0-9._-]{0,127}$/i.test(nightId) && nightId.toLowerCase() !== 'nightjar.lock';
+}
+
 export function openState(root: string, nightId: string) {
-  if (!/^[a-z0-9][a-z0-9._-]{0,127}$/i.test(nightId) || nightId.toLowerCase() === 'nightjar.lock') {
-    throw new Error('Invalid night ID');
-  }
+  if (!isNightId(nightId)) throw new Error('Invalid night ID');
   const state = join(root, 'state');
   mkdirSync(state, { recursive: true, mode: 0o700 });
   const lock = acquireWriter(state);

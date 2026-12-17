@@ -2,10 +2,11 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeF
 import { join } from 'node:path';
 import type Database from 'better-sqlite3';
 import {
-  emptyHead, headAfter, makeEvent, readable, verifyEvent,
+  emptyHead, eventClock, headAfter, makeEvent, readable, verifyEvent,
   type EventInput, type Head, type LogEvent,
 } from './events.ts';
 import { canonicalJson } from './hash.ts';
+import { ignoredSecretNames } from './redact.ts';
 
 export type CommitHooks = { beforeCommit?: () => void; afterCommit?: () => void };
 type StoredEvent = Omit<LogEvent, 'data'> & { data_json: string };
@@ -66,11 +67,13 @@ export class RunLog {
   readonly #jsonl: string;
   readonly #log: string;
   readonly #headFile: string;
+  readonly #timestamp: () => string;
   #head: Head = emptyHead;
   #dirty = false;
 
-  constructor(db: Database.Database, dir: string) {
+  constructor(db: Database.Database, dir: string, timezone = 'UTC') {
     this.#db = db;
+    this.#timestamp = eventClock(timezone);
     this.#jsonl = join(dir, 'run.jsonl');
     this.#log = join(dir, 'run.log');
     this.#headFile = join(dir, 'HEAD.json');
@@ -79,6 +82,18 @@ export class RunLog {
     if (last) this.#head = headAfter(last);
     mkdirSync(dir, { recursive: true });
     this.#reconcile(events);
+    this.#warnShortSecrets(events);
+  }
+
+  #warnShortSecrets(events: LogEvent[]): void {
+    const warned = new Set(events.filter(e => e.event === 'redaction.ignored').map(e => e.data.name));
+    const names = ignoredSecretNames().filter(name => !warned.has(name));
+    if (!names.length) return;
+    this.transaction(emit => {
+      for (const name of names) {
+        emit({ agent: 'nightjar', step: 'startup', event: 'redaction.ignored', data: { name } });
+      }
+    });
   }
 
   get head(): Head {
@@ -91,7 +106,7 @@ export class RunLog {
     let next = this.#head;
     const result = this.#db.transaction(() => {
       const value = work(input => {
-        const event = makeEvent(next, input);
+        const event = makeEvent(next, input, this.#timestamp());
         insert(this.#db, event);
         pending.push(event);
         next = headAfter(event);
@@ -131,7 +146,7 @@ export class RunLog {
           reExported: events.length, ...damage(jsonl ?? Buffer.alloc(0), expected),
           jsonlChanged, logChanged, headChanged,
         },
-      });
+      }, this.#timestamp());
       // Preserve evidence even if killed partway through replacing the files.
       this.#db.transaction(() => insert(this.#db, recovery))();
       events.push(recovery);

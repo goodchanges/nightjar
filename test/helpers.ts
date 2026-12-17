@@ -11,7 +11,11 @@ export const key = { phase: 'survey', commitSha: 'abc', testSelector: 'tests/uni
 export const config = {
   targetRepoPath: '../target', targetTestPath: 'tests/unit', forkRemote: 'origin',
   baseBranch: 'main', timezone: 'Asia/Kolkata',
-  budgets: { maxGeminiRequestsPerNight: 3, tirionMaxModelRequests: 2, tirionTimeoutSec: 1800 },
+  budgets: {
+    models: { detective: 'gemini-3.8-flash', fixer: 'gemini-3.5-flash-lite', reporter: 'gemini-3.5-flash-lite' },
+    pools: { 'gemini-3.8-flash': 1, 'gemini-3.5-flash-lite': 3 },
+    maxAttemptsPerWorkKey: 3, tirionMaxModelRequests: 2, tirionTimeoutSec: 1800,
+  } as const,
 };
 
 export function workspace(overrides: Partial<Config> = {}): string {
@@ -22,7 +26,7 @@ export function workspace(overrides: Partial<Config> = {}): string {
 }
 
 export function writer(root: string): Ledger {
-  const ledger = new Ledger(root, nightId);
+  const ledger = new Ledger(root, nightId, config.timezone);
   onTestFinished(() => ledger.close());
   return ledger;
 }
