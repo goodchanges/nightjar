@@ -1,0 +1,6 @@
+/.env
+/.omega/
+/state/
+/node_modules/
+/coverage/
+/worktrees/
