@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { RunLog } from '../log/runlog.ts';
 import { boundedText, localIdentity } from '../log/redact.ts';
-import type { TestResult } from './iterations.ts';
+import { iterationLabel, type TestResult } from './iterations.ts';
 
 export type Sample = {
   id: number; testId: string; seed: number; outcome: TestResult['outcome']; errorSignature: string | null;
@@ -25,12 +25,13 @@ export class ScoutStore {
 
   infra(id: number, reason: string) {
     this.#log.transaction(emit => {
-      const row = this.#db.prepare<[string, number], { phase: string; iteration: number; seed: number }>(`
+      const row = this.#db.prepare<[string, number], { phase: string; selector: string; iteration: number; seed: number }>(`
         UPDATE iterations SET status = 'infra', finished_at = ? WHERE iteration_id = ? AND status = 'running'
-        RETURNING phase, iteration, seed`).get(new Date().toISOString(), id);
+        RETURNING phase, test_selector AS selector, iteration, seed`).get(new Date().toISOString(), id);
       if (!row) return;
-      const { phase, iteration, seed } = row;
-      emit({ agent: 'scout', step: phase, event: 'iteration.infra', data: { id, iteration, seed, reason } });
+      const { phase, selector, iteration, seed } = row;
+      emit({ agent: 'scout', step: phase, event: 'iteration.infra',
+        data: { id, iteration, seed, reason, ...iterationLabel(phase, selector, iteration) } });
     });
   }
 

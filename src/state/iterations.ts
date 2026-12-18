@@ -19,6 +19,15 @@ export type TestResult = z.infer<typeof resultSchema>;
 
 type Emit = (input: EventInput) => void;
 
+export const soloRuns = 5;
+
+// Store the redacted label on the event so replay of older logs keeps its original bytes.
+export function iterationLabel(phase: string, selector: string, iteration: number): { label?: string } {
+  if (phase === 'solo') return { label: `solo run ${iteration}/${soloRuns} of ${selector}` };
+  if (phase === 'isolation') return { label: `isolation repeat of ${selector}` };
+  return {};
+}
+
 export function seedFor(nightId: string, key: IterationKey): number {
   const input = [nightId, key.phase, key.commitSha, key.testSelector, key.iteration];
   return Number.parseInt(sha256(canonicalJson(input)).slice(0, 8), 16);
@@ -35,6 +44,7 @@ export function begin(
 ): Iteration | undefined {
   const { phase, commitSha, testSelector, iteration } = keySchema.parse(key);
   const params = [nightId, phaseKey(phase), localIdentity(commitSha), localIdentity(testSelector), iteration];
+  const label = iterationLabel(phase, testSelector, iteration);
   const prior = db.prepare<unknown[], Iteration & { status: string }>(`
     SELECT iteration_id AS id, seed, status FROM iterations
     WHERE night_id = ? AND phase = ? AND commit_sha = ? AND test_selector = ? AND iteration = ?
@@ -42,7 +52,7 @@ export function begin(
   if (prior && prior.status !== 'running') return;
   if (prior) {
     const { id, seed } = prior;
-    emit({ agent, step: phase, event: 'iteration.retried', data: { id, iteration, seed } });
+    emit({ agent, step: phase, event: 'iteration.retried', data: { id, iteration, seed, ...label } });
     return { id, seed };
   }
 
@@ -52,7 +62,7 @@ export function begin(
     VALUES (?, ?, ?, ?, ?, ?, 'running', ?)
   `).run(...params, seed, new Date().toISOString());
   const id = Number(inserted.lastInsertRowid);
-  emit({ agent, step: phase, event: 'iteration.started', data: { id, iteration, seed } });
+  emit({ agent, step: phase, event: 'iteration.started', data: { id, iteration, seed, ...label } });
   return { id, seed };
 }
 
@@ -60,8 +70,8 @@ export function complete(
   db: Database.Database, id: number, results: readonly TestResult[],
   { agent, junitPath }: { agent: IterationAgent; junitPath?: string }, emit: Emit,
 ): boolean {
-  const row = db.prepare<[number], { phase: string; status: string; seed: number; iteration: number }>(
-    'SELECT phase, status, seed, iteration FROM iterations WHERE iteration_id = ?',
+  const row = db.prepare<[number], { phase: string; selector: string; status: string; seed: number; iteration: number }>(
+    'SELECT phase, test_selector AS selector, status, seed, iteration FROM iterations WHERE iteration_id = ?',
   ).get(id);
   if (!row) throw new Error('Unknown iteration');
   if (row.status !== 'running') return false;
@@ -80,7 +90,8 @@ export function complete(
     .run(new Date().toISOString(), junitPath === undefined ? null : boundedText(junitPath), id);
   emit({
     agent, step: row.phase, event: 'iteration.done',
-    data: { id, iteration: row.iteration, seed: row.seed, tests: results.length, ...counts },
+    data: { id, iteration: row.iteration, seed: row.seed, tests: results.length, ...counts,
+      ...iterationLabel(row.phase, row.selector, row.iteration) },
   });
   return true;
 }

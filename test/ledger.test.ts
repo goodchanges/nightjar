@@ -87,6 +87,25 @@ test('redoing iteration 38 records its original id and seed but never retries co
   expect(resumed.head).toEqual(head);
 });
 
+test('classification events identify the test through retry, completion and infra, with redaction', () => {
+  const root = workspace();
+  const ledger = writer(root);
+  const solo = { ...key, phase: 'solo', testSelector: 'unit/a.py::test_one[token=private]', iteration: 3 };
+  const attempt = ledger.beginIteration(solo, 'scout')!;
+  ledger.beginIteration(solo, 'scout');
+  ledger.completeIteration(attempt.id, [results[1]!], { agent: 'scout' });
+  const repeat = ledger.beginIteration({ ...solo, phase: 'isolation', iteration: 1 }, 'scout')!;
+  ledger.scout.infra(repeat.id, 'timeout');
+  const lines = mirror(root, 'run.log').trim().split('\n');
+  expect(lines).toHaveLength(5);
+  for (const line of lines) expect(line).toContain('of unit/a.py::test_one[[REDACTED]');
+  expect(lines[1]).toContain('restarted');
+  expect(lines[2]).toContain('solo run 3/5 of unit/a.py::test_one[[REDACTED]: failed');
+  expect(lines[4]).toContain('infra');
+  expect(mirror(root, 'run.jsonl')).not.toContain('private');
+  expect(verifyLog(join(root, 'runs', nightId)).ok).toBe(true);
+});
+
 test('verification starts, retries and completes as verifier with every outcome counted', () => {
   const root = workspace();
   const ledger = writer(root);
