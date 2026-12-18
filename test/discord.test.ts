@@ -34,6 +34,16 @@ test('disabled or unconfigured means no posts, even at shift end', async () => {
   expect(query(root, 'SELECT * FROM side_effects')).toHaveLength(0);
 });
 
+test('an interrupted shift does not send or consume the final witness', async () => {
+  const root = workspace({ discordWitness: true });
+  const night = new Night(root, nightId);
+  night.stop();
+  await vi.advanceTimersByTimeAsync(hour);
+  expect(send).not.toHaveBeenCalled();
+  expect(query(root, 'SELECT * FROM side_effects')).toHaveLength(0);
+  writer(root);
+});
+
 test('posts only the head hourly and at end; repeated slots never resend', async () => {
   const root = workspace();
   const ledger = writer(root);

@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { loadConfig, type Config } from './config.ts';
+import { loadConfig, type LoadedConfig } from './config.ts';
 import { startWitness } from './report/discord.ts';
 import { morningReport } from './report/morning.ts';
 import type { Grant, ModelOutcome, ModelResult, ModelStep } from './state/budget.ts';
@@ -10,9 +10,9 @@ type Step = [number, 'survey', () => unknown] | [number, 'patrol', () => unknown
 
 /** Lifetime boundary for the shift runner. Model callbacks receive only their reserved allowance. */
 export class Night {
-  readonly config: Config;
+  readonly config: LoadedConfig;
   readonly ledger: Ledger;
-  readonly #endWitness: () => Promise<void> | undefined;
+  readonly #endWitness: ReturnType<typeof startWitness>;
   #finished = false;
 
   constructor(root: string, nightId: string) {
@@ -49,6 +49,13 @@ export class Night {
       return failed(error);
     }
     return result instanceof Promise ? result.then(done, failed) : done(result);
+  }
+
+  /** Release an interrupted shift without posting its end witness or a final report. */
+  stop(): void {
+    if (this.#finished) return;
+    this.#finished = true;
+    try { this.#endWitness(false); } finally { this.ledger.close(); }
   }
 
   finish(print: (text: string) => void = console.log): void {

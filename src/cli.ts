@@ -1,19 +1,64 @@
 #!/usr/bin/env node
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { isNightId } from './state/database.ts';
+import { describe, readProgress } from './state/shift.ts';
 import { parseArgs } from 'node:util';
 import { verifyNight, type Expected } from './log/verify.ts';
 
-const usage = 'Usage: nightjar verify-log (<nightId> | runs/<nightId>) [--expect-count N --expect-hash H]';
+const usage = 'Usage: nightjar verify-log (<nightId> | runs/<nightId>[/]) [--expect-count N --expect-hash H]'
+  + '\n       nightjar (start | resume | status) [nightId]';
+
+async function launch(root: string, id: string, print: (message: string) => void): Promise<number> {
+  const controller = new AbortController();
+  const stop = () => controller.abort();
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+  for (const signal of signals) process.on(signal, stop);
+  try {
+    const { nightShift } = await import('./workflow/night-shift.ts');
+    return await nightShift(root, id, controller.signal, print);
+  } catch (error) {
+    if (controller.signal.aborted) {
+      print('Shift stopped; use nightjar resume.');
+      return 130;
+    }
+    const known = ['another Nightjar is running', 'Night plan changed', 'Cannot read target commit',
+      'Shift interrupted', 'Wrong night in checkpoint', 'Missing completed checkpoint'];
+    print(error instanceof Error && known.includes(error.message) ? error.message : 'Cannot run shift; check config and state.');
+    return 1;
+  } finally {
+    for (const signal of signals) process.off(signal, stop);
+  }
+}
+
+function shiftCommand(root: string, command: string, id: string | undefined, print: (message: string) => void) {
+  if (id !== undefined && !isNightId(id)) throw new Error(usage);
+  const last = readProgress(root, id);
+  if (command === 'start') {
+    const open = last?.lifecycle === 'shift.ended' ? undefined : last?.nightId;
+    return launch(root, id ?? open ?? new Date().toISOString().replaceAll(':', '-'), print);
+  }
+  if (!last) {
+    print('No matching shift in the ledger.');
+    return 2;
+  }
+  if (command === 'resume') return launch(root, last.nightId, print);
+  print(describe(last));
+  return 0;
+}
 
 export function main(
   args: string[], print: (message: string) => void = console.log, runs = join(process.cwd(), 'runs'),
-): number {
+): number | Promise<number> {
   try {
     const { positionals, values } = parseArgs({
       args, allowPositionals: true,
       options: { 'expect-count': { type: 'string' }, 'expect-hash': { type: 'string' } },
     });
     const [command, night] = positionals;
+    if (command && ['start', 'resume', 'status'].includes(command)) {
+      if (positionals.length > 2 || Object.keys(values).length) throw new Error(usage);
+      return shiftCommand(dirname(runs), command, night, print);
+    }
     if (command !== 'verify-log' || !night || positionals.length !== 2) throw new Error(usage);
     const expected: Expected = {};
     const count = values['expect-count'];
@@ -39,4 +84,4 @@ export function main(
   }
 }
 
-if (import.meta.main) process.exitCode = main(process.argv.slice(2));
+if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

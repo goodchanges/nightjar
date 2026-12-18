@@ -48,6 +48,7 @@ test('the CLI verifies both ID forms from cwd, not an absolute path to the same 
   });
   expect(cli(nightId, '--expect-count', '1', '--expect-hash', head.lastHash)).toMatchObject({ status: 0, stdout: 'OK\n' });
   expect(cli(`runs/${nightId}`)).toMatchObject({ status: 0, stdout: 'OK\n' });
+  expect(cli(`runs/${nightId}/`)).toMatchObject({ status: 0, stdout: 'OK\n' });
   expect(cli(nightId, '--expect-count', '0')).toMatchObject({ status: 1, stdout: 'first bad seq: 1\n' });
   expect(cli(join(root, 'runs', nightId))).toMatchObject({ status: 2, stdout: expect.stringMatching(/invalid night ID/i) });
   expect(JSON.parse(mirror(root, 'HEAD.json'))).toEqual(head);
@@ -56,7 +57,7 @@ test('the CLI verifies both ID forms from cwd, not an absolute path to the same 
 test('verify-log rejects invalid IDs, non-directories and unknown nights without creating anything', () => {
   const root = workspace();
   const runs = join(root, 'runs');
-  for (const input of ['..', 'runs/..', '../escape', 'runs/../escape', 'runs//x', 'runs/x/', './x', 'x\\y',
+  for (const input of ['..', 'runs/..', '../escape', 'runs/../escape', 'runs//x', 'runs/x//', 'x/', 'runs/../', 'runs//x/', './x', 'x\\y',
     'runs/Nightjar.Lock', 'a'.repeat(129)]) {
     expect(check(runs, input), input).toMatchObject({ status: 2, stdout: expect.stringMatching(/invalid night ID/i) });
   }
@@ -76,6 +77,7 @@ test('verify-log rejects symlinks at the runs directory, night and individual ev
   const refused = { status: 2, stdout: expect.stringMatching(/symbolic link/i) };
   expect(check(link, 'scratch-mirror')).toMatchObject(refused);
   expect(check(root, 'runs/alias')).toMatchObject(refused);
+  expect(check(root, 'runs/alias/')).toMatchObject(refused);
   for (const file of ['run.jsonl', 'run.log', 'HEAD.json']) {
     const path = join(dir, file);
     const bytes = readFileSync(path);

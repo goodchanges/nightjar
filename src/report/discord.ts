@@ -29,7 +29,7 @@ async function deliver(webhook: string, head: Head, signal: AbortSignal): Promis
 }
 
 /** Reserve each slot before the request. Only a definitive success or failure changes its status. */
-export function startWitness(ledger: Ledger, enabled: boolean): () => Promise<void> | undefined {
+export function startWitness(ledger: Ledger, enabled: boolean): (ended?: boolean) => Promise<void> | undefined {
   const webhook = enabled && process.env.DISCORD_WEBHOOK_URL;
   if (!webhook) return () => undefined;
   let pending: { slot: WitnessSlot; controller: AbortController } | undefined;
@@ -51,13 +51,13 @@ export function startWitness(ledger: Ledger, enabled: boolean): () => Promise<vo
   }, hour);
   timer.unref();
 
-  return () => {
+  return (ended = true) => {
     clearInterval(timer);
     // Seal any outstanding hourly result before selecting the final head.
     if (pending) {
       pending.controller.abort();
       ledger.settleWitness(pending.slot, false);
     }
-    return post('end', webhook);
+    if (ended) return post('end', webhook);
   };
 }

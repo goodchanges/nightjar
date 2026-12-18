@@ -17,7 +17,7 @@ function mismatch(head: Head, stored: Head, expected: Expected): number | undefi
 
 /** The argument selects an existing directory entry; it is never part of a filesystem path. */
 export function verifyNight(runs: string, input: string, expected: Expected): Verification | { error: string } {
-  const id = input.startsWith('runs/') ? input.slice(5) : input;
+  const id = input.startsWith('runs/') ? input.slice(5).replace(/\/$/, '') : input;
   if (!isNightId(id)) return { error: 'Invalid night ID. Use <nightId> or runs/<nightId>.' };
   const unknown = { error: 'Unknown night ID. Expected a directory under runs; symbolic links are not allowed.' };
   if (!lstatSync(runs, { throwIfNoEntry: false })?.isDirectory()) return unknown;
