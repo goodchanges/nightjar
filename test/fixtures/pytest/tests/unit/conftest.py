@@ -1,11 +1,16 @@
 """An optional barrier in the disposable copy, independent of Nightjar's ledger."""
 import json
 import os
+import tempfile
 import time
 from pathlib import Path
 
 
 def pytest_sessionstart(session):
+    probes = Path.cwd() / 'probes'
+    if probes.is_dir():
+        with (probes / 'paths').open('a') as stream:
+            stream.write(json.dumps([str(Path.home()), tempfile.gettempdir()]) + '\n')
     control = Path.cwd() / 'barrier'
     seed = session.config.getoption('randomly_seed', default=None)
     if seed is None:
