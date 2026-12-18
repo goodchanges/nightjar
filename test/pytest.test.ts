@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { recoverRuns, waitForCapacity, withProcess } from '../src/tools/process.ts';
@@ -80,12 +80,19 @@ test('waits with reasons until BOTH resources are available; shutdown wakes the 
   } finally { vi.useRealTimers(); }
 });
 
+function probeTarget() {
+  const root = workspace();
+  const repo = resolve(root, 'pytest');
+  cpSync(fixture.targetRepoPath, repo, { recursive: true });
+  const config = { ...fixture, targetRepoPath: repo, targetTestPaths: ['unit/test_group_probe.py'] };
+  return targetFor(root, config, new AbortController().signal, vi.fn());
+}
+
 test('restart recovery targets only the stale workspace, even if the supervisor has not noticed EOF yet', async () => {
-  const context = target();
-  const ready = resolve(context.root, 'ready');
-  const probe = resolve('test/fixtures/group_probe.py');
-  const running = withProcess(context, 8000, () => [probe, ready], result => result);
-  await expect.poll(() => existsSync(ready), { timeout: 4000 }).toBe(true);
+  const context = probeTarget();
+  const ready = resolve(context.cwd, 'ready.json');
+  const running = withProcess(context, 10000, { seed: 1 }, result => result);
+  await expect.poll(() => existsSync(ready), { timeout: 8000 }).toBe(true);
   expect(recoverRuns(workspace())).toBe(0);
   expect(recoverRuns(context.root)).toBe(1);
   expect(await running).toMatchObject({ timedOut: false, code: null });
@@ -93,11 +100,10 @@ test('restart recovery targets only the stale workspace, even if the supervisor 
 }, 12000);
 
 test('timeout reaps the full group, including its grandchild, with only disposable HOME and TMPDIR', async () => {
-  const context = target();
-  const probe = resolve('test/fixtures/group_probe.py');
-  const run = await withProcess(context, 1500, () => [probe], result => result);
+  const context = probeTarget();
+  const run = await withProcess(context, 6000, { seed: 1 }, result => result);
   expect(run.timedOut).toBe(true);
-  const [pid, child, pgid, env] = JSON.parse(run.stdout);
+  const [pid, child, pgid, env] = JSON.parse(readFileSync(resolve(context.cwd, 'ready.json'), 'utf8'));
   expect(pgid).not.toBe(process.pid);
   for (const id of [pid, child]) {
     const stat = `/proc/${id}/stat`;
@@ -107,4 +113,4 @@ test('timeout reaps the full group, including its grandchild, with only disposab
     LANG: 'C.UTF-8', HOME: expect.stringMatching(/^\/var\/tmp\/.+\/home$/), TMPDIR: expect.stringMatching(/^\/var\/tmp\/.+\/tmp$/) });
   expect(existsSync(env.HOME)).toBe(false);
   expect(existsSync(env.TMPDIR)).toBe(false);
-});
+}, 12000);

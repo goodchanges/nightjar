@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +9,13 @@ const disk = '/var/tmp';
 const supervisor = fileURLToPath(new URL('./group.py', import.meta.url));
 const gib = 1024 ** 3;
 export type Resources = { diskBytes: number; memoryBytes: number };
-export const minimum: Resources = { diskBytes: 10 * gib, memoryBytes: 1.5 * gib };
+const minimum: Resources = { diskBytes: 10 * gib, memoryBytes: 1.5 * gib };
 export type ProcessContext = {
   root: string; python: string; cwd: string; signal: AbortSignal; log: (message: string) => void;
+  files: string[]; args: string[]; maxCount: number;
 };
+export type PytestJob = { seed: number } | { testId: string; count: number } | { pair: readonly [string, string] };
+type Job = PytestJob | { order: string[]; victim: string };
 export type Execution = { code: number | null; stdout: string; stderr: string; timedOut: boolean };
 
 function resources(): Resources {
@@ -71,7 +74,7 @@ export function recoverRuns(root: string): number {
 }
 
 function execute(
-  { python, cwd, signal }: ProcessContext, dir: string, args: string[], timeoutMs: number,
+  { python, signal }: ProcessContext, dir: string, timeoutMs: number,
 ): Promise<Execution> {
   const env = {
     PATH: `${dirname(python)}:/usr/bin:/bin`, HOME: join(dir, 'home'), TMPDIR: join(dir, 'tmp'),
@@ -79,8 +82,8 @@ function execute(
   };
   return new Promise(resolve => {
     let timedOut = false;
-    const child = execFile(python, ['-I', '-S', '-B', supervisor, ...args], {
-      cwd, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+    const child = execFile(python, ['-I', '-S', '-B', supervisor], {
+      cwd: dir, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
     }, (error, stdout, stderr) => {
       clearTimeout(timer);
       signal.removeEventListener('abort', stop);
@@ -98,7 +101,7 @@ function execute(
 }
 
 export async function withProcess<T>(
-  context: ProcessContext, timeoutMs: number, argv: (dir: string) => string[],
+  context: ProcessContext, timeoutMs: number, job: Job,
   read: (result: Execution, dir: string) => T,
 ): Promise<T> {
   await waitForCapacity(context);
@@ -107,7 +110,12 @@ export async function withProcess<T>(
   try {
     mkdirSync(join(dir, 'home'), { mode: 0o700 });
     mkdirSync(join(dir, 'tmp'), { mode: 0o700 });
-    const result = await execute(context, dir, argv(dir), timeoutMs);
+    // The configured policy is independent of the job. Stdin carries no data: EOF means we died.
+    const { cwd, files, args, maxCount } = context;
+    const privateFile = { mode: 0o600, flag: 'wx' };
+    writeFileSync(join(dir, 'target.json'), JSON.stringify({ cwd, files, args, maxCount }), privateFile);
+    writeFileSync(join(dir, 'request.json'), JSON.stringify({ workspace: dir, job }), privateFile);
+    const result = await execute(context, dir, timeoutMs);
     context.signal.throwIfAborted();
     return read(result, dir);
   } finally {
