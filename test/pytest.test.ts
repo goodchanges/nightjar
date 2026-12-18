@@ -33,7 +33,7 @@ test('serial seeded survey overrides xdist, isolates exact cases and bisects onl
   expect(await findPolluter(context, victim, order, 1)).toEqual({ reason: 'timeout' });
   expect(await runPytest({ ...context, files: ['missing.py'] }, { seed: 17 })).toHaveProperty('infra');
   expect(await runPytest({ ...context, python: '/missing/python' }, { seed: 17 })).toHaveProperty('infra');
-  expect(recoverRuns(context.root)).toBe(0);
+  expect(await recoverRuns(context.root)).toBe(0);
 }, 45000);
 
 test('direct pairs run just the requested IDs in order with fresh state, including parametrized IDs', async () => {
@@ -93,10 +93,10 @@ test('restart recovery targets only the stale workspace, even if the supervisor 
   const ready = resolve(context.cwd, 'ready.json');
   const running = withProcess(context, 10000, { seed: 1 }, result => result);
   await expect.poll(() => existsSync(ready), { timeout: 8000 }).toBe(true);
-  expect(recoverRuns(workspace())).toBe(0);
-  expect(recoverRuns(context.root)).toBe(1);
+  expect(await recoverRuns(workspace())).toBe(0);
+  expect(await recoverRuns(context.root)).toBe(1);
   expect(await running).toMatchObject({ timedOut: false, code: null });
-  expect(recoverRuns(context.root)).toBe(0);
+  expect(await recoverRuns(context.root)).toBe(0);
 }, 12000);
 
 test('timeout reaps the full group, including its grandchild, with only disposable HOME and TMPDIR', async () => {

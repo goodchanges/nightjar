@@ -89,21 +89,44 @@ async function drainGroup(group: number): Promise<Infra | undefined> {
   }
 }
 
-// Only while holding this workspace's writer lock. Pipe EOF normally killed these
-// groups already. Confirm ownership by private HOME and supervisor, never a stored PID.
-export function recoverRuns(root: string): number {
+function usesWorkspace(pid: number, leader: boolean, stale: Set<string>) {
+  try {
+    if (leader && !readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').includes(supervisor)) return false;
+    const env = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0');
+    const home = env.find(entry => entry.startsWith('HOME='))?.slice(5);
+    if (!home || !stale.has(dirname(home))) return false;
+    if (leader) return home === join(dirname(home), 'home');
+    // After EOF the leader may already be gone. Require both private paths;
+    // pollution probes use separate sibling directories in the same workspace.
+    const tmp = env.find(entry => entry.startsWith('TMPDIR='))?.slice(7);
+    return tmp !== undefined && dirname(tmp) === dirname(home);
+  } catch { return false; } // exited, or belongs to another user
+}
+
+function staleGroups(stale: Set<string>) {
+  const groups = new Set<number>();
+  for (const pid of pids()) {
+    const member = liveProcess(pid);
+    if (!member || member.group <= 1 || member.group !== member.session || groups.has(member.group)) continue;
+    const leader = pid === member.group;
+    if (!leader && liveProcess(member.group)) continue; // only the supervisor can identify a live session
+    if (usesWorkspace(pid, leader, stale)) groups.add(member.group);
+  }
+  return groups;
+}
+
+// Only while holding this workspace's writer lock. Never signal a stored PID.
+export async function recoverRuns(root: string, log?: ProcessContext['log']): Promise<number> {
   const key = prefix(root);
   const stale = readdirSync(disk, { withFileTypes: true })
     .filter(d => d.isDirectory() && d.name.startsWith(key)).map(d => join(disk, d.name));
   if (!stale.length) return 0;
-  const homes = new Set(stale.map(dir => `HOME=${join(dir, 'home')}`));
-  for (const pid of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
-    let owned: boolean;
-    try {
-      if (!readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').includes(supervisor)) continue;
-      owned = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').some(entry => homes.has(entry));
-    } catch { continue; } // exited, or belongs to another user
-    if (owned) killGroup(Number(pid));
+  const groups = staleGroups(new Set(stale));
+  const failures = await Promise.all([...groups].map(drainGroup));
+  const failure = failures.find(result => result !== undefined);
+  if (failure) {
+    log?.(failure.infra);
+    throw new Error(failure.infra);
   }
   for (const dir of stale) rmSync(dir, { recursive: true, force: true });
   return stale.length;

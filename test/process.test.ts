@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import type * as Fs from 'node:fs';
 import { existsSync, rmSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { withProcess } from '../src/tools/process.ts';
+import { recoverRuns, withProcess } from '../src/tools/process.ts';
 import { targetFor } from '../src/tools/pytest.ts';
 import { workspace } from './helpers.ts';
 import { fixture } from './pytest-helpers.ts';
@@ -89,4 +89,33 @@ test('a live member at the ten-second deadline is logged as infra even when inhe
   expect(read).not.toHaveBeenCalled();
   expect(existsSync(dir)).toBe(true);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test('recovery retains a workspace on deadline, then removes it only after the orphan exits', async () => {
+  const { run, target } = await start();
+  child.emit('exit');
+  child.emit('close');
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(await run).toEqual({ infra: 'process group did not exit' });
+
+  // Only the grandchild remains. Another session has the same HOME but not the private TMPDIR.
+  files.set('/proc/101/environ', `HOME=${dir}/home\0TMPDIR=${dir}/tmp\0`);
+  files.set('/proc/102/environ', `HOME=${dir}/home\0TMPDIR=/tmp\0`);
+  vi.mocked(process.kill).mockClear();
+  const log = vi.fn();
+  const blocked = expect(recoverRuns(target.root, log)).rejects.toThrow('process group did not exit');
+  await vi.advanceTimersByTimeAsync(10_000);
+  await blocked;
+  expect(log).toHaveBeenCalledWith('process group did not exit');
+  expect(existsSync(dir)).toBe(true);
+  expect(process.kill).toHaveBeenCalledWith(-group, 'SIGKILL');
+  expect(process.kill).not.toHaveBeenCalledWith(-42, 'SIGKILL');
+
+  const recovered = recoverRuns(target.root, log);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(existsSync(dir)).toBe(true);
+  files.delete('/proc/101/stat');
+  await vi.advanceTimersByTimeAsync(100);
+  expect(await recovered).toBe(1);
+  expect(existsSync(dir)).toBe(false);
 });

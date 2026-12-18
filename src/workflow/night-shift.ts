@@ -73,7 +73,7 @@ export async function nightShift(root: string, nightId: string, signal: AbortSig
   const log = (message: string) => ledger.observe({ agent: 'nightjar', step: 'shift', event: 'note', data: { message } });
   let started = false;
   try {
-    const recovered = recoverRuns(root);
+    const recovered = await recoverRuns(root, log);
     if (recovered) log(`removed ${recovered} interrupted pytest workspaces`);
     const path = join(root, 'state', `${nightId}.checkpoint.json`);
     const checkpoint = restore(path, nightId);

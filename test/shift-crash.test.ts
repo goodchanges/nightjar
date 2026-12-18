@@ -45,7 +45,7 @@ function launch(root: string, ...args: string[]) {
   onTestFinished(async () => {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
     await closed;
-    recoverRuns(root);
+    await recoverRuns(root);
   });
   return { child, closed, output: () => output };
 }
