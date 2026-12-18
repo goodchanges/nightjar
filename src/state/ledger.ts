@@ -7,12 +7,16 @@ import {
   interruptModels, reserveModel, settleModel, type ModelStep, type Reservation, type Settlement, type SettlementResult,
 } from './budget.ts';
 import { openState } from './database.ts';
+import { ScoutStore } from './scout.ts';
+import { ShiftStore } from './shift.ts';
 import { begin, complete, type Iteration, type IterationAgent, type IterationKey, type TestResult } from './iterations.ts';
 
 export type WitnessSlot = number | 'end';
 
 /** One writer per workspace. The database, not the files in runs/, owns all progress. */
 export class Ledger {
+  readonly scout: ScoutStore;
+  readonly shift: ShiftStore;
   readonly #db: Database.Database;
   readonly #lock: Database.Database;
   readonly #log: RunLog;
@@ -25,6 +29,8 @@ export class Ledger {
     this.#lock = lock;
     try {
       this.#log = new RunLog(db, join(root, 'runs', nightId), timezone);
+      this.scout = new ScoutStore(db, this.#log, nightId);
+      this.shift = new ShiftStore(db, this.#log, nightId);
       this.interruptModels();
     } catch (error) {
       this.close();

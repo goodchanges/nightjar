@@ -1,0 +1,76 @@
+import type Database from 'better-sqlite3';
+import type { RunLog } from '../log/runlog.ts';
+import { boundedText, localIdentity } from '../log/redact.ts';
+import type { TestResult } from './iterations.ts';
+
+export type Sample = {
+  id: number; testId: string; seed: number; outcome: TestResult['outcome']; errorSignature: string | null;
+};
+export type Finding = {
+  testId: string; commitSha: string; runs: number; failures: number; failingSeeds: number[];
+  kind: 'intrinsic' | 'order-dependent' | 'infra'; polluter?: string; reason?: string;
+  signatures: string[]; rate: number; lower95: number; upper95: number;
+};
+
+export class ScoutStore {
+  readonly #db: Database.Database;
+  readonly #log: RunLog;
+  readonly #nightId: string;
+
+  constructor(db: Database.Database, log: RunLog, nightId: string) {
+    this.#db = db;
+    this.#log = log;
+    this.#nightId = nightId;
+  }
+
+  infra(id: number, reason: string) {
+    this.#log.transaction(emit => {
+      const row = this.#db.prepare<[string, number], { phase: string; iteration: number; seed: number }>(`
+        UPDATE iterations SET status = 'infra', finished_at = ? WHERE iteration_id = ? AND status = 'running'
+        RETURNING phase, iteration, seed`).get(new Date().toISOString(), id);
+      if (!row) return;
+      const { phase, iteration, seed } = row;
+      emit({ agent: 'scout', step: phase, event: 'iteration.infra', data: { id, iteration, seed, reason } });
+    });
+  }
+
+  samples(commitSha: string, selector: string) {
+    return this.#db.prepare<[string, string], Sample>(`
+      SELECT i.iteration_id AS id, seed, test_id AS testId, outcome, error_signature AS errorSignature
+      FROM iterations i JOIN test_results USING(iteration_id)
+      WHERE phase = 'survey' AND commit_sha = ? AND test_selector = ? AND status = 'done' AND outcome != 'skipped'
+      ORDER BY iteration, position`).iterate(localIdentity(commitSha), localIdentity(selector));
+  }
+
+  order(id: number): string[] {
+    return this.#db.prepare<[number], string>(`
+      SELECT test_id FROM test_results WHERE iteration_id = ? ORDER BY position`).pluck().all(id);
+  }
+
+  isolation(commitSha: string, testId: string) {
+    return this.#db.prepare<[string, string], Pick<Sample, 'outcome' | 'errorSignature'>>(`
+      SELECT outcome, error_signature AS errorSignature FROM iterations JOIN test_results USING(iteration_id)
+      WHERE phase = 'isolation' AND commit_sha = ? AND test_selector = ? AND status = 'done' ORDER BY position`)
+      .all(localIdentity(commitSha), localIdentity(testId));
+  }
+
+  classified(testId: string): boolean {
+    return !!this.#db.prepare('SELECT 1 FROM flaky_tests WHERE night_id = ? AND test_id = ? AND status = ?')
+      .get(this.#nightId, localIdentity(testId), 'classified');
+  }
+
+  record(finding: Finding) {
+    const { testId, kind, runs, failures, failingSeeds, polluter, ...evidence } = finding;
+    this.#log.transaction(emit => {
+      this.#db.prepare(`INSERT INTO flaky_tests
+        (night_id, test_id, kind, runs, failures, failing_seeds, polluter, status, notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'classified', ?)`).run(this.#nightId, localIdentity(testId), kind,
+        runs, failures, JSON.stringify(failingSeeds), polluter ? localIdentity(polluter) : null,
+        JSON.stringify({ ...evidence, commitSha: localIdentity(evidence.commitSha), signatures: evidence.signatures.map(boundedText) }));
+      const why = polluter ? `polluter ${polluter}` : finding.reason;
+      const message = `${testId}: ${kind}, ${failures}/${runs} failures, Wilson 95% `
+        + `[${finding.lower95.toFixed(4)}, ${finding.upper95.toFixed(4)}]${why ? `; ${why}` : ''}`;
+      emit({ agent: 'scout', step: 'classify', event: 'note', data: { message } });
+    });
+  }
+}

@@ -39,7 +39,7 @@ export function begin(
     SELECT iteration_id AS id, seed, status FROM iterations
     WHERE night_id = ? AND phase = ? AND commit_sha = ? AND test_selector = ? AND iteration = ?
   `).get(...params);
-  if (prior?.status === 'done') return;
+  if (prior && prior.status !== 'running') return;
   if (prior) {
     const { id, seed } = prior;
     emit({ agent, step: phase, event: 'iteration.retried', data: { id, iteration, seed } });
@@ -64,16 +64,16 @@ export function complete(
     'SELECT phase, status, seed, iteration FROM iterations WHERE iteration_id = ?',
   ).get(id);
   if (!row) throw new Error('Unknown iteration');
-  if (row.status === 'done') return false;
+  if (row.status !== 'running') return false;
 
   const insert = db.prepare(`INSERT INTO test_results
-    (iteration_id, test_id, outcome, duration_ms, error_signature) VALUES (?, ?, ?, ?, ?)`);
+    (iteration_id, test_id, outcome, duration_ms, error_signature, position) VALUES (?, ?, ?, ?, ?, ?)`);
   const counts = { passed: 0, failed: 0, error: 0, skipped: 0 };
-  for (const input of results) {
+  for (const [position, input] of results.entries()) {
     const result = resultSchema.parse(input);
     counts[result.outcome]++;
     insert.run(id, localIdentity(result.testId), result.outcome, result.durationMs,
-      result.errorSignature === undefined ? null : boundedText(result.errorSignature));
+      result.errorSignature === undefined ? null : boundedText(result.errorSignature), position);
   }
   db.prepare(`UPDATE iterations SET status = 'done', finished_at = ?, junit_path = ?
               WHERE iteration_id = ?`)

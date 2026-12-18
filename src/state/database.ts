@@ -3,6 +3,10 @@ import { join } from 'node:path';
 import Database from 'better-sqlite3';
 
 const schema = `
+  CREATE TABLE IF NOT EXISTS shift_plan (
+    night_id TEXT PRIMARY KEY, commit_sha TEXT NOT NULL, test_selector TEXT NOT NULL,
+    planned INTEGER NOT NULL, fingerprint TEXT NOT NULL, created_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS steps (
     night_id TEXT NOT NULL, step_index INTEGER NOT NULL, name TEXT NOT NULL,
     status TEXT NOT NULL, started_at TEXT NOT NULL, finished_at TEXT,
@@ -17,7 +21,7 @@ const schema = `
   );
   CREATE TABLE IF NOT EXISTS test_results (
     iteration_id INTEGER NOT NULL REFERENCES iterations(iteration_id), test_id TEXT NOT NULL,
-    outcome TEXT NOT NULL, duration_ms REAL NOT NULL, error_signature TEXT,
+    outcome TEXT NOT NULL, duration_ms REAL NOT NULL, error_signature TEXT, position INTEGER,
     PRIMARY KEY (iteration_id, test_id)
   );
   CREATE TABLE IF NOT EXISTS flaky_tests (
@@ -68,6 +72,9 @@ export function openState(root: string, nightId: string) {
     db.pragma('synchronous = FULL');
     db.pragma('foreign_keys = ON');
     db.exec(schema);
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('test_results') WHERE name = 'position'").get()) {
+      db.exec('ALTER TABLE test_results ADD COLUMN position INTEGER');
+    }
     return { db, lock };
   } catch (error) {
     db?.close();

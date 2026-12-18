@@ -14,6 +14,10 @@ const fields = {
   }),
   'iteration.started': iteration,
   'iteration.retried': iteration,
+  'iteration.infra': iteration.extend({ reason: text }),
+  'shift.started': z.object({}),
+  'shift.ended': z.object({}),
+  'shift.shutdown': z.object({}),
   'iteration.done': iteration.extend({ tests: count, passed: count, failed: count, error: count, skipped: count }),
   'budget.reserved': modelWork.extend({ requests: count }),
   'budget.interrupted': modelWork,
@@ -100,6 +104,10 @@ function message({ event, data }: LogEvent): string {
     case 'subprocess': return `${data.tool} exited ${data.exitCode}`;
     case 'iteration.started': return `iteration ${data.iteration} started, seed ${data.seed}`;
     case 'iteration.retried': return `iteration ${data.iteration} restarted after an interruption, same seed ${data.seed}`;
+    case 'shift.started': return 'shift started';
+    case 'shift.ended': return 'shift ended';
+    case 'shift.shutdown': return 'clean shutdown';
+    case 'iteration.infra': return `iteration ${data.iteration} infra, seed ${data.seed}: ${data.reason}`;
     case 'iteration.done':
       return `iteration ${data.iteration} done, ${data.tests} tests (${data.passed} passed, ${data.failed} failed, `
         + `${data.error} error, ${data.skipped} skipped), seed ${data.seed}`;

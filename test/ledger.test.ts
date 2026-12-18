@@ -44,10 +44,10 @@ test('database settings, constraints and dedicated writer journal', () => {
     expect(lock.pragma('journal_mode', { simple: true })).toBe('delete');
     expect(lock.pragma('busy_timeout', { simple: true })).toBe(0);
     expect(lock.inTransaction).toBe(true);
-    expect(() => db.prepare('INSERT INTO test_results VALUES (1, ?, ?, 0, NULL)')
+    expect(() => db.prepare('INSERT INTO test_results VALUES (1, ?, ?, 0, NULL, 0)')
       .run('orphan', 'passed')).toThrow(/FOREIGN KEY/);
     expect(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").pluck().all())
-      .toEqual(['events', 'flaky_tests', 'iterations', 'side_effects', 'steps', 'test_results']);
+      .toEqual(['events', 'flaky_tests', 'iterations', 'shift_plan', 'side_effects', 'steps', 'test_results']);
     expect(() => new Ledger(root, 'another', config.timezone)).toThrow('another Nightjar is running');
   } finally {
     db.close();
