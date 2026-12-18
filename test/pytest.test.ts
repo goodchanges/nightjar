@@ -1,4 +1,5 @@
 import { cpSync, existsSync, readFileSync } from 'node:fs';
+import { watch } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { recoverRuns, waitForCapacity, withProcess } from '../src/tools/process.ts';
@@ -88,13 +89,46 @@ function probeTarget() {
   return targetFor(root, config, new AbortController().signal, vi.fn());
 }
 
+async function probeReady(cwd: string) {
+  // The probe publishes ready.json by atomic rename. Watch only for startup, never for cleanup.
+  for await (const event of watch(cwd, { signal: AbortSignal.timeout(8000) })) {
+    if (event.filename === 'ready.json') return;
+  }
+}
+
+function expectStopped(pid: number) {
+  expect(Number.isSafeInteger(pid) && pid > 1).toBe(true);
+  let stat: string;
+  try {
+    stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'ESRCH') return;
+    throw error;
+  }
+  expect(stat.slice(stat.lastIndexOf(')')), `PID ${pid}`).toMatch(/^\) Z /);
+}
+
+function expectProbeStopped(context: ReturnType<typeof probeTarget>) {
+  const [pid, child, pgid, env] = JSON.parse(readFileSync(resolve(context.cwd, 'ready.json'), 'utf8')) as
+    [number, number, number, { HOME: string; TMPDIR: string }];
+  expect(pgid).not.toBe(process.pid);
+  expect(new Set([pgid, pid, child]).size).toBe(3);
+  for (const id of [pgid, pid, child]) expectStopped(id);
+  expect(env).toEqual({ PATH: `${dirname(context.python)}:/usr/bin:/bin`, PYTHONDONTWRITEBYTECODE: '1',
+    LANG: 'C.UTF-8', HOME: expect.stringMatching(/^\/var\/tmp\/.+\/home$/), TMPDIR: expect.stringMatching(/^\/var\/tmp\/.+\/tmp$/) });
+  expect(existsSync(env.HOME)).toBe(false);
+  expect(existsSync(env.TMPDIR)).toBe(false);
+}
+
 test('restart recovery targets only the stale workspace, even if the supervisor has not noticed EOF yet', async () => {
   const context = probeTarget();
-  const ready = resolve(context.cwd, 'ready.json');
+  const ready = probeReady(context.cwd);
   const running = withProcess(context, 10000, { seed: 1 }, result => result);
-  await expect.poll(() => existsSync(ready), { timeout: 8000 }).toBe(true);
+  await ready;
   expect(await recoverRuns(workspace())).toBe(0);
   expect(await recoverRuns(context.root)).toBe(1);
+  expectProbeStopped(context);
   expect(await running).toMatchObject({ timedOut: false, code: null });
   expect(await recoverRuns(context.root)).toBe(0);
 }, 12000);
@@ -103,14 +137,5 @@ test('timeout reaps the full group, including its grandchild, with only disposab
   const context = probeTarget();
   const run = await withProcess(context, 6000, { seed: 1 }, result => result);
   expect(run).toMatchObject({ timedOut: true });
-  const [pid, child, pgid, env] = JSON.parse(readFileSync(resolve(context.cwd, 'ready.json'), 'utf8'));
-  expect(pgid).not.toBe(process.pid);
-  for (const id of [pid, child]) {
-    const stat = `/proc/${id}/stat`;
-    if (existsSync(stat)) expect(readFileSync(stat, 'utf8')).toMatch(/\) Z /);
-  }
-  expect(env).toEqual({ PATH: `${dirname(context.python)}:/usr/bin:/bin`, PYTHONDONTWRITEBYTECODE: '1',
-    LANG: 'C.UTF-8', HOME: expect.stringMatching(/^\/var\/tmp\/.+\/home$/), TMPDIR: expect.stringMatching(/^\/var\/tmp\/.+\/tmp$/) });
-  expect(existsSync(env.HOME)).toBe(false);
-  expect(existsSync(env.TMPDIR)).toBe(false);
+  expectProbeStopped(context);
 }, 12000);

@@ -310,6 +310,11 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 - **S9383 and S8786 — local checks:** witness shutdown and settlement tests cover rejection, immediate reporting, late failures and writer release. Trace and summary parsing matched the previous rules in a local differential check of 20,000 short traces and 20,000 summaries (6,659 accepted, 13,341 rejected). The regression suite also exercises hostile digit, whitespace and dotted-name runs up to 250,000 characters. A dedicated crash test killed only the Nightjar CLI and confirmed the supervisor, pytest and its sleeping descendant stopped **before** restart or cleanup.
 - **Final local verification:** `npm run build && npm run lint && npm test && npm run test:coverage` passed, 175 tests across 15 files in each suite. V8 TypeScript coverage: 96.86% statements, 92.81% branches, 99.56% functions and 98.87% lines. V8 does not measure the Python helpers; the fixture tests execute them.
 
+### Process-group cleanup after the CI failure at `918e892`
+
+- **Verified read-only CI commands:** checked `tirion ci --help`, `tirion ci status --help` and `tirion ci failures --help`. `tirion ci status --json` and `tirion ci failures --json` confirmed GitHub Actions run `50322823025` failed in `SonarQube Cloud / analyze` at `npm run test:coverage`, before the scan. The log showed PID 3034 still running in group 3033 at the immediate post-timeout assertion.
+- **Local verification:** `npm run build`, `npm run lint`, `npm test` and `npm run test:coverage` passed (179 tests in 16 files in each suite). A fake `/proc` reader and clock exercised the ten-second deadline and preservation of a busy workspace. `taskset -c 0 npx vitest run test/pytest.test.ts` passed 20 consecutive times (120 tests, no failures or skips). No new remote analysis was run.
+
 ## Repository checks (preflight)
 
 **npm test: N/A until Prompt 1 scaffold**
