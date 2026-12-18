@@ -22,15 +22,29 @@ function topFrame(trace: string, { repo, cwd }: Location): string | undefined {
   return frame;
 }
 
+// Find the last exception suffix first. Walking back once avoids retrying a long
+// dotted name at each word boundary when the suffix is absent.
+function namedException(text: string): string | undefined {
+  let end = 0;
+  for (const suffix of text.matchAll(/(?:Error|Exception|Timeout|Interrupt|Failure|Warning|Exit)\b/g)) {
+    end = suffix.index + suffix[0].length;
+  }
+  if (!end) return;
+  let start = end;
+  while (start > 0 && /[\w.]/.test(text[start - 1]!)) start--;
+  while (text[start] === '.') start++;
+  return text.slice(start, end);
+}
+
 function exceptionType(text: string): string {
   if (/\b(?:timed out|timeout >)/i.test(text)) return 'TimeoutError';
   const frames = text.matchAll(/\.py:\d+: ([\w.]+)(?::|$)/gm);
   const summary = Array.from(frames).at(-1)?.[1];
   if (summary) return summary;
-  const exceptions = text.match(/\b[\w.]*(?:Error|Exception|Timeout|Interrupt|Failure|Warning|Exit)\b/g);
-  const last = exceptions?.at(-1);
+  const last = namedException(text);
   if (last) return last;
-  const custom = /(?:^|\n)(?:E\s+|[^\n]+\.py:\d+: )([\w.]+)(?::|$)/m.exec(text)?.[1];
+  // The frame scan already handled every .py:<line>: <type> summary.
+  const custom = /^E\s+([\w.]+)(?::|$)/m.exec(text)?.[1];
   return custom ?? (/\bassert\b/.test(text) ? 'AssertionError' : 'UnknownException');
 }
 

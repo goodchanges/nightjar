@@ -49,17 +49,44 @@ function reports(log: string, exit: number): Report[] {
   return rows;
 }
 
+// Consume each digit run once. A failed label match must not retry every suffix
+// of the number. Pytest separates the number and its label with one literal space.
+function deselectedCount(collection: string): number {
+  for (const number of collection.matchAll(/\d+/g)) {
+    if (collection.startsWith(' deselected', number.index + number[0].length)) return Number(number[0]);
+  }
+  return 0;
+}
+
+function hasDuration(summary: string): boolean {
+  // The line is already right-trimmed. Strip the final contiguous banner before
+  // testing the duration, so trailing spaces can never be split two ways.
+  let end = summary.length;
+  while (summary[end - 1] === '=') end--;
+  const content = summary.slice(0, end).trimEnd();
+  const start = content.lastIndexOf('in ');
+  if (start < 0 || (start > 0 && /\w/.test(content[start - 1]!))) return false;
+  return /^in \d+(?:\.\d+)?s(?: \([\d:]+\))?$/.test(content.slice(start));
+}
+
+function outcomeCounts(summary: string): Record<string, number> {
+  const totals: Record<string, number> = {};
+  const label = / (passed|failed|skipped|errors?|xfailed|xpassed)\b/y;
+  for (const number of summary.matchAll(/\d+/g)) {
+    label.lastIndex = number.index + number[0].length;
+    const name = label.exec(summary)?.[1];
+    if (name) totals[name] = (totals[name] ?? 0) + Number(number[0]);
+  }
+  return totals;
+}
+
 function completeOutput(output: string, cases: Case[]): boolean {
   const collected = /^collected (\d+) items?([^\n]*)/m.exec(output);
   if (!collected) return false;
-  const deselected = Number(/(\d+) deselected/.exec(collected[2]!)?.[1] ?? 0);
-  if (Number(collected[1]) - deselected !== cases.length) return false;
+  if (Number(collected[1]) - deselectedCount(collected[2]!) !== cases.length) return false;
   const summary = output.trimEnd().split('\n').at(-1)!;
-  if (!/\bin \d+(?:\.\d+)?s(?: \([\d:]+\))?\s*=*\s*$/.test(summary)) return false;
-  const totals: Record<string, number> = {};
-  for (const [, amount, name] of summary.matchAll(/(\d+) (passed|failed|skipped|errors?|xfailed|xpassed)\b/g)) {
-    totals[name!] = (totals[name!] ?? 0) + Number(amount);
-  }
+  if (!hasDuration(summary)) return false;
+  const totals = outcomeCounts(summary);
   const counts = { passed: 0, failed: 0, error: 0, skipped: 0 };
   for (const row of cases) counts[row.outcome]++;
   return counts.passed === (totals.passed ?? 0) + (totals.xpassed ?? 0)

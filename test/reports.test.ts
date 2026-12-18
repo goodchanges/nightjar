@@ -36,6 +36,44 @@ test('signatures ignore line numbers, memory addresses and external frames', () 
   expect(signature('E   MyCustomFault: x', loc)).toBe('MyCustomFault');
 });
 
+test('exception precedence, qualified names, boundaries and custom pytest lines stay intact', () => {
+  expect(signature('E   pkg.Fault: detail\nE  OtherFault: message', loc)).toBe('pkg.Fault');
+  expect(signature('E   pkg.Fault: detail\nlast.py:4: FinalFault', loc)).toBe('FinalFault @ tests/last.py');
+  expect(signature('ValueError: caused by ...pkg.WrappedException.extra', loc)).toBe('pkg.WrappedException');
+  expect(signature('Failure.detail.Exit: failed', loc)).toBe('Failure.detail.Exit');
+  expect(signature('E\tWeirdFault\r\n', loc)).toBe('WeirdFault');
+  expect(signature('text E  Foo: message\nerrors not ErrorType', loc)).toBe('UnknownException');
+  expect(signature('E   foo cannot assert that', loc)).toBe('AssertionError');
+});
+
+test('summary tokens keep the original spacing, count categories, banner and duration boundaries', () => {
+  const read = (line: string) => reconcile(loc, { ...run, stdout: `collected 1 item\n${line}\n` }, xml, report);
+  for (const line of ['1 passed in 2s', '=== 1 xpassed, 0 errors in 207.09s (0:03:27) ===  ',
+    '01 passed, 0 failed, 2 warnings in 0.03s===', '1 passed in 0s\t==\r']) {
+    expect(read(line), line).toHaveProperty('results');
+  }
+  for (const line of ['1  passed in 2s', '1 passedness in 2s', '1 passed within 2s', '1 passed in  2s',
+    '1 passed in .3s', '1 passed in 2.s', '1 passed in 2s (00:01', '1 passed in 2s = =',
+    '1 passed in 2s == extra', '1 passed, 1 xfailed in 2s', '1 passed, 1 passed in 2s']) {
+    expect(read(line), line).toHaveProperty('infra');
+  }
+});
+
+test('long hostile trace and terminal tokens finish promptly without accepting partial evidence', () => {
+  const digits = '9'.repeat(250_000);
+  const spaces = ' '.repeat(250_000);
+  const dotted = 'a.'.repeat(125_000);
+  expect(signature(`${dotted}notAType!\nE${spaces}pkg.Fault: message`, loc)).toBe('pkg.Fault');
+  expect(signature(`${'\r'.repeat(100_000)}file.py:${digits}: bad token!`, loc)).toBe('UnknownException @ tests/file.py');
+  const collection = `collected 2 items / ${digits} selected / 1 deselected`;
+  const summary = `1 passed, ${digits} warnings in 1.0s`;
+  const result = (stdout: string) => reconcile(loc, { ...run, stdout }, xml, report);
+  expect(result(`${collection}\n${summary}${spaces}===`)).toHaveProperty('results');
+  expect(result(`${collection}\n${summary}${spaces}!`)).toHaveProperty('infra');
+  expect(result(`${collection}\n${digits} passed in 0s`)).toHaveProperty('infra');
+  expect(result(`collected 1 item / ${digits} deselected\n${summary}`)).toHaveProperty('infra');
+}, 3000);
+
 test.each(['No space left on device', 'HTTP 507: not enough free staging space', 'MemoryError', 'Cannot allocate memory'])(
   'drops the entire iteration for %s even if all tests passed', stderr => {
     expect(reconcile(loc, { ...run, stderr }, xml, report)).toHaveProperty('infra');
