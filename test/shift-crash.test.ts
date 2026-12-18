@@ -62,6 +62,22 @@ function verify(root: string) {
   expect(result).toEqual(['OK']);
 }
 
+test('SIGKILL of Nightjar alone stops the supervisor, pytest and its sleeping descendant before restart', async () => {
+  const { root, dir, release } = project(1, ['unit/test_group_probe.py']);
+  release('release');
+  const ready = join(dir, '..', 'ready.json');
+  const night = launch(root, 'start', nightId);
+  await expect.poll(() => existsSync(ready), { timeout: 20_000 }).toBe(true);
+  const [pytest, descendant, leader] = JSON.parse(readFileSync(ready, 'utf8'));
+  const group = [leader, pytest, descendant];
+  expect(new Set(group).size).toBe(3);
+  expect(group.some(stopped)).toBe(false);
+  expect(night.child.kill('SIGKILL')).toBe(true);
+  expect(await night.closed).toEqual([null, 'SIGKILL']);
+  // No recovery call here: the supervisor itself must react to EOF on the parent pipe.
+  await expect.poll(() => group.every(stopped), { timeout: 5000 }).toBe(true);
+}, 30_000);
+
 test('SIGKILL: real Omega and pytest redo all four in-flight seeds once, never the committed one', async () => {
   const { root, rows, attempts, release } = project(4);
   const first = launch(root, 'start', nightId);

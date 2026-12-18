@@ -192,6 +192,17 @@ test('rejects an invalid endpoint without sending any data', async () => {
   expect(query(root, 'SELECT status FROM side_effects')).toEqual([{ status: 'failed' }]);
 });
 
+test('a rejected hourly ledger settlement is handled without disclosing the webhook', async () => {
+  const ledger = writer(workspace());
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(ledger, 'settleWitness').mockImplementationOnce(() => { throw new Error(webhook); });
+  const finish = startWitness(ledger, true);
+  await vi.advanceTimersByTimeAsync(hour);
+  expect(error).toHaveBeenCalledWith('Nightjar could not settle the hourly witness.');
+  await finish();
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
 test('bounds HTTP retries and isolates a failed hourly post from the final one', async () => {
   const root = workspace();
   const ledger = writer(root);
