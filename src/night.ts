@@ -52,26 +52,46 @@ export class Night {
   }
 
   /** Release an interrupted shift without posting its end witness or a final report. */
-  stop(): void {
+  async stop(): Promise<void> {
     if (this.#finished) return;
     this.#finished = true;
-    try { this.#endWitness(false); } finally { this.ledger.close(); }
+    try {
+      const pending = this.#endWitness(false);
+      if (pending) await pending;
+    } finally {
+      this.ledger.close();
+    }
   }
 
   finish(print: (text: string) => void = console.log): void {
     if (this.#finished) return;
     this.#finished = true;
-    this.ledger.interruptModels();
-    const background = this.#endWitness();
-    const head = this.ledger.head;
-    print(morningReport(head));
-    if (!background) {
-      this.ledger.close();
-      return;
+    let ready = false;
+    try {
+      this.ledger.interruptModels();
+      ready = true;
+    } finally {
+      // Even a failed interruption must cancel the hourly timer before releasing the writer.
+      this.#finishWitness(ready ? print : undefined);
     }
-    // The report and the caller never wait for Discord. A late failure adds one audited event.
-    void background.then(() => {
-      if (this.ledger.head.lastSeq !== head.lastSeq) print(morningReport(this.ledger.head));
-    }).finally(() => this.ledger.close());
+  }
+
+  #finishWitness(print?: (text: string) => void): void {
+    let background: Promise<void> | undefined;
+    try {
+      background = this.#endWitness(Boolean(print));
+      const head = this.ledger.head;
+      // Attach cleanup before printing: even a throwing printer must not strand a live writer.
+      if (background) {
+        background.then(() => {
+          if (this.ledger.head.lastSeq !== head.lastSeq) print?.(morningReport(this.ledger.head));
+        }).finally(() => this.ledger.close()).catch(() => {
+          console.error('Nightjar could not finalize the background witness report.');
+        });
+      }
+      print?.(morningReport(head));
+    } finally {
+      if (!background) this.ledger.close();
+    }
   }
 }

@@ -103,6 +103,6 @@ export async function nightShift(root: string, nightId: string, signal: AbortSig
     }
     throw error;
   } finally {
-    night.stop();
+    await night.stop();
   }
 }

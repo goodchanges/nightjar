@@ -47,7 +47,9 @@ export function startWitness(ledger: Ledger, enabled: boolean): (ended?: boolean
   }
 
   const timer = setInterval(() => {
-    void post(Math.floor(Date.now() / hour), webhook);
+    post(Math.floor(Date.now() / hour), webhook)?.catch(() => {
+      console.error('Nightjar could not settle the hourly witness.');
+    });
   }, hour);
   timer.unref();
 

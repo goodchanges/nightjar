@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Night } from '../src/night.ts';
-import { startWitness } from '../src/report/discord.ts';
+import * as discord from '../src/report/discord.ts';
 import { mirror, nightId, query, workspace, writer } from './helpers.ts';
+
+const { startWitness } = discord;
 
 const hour = 3_600_000;
 const webhook = 'https://discord.com/api/webhooks/123/unit-test-only';
@@ -19,6 +21,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
+  vi.restoreAllMocks();
 });
 
 test('disabled or unconfigured means no posts, even at shift end', async () => {
@@ -37,10 +40,57 @@ test('disabled or unconfigured means no posts, even at shift end', async () => {
 test('an interrupted shift does not send or consume the final witness', async () => {
   const root = workspace({ discordWitness: true });
   const night = new Night(root, nightId);
-  night.stop();
+  await night.stop();
   await vi.advanceTimersByTimeAsync(hour);
   expect(send).not.toHaveBeenCalled();
   expect(query(root, 'SELECT * FROM side_effects')).toHaveLength(0);
+  writer(root);
+});
+
+test.each([true, false])('stop holds the writer through asynchronous witness shutdown (success: %s)', async success => {
+  const root = workspace();
+  const pending = Promise.withResolvers<void>();
+  const end = vi.fn(() => pending.promise);
+  vi.spyOn(discord, 'startWitness').mockReturnValueOnce(end);
+  const night = new Night(root, nightId);
+  const stopping = night.stop();
+  expect(end).toHaveBeenCalledWith(false);
+  expect(() => writer(root)).toThrow('another Nightjar is running');
+  night.ledger.observe({ agent: 'nightjar', event: 'note', step: 'shutdown', data: { message: 'settling' } });
+  if (success) {
+    pending.resolve();
+    await stopping;
+  } else {
+    pending.reject(new Error('failed to stop'));
+    await expect(stopping).rejects.toThrow('failed to stop');
+  }
+  expect(writer(root).head.count).toBe(1);
+});
+
+test('a rejected final settlement closes once and reports no secrets, even if the first print fails', async () => {
+  const root = workspace();
+  const pending = Promise.withResolvers<void>();
+  vi.spyOn(discord, 'startWitness').mockReturnValueOnce(() => pending.promise);
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const night = new Night(root, nightId);
+  const close = vi.spyOn(night.ledger, 'close');
+  expect(() => night.finish(() => { throw new Error('printer failed'); })).toThrow('printer failed');
+  await night.stop();
+  expect(close).not.toHaveBeenCalled();
+  pending.reject(new Error(webhook));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(close).toHaveBeenCalledOnce();
+  expect(error).toHaveBeenCalledWith('Nightjar could not finalize the background witness report.');
+  writer(root);
+});
+
+test('a failure before the final report still cancels the timer and releases the writer', async () => {
+  const root = workspace({ discordWitness: true });
+  const night = new Night(root, nightId);
+  vi.spyOn(night.ledger, 'interruptModels').mockImplementation(() => { throw new Error('interruption failed'); });
+  expect(() => night.finish(vi.fn())).toThrow('interruption failed');
+  await vi.advanceTimersByTimeAsync(hour);
+  expect(send).not.toHaveBeenCalled();
   writer(root);
 });
 
