@@ -8,6 +8,8 @@ import { sha256 } from '../log/hash.ts';
 const disk = '/var/tmp';
 const supervisor = fileURLToPath(new URL('./group.py', import.meta.url));
 const gib = 1024 ** 3;
+const groupExitMs = 10_000;
+type Infra = { infra: string };
 export type Resources = { diskBytes: number; memoryBytes: number };
 const minimum: Resources = { diskBytes: 10 * gib, memoryBytes: 1.5 * gib };
 export type ProcessContext = {
@@ -53,6 +55,40 @@ function killGroup(pid: number) {
   }
 }
 
+function pids() {
+  return readdirSync('/proc').filter(name => /^\d+$/.test(name)).map(Number);
+}
+
+function liveProcess(pid: number) {
+  let stat: string;
+  try {
+    stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === 'ENOENT' || code === 'ESRCH') return; // exited since readdir
+    throw error;
+  }
+  // The parenthesized command can contain spaces and ')' characters. Fields 3–6
+  // are state, parent, process group and session. Reparenting doesn't change the group.
+  const [state, , group, session] = stat.slice(stat.lastIndexOf(')') + 2).split(' ', 4);
+  if (state !== 'Z') return { group: Number(group), session: Number(session) };
+}
+
+async function drainGroup(group: number): Promise<Infra | undefined> {
+  const deadline = performance.now() + groupExitMs;
+  try {
+    killGroup(group);
+    while (pids().some(pid => liveProcess(pid)?.group === group)) {
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) return { infra: 'process group did not exit' };
+      killGroup(group);
+      await sleep(Math.min(25, remaining));
+    }
+  } catch {
+    return { infra: 'cannot verify process group exit' };
+  }
+}
+
 // Only while holding this workspace's writer lock. Pipe EOF normally killed these
 // groups already. Confirm ownership by private HOME and supervisor, never a stored PID.
 export function recoverRuns(root: string): number {
@@ -73,40 +109,61 @@ export function recoverRuns(root: string): number {
   return stale.length;
 }
 
-function execute(
+async function execute(
   { python, signal }: ProcessContext, dir: string, timeoutMs: number,
-): Promise<Execution> {
+): Promise<Execution | Infra> {
   const env = {
     PATH: `${dirname(python)}:/usr/bin:/bin`, HOME: join(dir, 'home'), TMPDIR: join(dir, 'tmp'),
     LANG: 'C.UTF-8', PYTHONDONTWRITEBYTECODE: '1',
   };
-  return new Promise(resolve => {
-    let timedOut = false;
-    const child = execFile(python, ['-I', '-S', '-B', supervisor], {
-      cwd: dir, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
-    }, (error, stdout, stderr) => {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', stop);
-      const code = error ? error.code : 0;
-      resolve({ code: typeof code === 'number' ? code : null, stdout, stderr, timedOut });
-    });
-    const stop = () => {
-      if (child.pid) killGroup(child.pid);
-      child.kill('SIGKILL'); // also covers the short window before setsid()
-    };
-    const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
-    signal.addEventListener('abort', stop, { once: true });
-    child.once('exit', () => { if (child.pid) killGroup(child.pid); });
+  let timedOut = false;
+  const ending = Promise.withResolvers<void>();
+  const output = Promise.withResolvers<Execution | undefined>();
+  const child = execFile(python, ['-I', '-S', '-B', supervisor], {
+    cwd: dir, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+  }, (error, stdout, stderr) => {
+    const code = error ? error.code : 0;
+    output.resolve({ code: typeof code === 'number' ? code : null, stdout, stderr, timedOut });
+    ending.resolve(); // spawn errors need not emit exit
   });
+  const stop = () => {
+    child.kill('SIGKILL'); // also covers the short window before setsid()
+    ending.resolve();
+  };
+  const timer = setTimeout(() => { timedOut = true; stop(); }, timeoutMs);
+  signal.addEventListener('abort', stop, { once: true });
+  child.once('exit', () => ending.resolve());
+  await ending.promise;
+  clearTimeout(timer);
+  signal.removeEventListener('abort', stop);
+
+  // A descendant can keep execFile's pipes open after exit. Start cleanup now,
+  // bounding the wait for output concurrently, even on cancellation.
+  const pipeTimer = setTimeout(() => output.resolve(undefined), groupExitMs);
+  try {
+    const failure = child.pid === undefined ? undefined : await drainGroup(child.pid);
+    if (!failure) {
+      const result = await output.promise;
+      if (result) return result;
+    }
+    child.stdin?.destroy();
+    child.stdout?.destroy();
+    child.stderr?.destroy();
+    child.unref();
+    return failure ?? { infra: 'supervisor output did not close' };
+  } finally {
+    clearTimeout(pipeTimer);
+  }
 }
 
 export async function withProcess<T>(
   context: ProcessContext, timeoutMs: number, job: Job,
   read: (result: Execution, dir: string) => T,
-): Promise<T> {
+): Promise<T | Infra> {
   await waitForCapacity(context);
   context.signal.throwIfAborted();
   const dir = mkdtempSync(join(disk, prefix(context.root)));
+  let remove = true;
   try {
     mkdirSync(join(dir, 'home'), { mode: 0o700 });
     mkdirSync(join(dir, 'tmp'), { mode: 0o700 });
@@ -116,9 +173,14 @@ export async function withProcess<T>(
     writeFileSync(join(dir, 'target.json'), JSON.stringify({ cwd, files, args, maxCount }), privateFile);
     writeFileSync(join(dir, 'request.json'), JSON.stringify({ workspace: dir, job }), privateFile);
     const result = await execute(context, dir, timeoutMs);
+    if ('infra' in result) {
+      remove = false; // A survivor may still be using this workspace. Leave it for recovery.
+      context.log(result.infra);
+      return result;
+    }
     context.signal.throwIfAborted();
     return read(result, dir);
   } finally {
-    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+    if (remove) rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }

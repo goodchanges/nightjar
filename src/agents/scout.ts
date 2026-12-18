@@ -167,6 +167,7 @@ async function search(scout: Scout, { victim, evidence }: Pending, candidate?: s
   scout.target.log(`polluter search for ${victim.testId}`);
   const result = await findPolluter(scout.target, victim.testId, order);
   await checkCommit(scout);
+  if ('infra' in result) return { kind: 'infra', reason: result.infra, evidence };
   return 'polluter' in result ? { kind: 'order-dependent', polluter: result.polluter, evidence }
     : { kind: 'order-dependent', reason: `no polluter found: ${result.reason}`, evidence };
 }

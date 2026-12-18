@@ -107,5 +107,6 @@ test('real bisection probes get separate HOME and TMPDIR under the validated pri
     }
     return workspace;
   });
+  if (typeof dir !== 'string') throw new Error(dir.infra);
   expect(existsSync(dir)).toBe(false);
 }, 35_000);

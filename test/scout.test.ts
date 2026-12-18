@@ -132,6 +132,18 @@ function surveyed(ids: string[]) {
   return scout;
 }
 
+test('a polluter process group that failed to exit is infra, not evidence of order dependence', async () => {
+  const scout = surveyed([first]);
+  vi.mocked(runPytest).mockImplementation(async (_, mode) => {
+    if (!('count' in mode)) throw new Error('unexpected survey');
+    return { results: mode.count === 1 ? [pass(first)] : [pass('first'), pass('second')] };
+  });
+  vi.mocked(findPolluter).mockResolvedValue({ infra: 'process group did not exit' });
+  await classify(scout);
+  expect(query(scout.root, 'SELECT kind FROM flaky_tests')).toEqual([{ kind: 'infra' }]);
+  expect(mirror(scout.root, 'run.log')).toContain('process group did not exit');
+});
+
 test('bounded screens and searches group by file, not class; a single victim failure falls back to full search', async () => {
   const ids = [first, sibling, 'two.py::test_x', 'three.py::test_y'];
   const scout = surveyed(ids);

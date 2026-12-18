@@ -102,7 +102,7 @@ test('restart recovery targets only the stale workspace, even if the supervisor 
 test('timeout reaps the full group, including its grandchild, with only disposable HOME and TMPDIR', async () => {
   const context = probeTarget();
   const run = await withProcess(context, 6000, { seed: 1 }, result => result);
-  expect(run.timedOut).toBe(true);
+  expect(run).toMatchObject({ timedOut: true });
   const [pid, child, pgid, env] = JSON.parse(readFileSync(resolve(context.cwd, 'ready.json'), 'utf8'));
   expect(pgid).not.toBe(process.pid);
   for (const id of [pid, child]) {

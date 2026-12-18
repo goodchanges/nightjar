@@ -7,7 +7,7 @@ import { machineError, reconcile, type PytestResult } from './reportlog.ts';
 
 export type Target = ProcessContext & { repo: string; selector: string };
 export type Mode = PytestJob;
-export type Polluter = { polluter: string } | { reason: string };
+export type Polluter = { polluter: string } | { reason: string } | { infra: string };
 
 export function targetFor(
   root: string, config: LoadedConfig, signal: AbortSignal, log: (message: string) => void,
