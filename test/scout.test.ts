@@ -66,14 +66,21 @@ test('same-commit mixed outcomes alone qualify; isolation, infra, signatures and
     const id = ledger.beginIteration({ ...key, ...override }, 'scout')!.id;
     ledger.completeIteration(id, [pass('always')], { agent: 'scout' });
   }
-  const isolated = ledger.beginIteration({ ...key, phase: 'isolation', testSelector: 'a' }, 'scout')!;
-  ledger.completeIteration(isolated.id, [fail('a[1-2]'), pass('a[2-2]')], { agent: 'scout' });
-  vi.mocked(runPytest).mockImplementation(async (_, mode) => 'testId' in mode && mode.testId === 'e'
-    ? { infra: 'missing report' } : { results: [pass('first'), pass('second')] });
-  vi.mocked(findPolluter).mockResolvedValueOnce({ polluter: 'before' }).mockResolvedValueOnce({ reason: 'timeout' });
+  const solo = ledger.beginIteration({ ...key, phase: 'solo', testSelector: 'a' }, 'scout')!;
+  ledger.completeIteration(solo.id, [fail('a')], { agent: 'scout' });
+  const isolated = ledger.beginIteration({ ...key, phase: 'isolation', testSelector: 'b' }, 'scout')!;
+  ledger.completeIteration(isolated.id, [pass('b[1-2]'), fail('b[2-2]')], { agent: 'scout' });
+  vi.mocked(runPytest).mockImplementation(async (_, mode) => {
+    if (!('testId' in mode)) throw new Error('unexpected survey');
+    if (mode.testId === 'e') return { infra: 'missing report' };
+    return { results: mode.count === 1 ? [pass(mode.testId)] : [pass('first'), pass('second')] };
+  });
+  vi.mocked(findPolluter).mockImplementation(async (_, id) => id === 'b' ? { polluter: 'before' } : { reason: 'timeout' });
   await classify(scout);
   await classify(scout);
-  expect(runPytest).toHaveBeenCalledTimes(4);
+  expect(runPytest).toHaveBeenCalledTimes(25); // 24 unfinished solos, one new repeat
+  expect(vi.mocked(runPytest).mock.calls.filter(([, mode]) => 'count' in mode && mode.count === 2)
+    .map(([, mode]) => mode)).toEqual([{ testId: 'd', count: 2 }]);
   expect(findPolluter).toHaveBeenCalledTimes(2);
   expect(findPolluter).toHaveBeenCalledWith(target, 'b', failures.map(row => row.testId));
   const findings = query(root, 'SELECT * FROM flaky_tests ORDER BY test_id') as { notes: string }[];
@@ -83,8 +90,30 @@ test('same-commit mixed outcomes alone qualify; isolation, infra, signatures and
     { test_id: 'c', kind: 'infra' }, { test_id: 'd', kind: 'order-dependent', polluter: null },
     { test_id: 'e', kind: 'infra' },
   ]);
-  expect(JSON.parse(findings[1]!.notes)).toMatchObject({ signatures: ['ValueError'], commitSha: 'abc', ...wilson(1, 2) });
+  expect(JSON.parse(findings[1]!.notes)).toMatchObject({ signatures: ['ValueError'], commitSha: 'abc', ...wilson(1, 2),
+    evidence: ['self-polluting: leaks state into its own reruns'] });
   expect(mirror(root, 'run.log')).toContain('no polluter found: timeout');
+});
+
+test.each(['solo', 'repeat', 'skipped', 'missing repeat'])('infrastructure wins over %s results', async scenario => {
+  const scout = setup();
+  const { ledger, root, target } = scout;
+  const key = { phase: 'survey', commitSha: 'abc', testSelector: target.selector };
+  const victim = 'sample.py::test_victim';
+  for (const [index, result] of [fail(victim), pass(victim)].entries()) {
+    const work = ledger.beginIteration({ ...key, iteration: index + 1 }, 'scout')!;
+    ledger.completeIteration(work.id, [result], { agent: 'scout' });
+  }
+  vi.mocked(runPytest).mockImplementation(async (_, mode) => {
+    if ('count' in mode && mode.count > 1) {
+      return scenario === 'repeat' ? { results: [pass('first'), fail('second', 'TimeoutError')] } : { infra: 'missing report' };
+    }
+    if (scenario === 'skipped') return { results: [{ ...pass(victim), outcome: 'skipped' }] };
+    return { results: [scenario === 'solo' ? fail(victim, 'OSError') : pass(victim)] };
+  });
+  await classify(scout);
+  expect(query(root, 'SELECT kind FROM flaky_tests')).toEqual([{ kind: 'infra' }]);
+  expect(findPolluter).not.toHaveBeenCalled();
 });
 
 test('Wilson 95% bounds and timeout, OS and network signatures', () => {

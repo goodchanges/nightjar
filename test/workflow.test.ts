@@ -44,7 +44,7 @@ test('Omega snapshots resume a failed classify step without running survey again
   const { root, cli, print, path, checkpoint } = setup();
   const run = vi.spyOn(pytest, 'runPytest').mockResolvedValueOnce({ results: [pass] })
     .mockResolvedValueOnce({ results: [fail] }).mockRejectedValueOnce(new Error('private error text'))
-    .mockResolvedValue({ results: [fail] });
+    .mockResolvedValueOnce({ results: [pass] }).mockResolvedValue({ results: [fail] });
   expect(await cli('start', nightId)).toBe(1);
   expect(checkpoint()).toMatchObject({ phase: 'failed', state: { input: nightId } });
   expect(readFileSync(path, 'utf8')).not.toContain('private error text');
@@ -62,7 +62,9 @@ test('Omega snapshots resume a failed classify step without running survey again
   const head = mirror(root, 'HEAD.json');
   expect(await cli('resume')).toBe(0);
   expect(mirror(root, 'HEAD.json')).toBe(head);
-  expect(run).toHaveBeenCalledTimes(4);
+  expect(run).toHaveBeenCalledTimes(8); // two survey, one interrupted solo, five finished solos
+  expect(query(root, "SELECT iteration FROM iterations WHERE phase='solo' AND status='done' ORDER BY iteration"))
+    .toEqual([1, 2, 3, 4, 5].map(iteration => ({ iteration })));
   expect(await cli('verify-log', `runs/${nightId}/`)).toBe(0);
 }, 15000);
 

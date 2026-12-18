@@ -1,9 +1,9 @@
 import type { LoadedConfig } from '../config.ts';
-import type { IterationKey } from '../state/iterations.ts';
+import { soloRuns, type IterationKey } from '../state/iterations.ts';
 import type { Ledger } from '../state/ledger.ts';
 import type { Finding, Sample } from '../state/scout.ts';
 import { commitOf } from '../tools/git.ts';
-import { findPolluter, runPytest, type Target } from '../tools/pytest.ts';
+import { findPolluter, runPytest, type Mode, type Target } from '../tools/pytest.ts';
 
 export type Scout = { ledger: Ledger; config: LoadedConfig; target: Target; commitSha: string };
 
@@ -42,14 +42,13 @@ async function checkCommit({ target, commitSha }: Scout) {
   if (await commitOf(target.repo, target.signal) !== commitSha) throw new Error('Target commit changed');
 }
 
-async function iteration(scout: Scout, key: IterationKey) {
-  const { ledger, target, config } = scout;
+async function iteration(scout: Scout, key: IterationKey, mode?: Mode) {
+  const { ledger, target } = scout;
   target.signal.throwIfAborted();
   const work = ledger.beginIteration(key, 'scout');
   if (!work) return;
   await checkCommit(scout);
-  const mode = key.phase === 'survey' ? { seed: work.seed } : { testId: key.testSelector, count: config.isolationRepeats };
-  const result = await runPytest(target, mode);
+  const result = await runPytest(target, mode ?? { seed: work.seed });
   await checkCommit(scout);
   target.signal.throwIfAborted();
   if ('infra' in result) ledger.scout.infra(work.id, result.infra);
@@ -89,30 +88,67 @@ export function infraSignature(signature: string): boolean {
     || /timeout|timedout|network|connection|socket|dns|http(?:error|exception)/i.test(type);
 }
 
-type Diagnosis = Pick<Finding, 'kind' | 'polluter' | 'reason'>;
-async function diagnose(scout: Scout, row: Suspect): Promise<Diagnosis> {
-  const { commitSha, ledger, target } = scout;
-  const { testId } = row;
-  await iteration(scout, { phase: 'isolation', commitSha, testSelector: testId, iteration: 1 });
-  const cases = ledger.scout.isolation(commitSha, testId);
-  const signatures = [...row.signatures, ...cases.map(item => item.errorSignature ?? '')];
-  if (signatures.some(infraSignature)) return { kind: 'infra', reason: 'infrastructure signature' };
-  if (cases.some(item => item.outcome === 'failed' || item.outcome === 'error')) return { kind: 'intrinsic' };
-  if (!cases.length || cases.some(item => item.outcome !== 'passed')) {
+type Diagnosis = Pick<Finding, 'kind' | 'polluter' | 'reason' | 'evidence'>;
+type Pending = { victim: Suspect; evidence: string[] };
+type Outcome = Pick<Sample, 'outcome' | 'errorSignature'>;
+const infrastructure = { kind: 'infra', reason: 'infrastructure signature' } as const;
+
+function failed(item: Outcome) {
+  return item.outcome === 'failed' || item.outcome === 'error';
+}
+
+function hasInfra(cases: Outcome[]) {
+  return cases.some(item => item.errorSignature && infraSignature(item.errorSignature));
+}
+
+async function screen(scout: Scout, victim: Suspect): Promise<Diagnosis | Pending> {
+  const { commitSha, ledger } = scout;
+  const testId = victim.testId;
+  const key = { commitSha, testSelector: testId };
+  for (let i = 1; i <= soloRuns; i++) {
+    await iteration(scout, { ...key, phase: 'solo', iteration: i }, { testId, count: 1 });
+  }
+  const solo = ledger.scout.outcomes('solo', commitSha, testId);
+  if ([...victim.signatures].some(infraSignature) || hasInfra(solo)) return infrastructure;
+  if (solo.length !== soloRuns || solo.some(item => item.outcome === 'skipped')) {
+    return { kind: 'infra', reason: 'inconclusive solo runs' };
+  }
+  if (solo.every(failed)) {
+    return { kind: 'order-dependent', reason: 'fails when run alone: needs state that an earlier test sets up' };
+  }
+  if (solo.some(failed)) return { kind: 'intrinsic' };
+  return repeat(scout, victim);
+}
+
+async function repeat(scout: Scout, victim: Suspect): Promise<Diagnosis | Pending> {
+  const { commitSha, ledger, config } = scout;
+  const testId = victim.testId;
+  await iteration(scout, { commitSha, testSelector: testId, phase: 'isolation', iteration: 1 },
+    { testId, count: config.isolationRepeats });
+  const repeats = ledger.scout.outcomes('isolation', commitSha, testId);
+  if (hasInfra(repeats)) return infrastructure;
+  if (repeats.length !== config.isolationRepeats || repeats.some(item => item.outcome === 'skipped')) {
     return { kind: 'infra', reason: 'inconclusive isolation' };
   }
-  const order = ledger.scout.order(row.firstFailure!);
-  const result = await findPolluter(target, testId, order);
+  const leaks = repeats[0]?.outcome === 'passed' && repeats.slice(1).some(failed);
+  return { victim, evidence: leaks ? ['self-polluting: leaks state into its own reruns'] : [] };
+}
+
+async function search(scout: Scout, { victim, evidence }: Pending): Promise<Diagnosis> {
+  const order = scout.ledger.scout.order(victim.firstFailure!);
+  scout.target.log(`polluter search for ${victim.testId}`);
+  const result = await findPolluter(scout.target, victim.testId, order);
   await checkCommit(scout);
-  return 'polluter' in result ? { kind: 'order-dependent', polluter: result.polluter }
-    : { kind: 'order-dependent', reason: `no polluter found: ${result.reason}` };
+  return 'polluter' in result ? { kind: 'order-dependent', polluter: result.polluter, evidence }
+    : { kind: 'order-dependent', reason: `no polluter found: ${result.reason}`, evidence };
 }
 
 export async function classify(scout: Scout) {
   const { ledger, commitSha, target } = scout;
   for (const row of suspects(ledger.scout.samples(commitSha, target.selector))) {
     if (ledger.scout.classified(row.testId)) continue;
-    const diagnosis = await diagnose(scout, row);
+    const result = await screen(scout, row);
+    const diagnosis = 'victim' in result ? await search(scout, result) : result;
     const failures = row.failingSeeds.length;
     const runs = failures + row.passes;
     ledger.scout.record({

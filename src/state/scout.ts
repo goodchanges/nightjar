@@ -8,7 +8,7 @@ export type Sample = {
 };
 export type Finding = {
   testId: string; commitSha: string; runs: number; failures: number; failingSeeds: number[];
-  kind: 'intrinsic' | 'order-dependent' | 'infra'; polluter?: string; reason?: string;
+  kind: 'intrinsic' | 'order-dependent' | 'infra'; polluter?: string; reason?: string; evidence?: string[];
   signatures: string[]; rate: number; lower95: number; upper95: number;
 };
 
@@ -48,11 +48,11 @@ export class ScoutStore {
       SELECT test_id FROM test_results WHERE iteration_id = ? ORDER BY position`).pluck().all(id);
   }
 
-  isolation(commitSha: string, testId: string) {
-    return this.#db.prepare<[string, string], Pick<Sample, 'outcome' | 'errorSignature'>>(`
+  outcomes(phase: 'solo' | 'isolation', commitSha: string, selector: string) {
+    return this.#db.prepare<[string, string, string], Pick<Sample, 'outcome' | 'errorSignature'>>(`
       SELECT outcome, error_signature AS errorSignature FROM iterations JOIN test_results USING(iteration_id)
-      WHERE phase = 'isolation' AND commit_sha = ? AND test_selector = ? AND status = 'done' ORDER BY position`)
-      .all(localIdentity(commitSha), localIdentity(testId));
+      WHERE phase = ? AND commit_sha = ? AND test_selector = ? AND status = 'done' ORDER BY iteration, position`)
+      .all(phase, localIdentity(commitSha), localIdentity(selector));
   }
 
   classified(testId: string): boolean {
@@ -68,7 +68,7 @@ export class ScoutStore {
         VALUES (?, ?, ?, ?, ?, ?, ?, 'classified', ?)`).run(this.#nightId, localIdentity(testId), kind,
         runs, failures, JSON.stringify(failingSeeds), polluter ? localIdentity(polluter) : null,
         JSON.stringify({ ...evidence, commitSha: localIdentity(evidence.commitSha), signatures: evidence.signatures.map(boundedText) }));
-      const why = polluter ? `polluter ${polluter}` : finding.reason;
+      const why = [polluter && `polluter ${polluter}`, finding.reason, ...(finding.evidence ?? [])].filter(Boolean).join('; ');
       const message = `${testId}: ${kind}, ${failures}/${runs} failures, Wilson 95% `
         + `[${finding.lower95.toFixed(4)}, ${finding.upper95.toFixed(4)}]${why ? `; ${why}` : ''}`;
       emit({ agent: 'scout', step: 'classify', event: 'note', data: { message } });
