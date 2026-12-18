@@ -13,8 +13,8 @@ type Attempt = { seed: number; pid: number; pgid: number; home: string; tmp: str
 type Row = { id: number; iteration: number; seed: number; status: string };
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 
-function project(concurrency: number) {
-  const root = workspace({ ...fixture, targetRepoPath: 'target', surveyIterations: concurrency + 1,
+function project(concurrency: number, targetTestPaths = fixture.targetTestPaths) {
+  const root = workspace({ ...fixture, targetRepoPath: 'target', targetTestPaths, surveyIterations: concurrency + 1,
     surveyConcurrency: concurrency, isolationRepeats: 2 });
   const repo = join(root, 'target');
   cpSync(fixture.targetRepoPath, repo, { recursive: true });
@@ -31,7 +31,7 @@ function project(concurrency: number) {
   };
   const rows = () => query(root, `SELECT iteration_id AS id, iteration, seed, status FROM iterations
     WHERE phase='survey' ORDER BY iteration`) as Row[];
-  return { root, rows, attempts, release: (key: string | number) => writeFileSync(join(dir, String(key)), '') };
+  return { root, dir, rows, attempts, release: (key: string | number) => writeFileSync(join(dir, String(key)), '') };
 }
 
 function launch(root: string, ...args: string[]) {
@@ -104,6 +104,53 @@ test('SIGKILL: real Omega and pytest redo all four in-flight seeds once, never t
   expect(mirror(root, 'run.jsonl')).not.toContain('synthetic-must-not-leak');
   verify(root);
 }, 85_000);
+
+test('SIGKILL in classification retries only solo 3, never the two committed solos or the survey', async () => {
+  const { root, dir, release, attempts } = project(1, ['unit/test_intermittent.py']);
+  mkdirSync(join(dir, 'solo'));
+  release('release');
+  release('solo/1');
+  release('solo/2');
+  const launches = (): Omit<Attempt, 'seed'>[] => {
+    const file = join(dir, 'solo', 'attempts');
+    if (!existsSync(file)) return [];
+    return readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+  };
+  const solos = () => query(root, `SELECT iteration_id AS id, iteration, seed, status FROM iterations
+    WHERE phase='solo' ORDER BY iteration`) as Row[];
+  const first = launch(root, 'start', nightId);
+  await expect.poll(launches, { timeout: 30_000 }).toHaveLength(3);
+  const before = solos();
+  expect(before).toMatchObject([
+    { iteration: 1, status: 'done' }, { iteration: 2, status: 'done' }, { iteration: 3, status: 'running' },
+  ]);
+  expect(first.child.kill('SIGKILL')).toBe(true);
+  expect(await first.closed).toEqual([null, 'SIGKILL']);
+  expect(solos()).toEqual(before);
+  const blocked = launches()[2]!;
+  await expect.poll(() => stopped(blocked.pid) && stopped(blocked.pgid), { timeout: 5000 }).toBe(true);
+
+  release('solo/release');
+  const second = launch(root, 'resume');
+  const exit = await second.closed;
+  expect(exit, second.output()).toEqual([0, null]);
+  expect(attempts()).toHaveLength(2);
+  expect(launches()).toHaveLength(6);
+  expect(new Set(launches().map(run => run.home)).size).toBe(6);
+  for (const run of launches()) expect(existsSync(run.home) || existsSync(run.tmp)).toBe(false);
+  expect(solos().slice(0, 3)).toEqual(before.map(row => ({ ...row, status: 'done' })));
+  expect(solos().map(row => [row.iteration, row.status])).toEqual([1, 2, 3, 4, 5].map(n => [n, 'done']));
+  const events = (name: string) => query(root, `SELECT json_extract(data_json, '$.iteration') AS n FROM events
+    WHERE step = 'solo' AND event = '${name}' ORDER BY seq`);
+  expect(events('iteration.retried')).toEqual([{ n: 3 }]);
+  expect(events('iteration.done')).toEqual([1, 2, 3, 4, 5].map(n => ({ n })));
+  expect(query(root, 'SELECT kind FROM flaky_tests')).toEqual([{ kind: 'intrinsic' }]);
+  const log = mirror(root, 'run.log');
+  expect(log).toMatch(/process stopped[\s\S]*picked up again from step 2 of 7/);
+  expect(log).toContain('solo run 3/5 of test_intermittent.py::test_mixed_alone restarted');
+  expect(log).toContain('night-1: shift ended; step report;');
+  verify(root);
+}, 75_000);
 
 test('SIGTERM: closes the process group, records a clean stop and resumes without a false crash', async () => {
   const { root, release, attempts } = project(1);
