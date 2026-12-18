@@ -1,5 +1,6 @@
 /.env
 /.omega/
+/.venv-test/
 /state/
 /node_modules/
 /coverage/

@@ -24,6 +24,10 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run lint
+      - name: Prepare isolated pytest fixture environment
+        run: |
+          python3 -m venv .venv-test
+          .venv-test/bin/python -m pip install --disable-pip-version-check --no-input --timeout 30 --retries 2 -r test/fixtures/requirements.txt
       - run: npm run test:coverage
       - name: Scan Nightjar
         uses: SonarSource/sonarqube-scan-action@v8.5.1
