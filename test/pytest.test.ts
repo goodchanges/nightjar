@@ -36,6 +36,21 @@ test('serial seeded survey overrides xdist, isolates exact cases and bisects onl
   expect(recoverRuns(context.root)).toBe(0);
 }, 45000);
 
+test('direct pairs run just the requested IDs in order with fresh state, including parametrized IDs', async () => {
+  const context = target();
+  expect(await runPytest(context, { pair: [polluter, victim] })).toMatchObject({ results: [
+    { testId: polluter, outcome: 'passed' }, { testId: victim, outcome: 'failed' },
+  ] });
+  expect(await runPytest(context, { pair: [victim, polluter] })).toMatchObject({ results: [
+    { testId: victim, outcome: 'passed' }, { testId: polluter, outcome: 'passed' },
+  ] });
+  expect(await runPytest(context, { pair: [parameter, victim] })).toMatchObject({ results: [
+    { testId: parameter, outcome: 'passed' }, { testId: victim, outcome: 'passed' },
+  ] });
+  expect(await runPytest(context, { pair: [polluter, 'test_order.py::test_deselected'] }))
+    .toEqual({ infra: 'wrong direct pair selection or order' });
+}, 30_000);
+
 test('only a confirmed predecessor can be a polluter', () => {
   const stdout = `-> the polluting test is: ${polluter}\n`;
   const run = { code: 0, stdout, stderr: '', timedOut: false };

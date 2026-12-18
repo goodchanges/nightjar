@@ -7,7 +7,7 @@ import { minimum, withProcess, type Execution, type ProcessContext } from './pro
 import { machineError, reconcile, type PytestResult } from './reportlog.ts';
 
 export type Target = ProcessContext & { repo: string; files: string[]; args: string[]; selector: string };
-export type Mode = { seed: number } | { testId: string; count: number };
+export type Mode = { seed: number } | { testId: string; count: number } | { pair: readonly [string, string] };
 export type Polluter = { polluter: string } | { reason: string };
 
 export function targetFor(
@@ -44,17 +44,25 @@ function report(dir: string, file: string): string {
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
 }
 
+function selection(target: Target, mode: Mode) {
+  if ('seed' in mode) return { flags: ['-p', 'randomly', `--randomly-seed=${mode.seed}`], files: target.files };
+  const flags = ['-p', 'no:randomly', `--count=${'pair' in mode ? 1 : mode.count}`];
+  const files = 'pair' in mode ? mode.pair.flatMap(id => isolation(target, id, 1)) : isolation(target, mode.testId, mode.count);
+  return { flags, files };
+}
+
 export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000): Promise<PytestResult> {
   return withProcess(target, timeoutMs, dir => {
-    const flags = 'seed' in mode
-      ? ['-p', 'randomly', `--randomly-seed=${mode.seed}`]
-      : ['-p', 'no:randomly', `--count=${mode.count}`];
-    const files = 'seed' in mode ? target.files : isolation(target, mode.testId, mode.count);
+    const { flags, files } = selection(target, mode);
     return ['-m', 'pytest', ...target.args, ...flags, `--junitxml=${join(dir, 'junit.xml')}`,
       `--report-log=${join(dir, 'report.jsonl')}`, ...files];
   }, (run, dir) => {
     const outcome = reconcile(target, run, report(dir, 'junit.xml'), report(dir, 'report.jsonl'));
-    if ('count' in mode && 'results' in outcome && outcome.results.length !== mode.count) {
+    if ('infra' in outcome) return outcome;
+    if ('pair' in mode && (outcome.results.length !== 2 || mode.pair.some((id, i) => outcome.results[i]?.testId !== id))) {
+      return { infra: 'wrong direct pair selection or order' };
+    }
+    if ('count' in mode && outcome.results.length !== mode.count) {
       return { infra: 'incomplete isolation repeat count' };
     }
     return outcome;
