@@ -8,7 +8,7 @@ import { config, mirror, nightId, query, workspace } from './helpers.ts';
 test('loads shift defaults and keeps explicitly lowered pool caps', () => {
   const root = workspace();
   expect(loadConfig(join(root, 'nightjar.config.json'))).toEqual({
-    ...config, surveyIterations: 150, isolationRepeats: 50, verifyRepeats: 200,
+    ...config, surveyIterations: 150, surveyConcurrency: 4, isolationRepeats: 50, verifyRepeats: 200,
     verifyShuffledSuites: 20, shiftEnd: '07:00', maxGateRounds: 2, autoMerge: false, discordWitness: false,
   });
   expect(configSchema.parse({ ...config, autoMerge: true, shiftEnd: '23:59' }).autoMerge).toBe(true);
@@ -26,7 +26,10 @@ test('pins each role, defaults to three attempts and caps each model pool once',
 test.each([
   { timezone: 'not/a/zone' }, { shiftEnd: '24:00' }, { shiftEnd: '07:60' },
   { baseBranch: '  ' }, { forkRemote: '' }, { targetRepoPath: 'invalid\0path' },
-  { targetTestPath: null }, { autoMerge: 'false' }, { surveyIterations: 0 },
+  { targetTestPath: 'old' }, { autoMerge: 'false' }, { surveyIterations: 0 },
+  { targetTestPaths: [] }, { targetTestPaths: ['-x'] }, { targetTestPaths: ['a', 'a'] },
+  { targetWorkdir: '../other' }, { targetPython: '' }, { targetPytestArgs: '--flag' },
+  { surveyConcurrency: 0 }, { surveyConcurrency: 5 }, { surveyConcurrency: 1.5 },
   { isolationRepeats: -1 }, { verifyRepeats: 1.5 }, { maxGateRounds: -1 },
   { budgets: { ...config.budgets, tirionTimeoutSec: 0 } },
   { budgets: { ...config.budgets, maxGeminiRequestsPerNight: 3 } },
@@ -42,6 +45,19 @@ test.each([
   { budgets: { ...config.budgets, maxUsd: 1 } }, { budgets: undefined },
 ])('rejects invalid config %j', override => {
   expect(configSchema.safeParse({ ...config, ...override }).success).toBe(false);
+});
+
+test('loads an ordered file relative to the config; rejects unreadable, empty or unsafe selections', () => {
+  const root = workspace({ targetTestPaths: 'files.txt' });
+  const load = () => loadConfig(join(root, 'nightjar.config.json'));
+  expect(load).toThrow('targetTestPaths');
+  for (const invalid of ['\n', '../secret', '/absolute', '@more']) {
+    writeFileSync(join(root, 'files.txt'), invalid);
+    expect(load).toThrow('targetTestPaths');
+  }
+  writeFileSync(join(root, 'files.txt'), ' b.py\r\n\r\na.py\r\n');
+  expect(load().targetTestPaths).toEqual(['b.py', 'a.py']);
+  expect(loadConfig().targetTestPaths).toHaveLength(47);
 });
 
 test('config errors name fields but never include input text', () => {

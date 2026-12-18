@@ -9,7 +9,8 @@ import { Ledger } from '../src/state/ledger.ts';
 export const nightId = 'night-1';
 export const key = { phase: 'survey', commitSha: 'abc', testSelector: 'tests/unit', iteration: 1 };
 export const config = {
-  targetRepoPath: '../target', targetTestPath: 'tests/unit', forkRemote: 'origin',
+  targetRepoPath: '../target', targetWorkdir: 'tests', targetTestPaths: ['unit/test.py'],
+  targetPython: '../venv/bin/python', targetPytestArgs: [], forkRemote: 'origin',
   baseBranch: 'main', timezone: 'Asia/Kolkata',
   budgets: {
     models: { detective: 'gemini-3.8-flash', fixer: 'gemini-3.5-flash-lite', reporter: 'gemini-3.5-flash-lite' },
