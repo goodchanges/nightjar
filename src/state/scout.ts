@@ -48,16 +48,18 @@ export class ScoutStore {
       SELECT test_id FROM test_results WHERE iteration_id = ? ORDER BY position`).pluck().all(id);
   }
 
-  outcomes(phase: 'solo' | 'isolation', commitSha: string, selector: string) {
-    return this.#db.prepare<[string, string, string], Pick<Sample, 'outcome' | 'errorSignature'>>(`
-      SELECT outcome, error_signature AS errorSignature FROM iterations JOIN test_results USING(iteration_id)
+  outcomes(phase: 'solo' | 'isolation' | 'pair', commitSha: string, selector: string) {
+    return this.#db.prepare<[string, string, string], Pick<Sample, 'testId' | 'outcome' | 'errorSignature'>>(`
+      SELECT test_id AS testId, outcome, error_signature AS errorSignature FROM iterations JOIN test_results USING(iteration_id)
       WHERE phase = ? AND commit_sha = ? AND test_selector = ? AND status = 'done' ORDER BY iteration, position`)
       .all(phase, localIdentity(commitSha), localIdentity(selector));
   }
 
-  classified(testId: string): boolean {
-    return !!this.#db.prepare('SELECT 1 FROM flaky_tests WHERE night_id = ? AND test_id = ? AND status = ?')
-      .get(this.#nightId, localIdentity(testId), 'classified');
+  classifications(): Map<string, string | null> {
+    const rows = this.#db.prepare<[string], { testId: string; polluter: string | null }>(`
+      SELECT test_id AS testId, polluter FROM flaky_tests
+      WHERE night_id = ? AND status = 'classified' ORDER BY rowid`).all(this.#nightId);
+    return new Map(rows.map(row => [row.testId, row.polluter]));
   }
 
   record(finding: Finding) {

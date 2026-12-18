@@ -1,5 +1,5 @@
 import type { LoadedConfig } from '../config.ts';
-import { soloRuns, type IterationKey } from '../state/iterations.ts';
+import { pairRuns, soloRuns, type IterationKey } from '../state/iterations.ts';
 import type { Ledger } from '../state/ledger.ts';
 import type { Finding, Sample } from '../state/scout.ts';
 import { commitOf } from '../tools/git.ts';
@@ -55,18 +55,18 @@ async function iteration(scout: Scout, key: IterationKey, mode?: Mode) {
   else ledger.completeIteration(work.id, result.results, { agent: 'scout' });
 }
 
-export async function survey(scout: Scout) {
-  const { config, target, commitSha } = scout;
+async function inParallel<T>(scout: Scout, jobs: Iterable<T>, run: (context: Scout, job: T) => Promise<void>) {
   const stop = new AbortController();
-  const signal = AbortSignal.any([target.signal, stop.signal]);
-  const context = { ...scout, target: { ...target, signal } };
-  let next = 1;
+  const signal = AbortSignal.any([scout.target.signal, stop.signal]);
+  const context = { ...scout, target: { ...scout.target, signal } };
+  const queue = jobs[Symbol.iterator]();
   async function worker() {
-    while (next <= config.surveyIterations) {
-      await iteration(context, { phase: 'survey', commitSha, testSelector: target.selector, iteration: next++ });
+    for (let job = queue.next(); !job.done; job = queue.next()) {
+      signal.throwIfAborted();
+      await run(context, job.value);
     }
   }
-  const workers = Array.from({ length: config.surveyConcurrency }, worker);
+  const workers = Array.from({ length: scout.config.surveyConcurrency }, worker);
   try {
     await Promise.all(workers);
   } catch (error) {
@@ -74,6 +74,15 @@ export async function survey(scout: Scout) {
     await Promise.allSettled(workers); // No worker may touch the ledger after the step returns.
     throw error;
   }
+}
+
+export async function survey(scout: Scout) {
+  function* planned() {
+    for (let i = 1; i <= scout.config.surveyIterations; i++) yield i;
+  }
+  await inParallel(scout, planned(), (context, index) => iteration(context, {
+    phase: 'survey', commitSha: scout.commitSha, testSelector: scout.target.selector, iteration: index,
+  }));
 }
 
 const infraTypes = new Set([
@@ -134,7 +143,26 @@ async function repeat(scout: Scout, victim: Suspect): Promise<Diagnosis | Pendin
   return { victim, evidence: leaks ? ['self-polluting: leaks state into its own reruns'] : [] };
 }
 
-async function search(scout: Scout, { victim, evidence }: Pending): Promise<Diagnosis> {
+async function confirmPair(scout: Scout, polluter: string, victim: string): Promise<Diagnosis | undefined> {
+  const pair = [polluter, victim] as const;
+  const testSelector = JSON.stringify(pair);
+  const { commitSha, ledger } = scout;
+  for (let i = 1; i <= pairRuns; i++) {
+    await iteration(scout, { phase: 'pair', commitSha, testSelector, iteration: i }, { pair });
+  }
+  const cases = ledger.scout.outcomes('pair', commitSha, testSelector);
+  const outcomes = cases.filter(item => item.testId === victim);
+  if (hasInfra(outcomes)) return infrastructure;
+  if (outcomes.length === pairRuns && outcomes.every(failed)) {
+    return { kind: 'order-dependent', polluter, reason: 'confirmed by direct pair run' };
+  }
+}
+
+async function search(scout: Scout, { victim, evidence }: Pending, candidate?: string): Promise<Diagnosis> {
+  if (candidate && candidate !== victim.testId) {
+    const confirmed = await confirmPair(scout, candidate, victim.testId);
+    if (confirmed) return { ...confirmed, evidence };
+  }
   const order = scout.ledger.scout.order(victim.firstFailure!);
   scout.target.log(`polluter search for ${victim.testId}`);
   const result = await findPolluter(scout.target, victim.testId, order);
@@ -143,17 +171,41 @@ async function search(scout: Scout, { victim, evidence }: Pending): Promise<Diag
     : { kind: 'order-dependent', reason: `no polluter found: ${result.reason}`, evidence };
 }
 
+function record({ ledger, commitSha }: Scout, row: Suspect, diagnosis: Diagnosis) {
+  const failures = row.failingSeeds.length;
+  const runs = failures + row.passes;
+  ledger.scout.record({
+    testId: row.testId, commitSha, ...diagnosis, runs, failures, failingSeeds: row.failingSeeds,
+    signatures: [...row.signatures], ...wilson(failures, runs),
+  });
+}
+
+function fileOf(id: string) { return id.split('::', 1)[0]!; }
+
 export async function classify(scout: Scout) {
   const { ledger, commitSha, target } = scout;
-  for (const row of suspects(ledger.scout.samples(commitSha, target.selector))) {
-    if (ledger.scout.classified(row.testId)) continue;
-    const result = await screen(scout, row);
-    const diagnosis = 'victim' in result ? await search(scout, result) : result;
-    const failures = row.failingSeeds.length;
-    const runs = failures + row.passes;
-    ledger.scout.record({
-      testId: row.testId, commitSha, ...diagnosis, runs, failures, failingSeeds: row.failingSeeds,
-      signatures: [...row.signatures], ...wilson(failures, runs),
-    });
-  }
+  const prior = ledger.scout.classifications();
+  const rows = suspects(ledger.scout.samples(commitSha, target.selector)).filter(row => !prior.has(row.testId));
+  const pending = new Map<string, Pending>();
+  await inParallel(scout, rows, async (context, row) => {
+    const result = await screen(context, row);
+    if ('victim' in result) pending.set(row.testId, result);
+    else record(context, row, result);
+  });
+
+  // Preserve survey order, not worker finish order. Only searches in the same file
+  // depend on one another; a recorded finding restores the candidate after a crash.
+  const candidates = new Map<string, string>();
+  for (const [id, polluter] of prior) if (polluter) candidates.set(fileOf(id), polluter);
+  const ordered = rows.flatMap(row => pending.get(row.testId) ?? []);
+  const files = Map.groupBy(ordered, item => fileOf(item.victim.testId));
+  await inParallel(scout, files, async (context, [file, victims]) => {
+    let candidate = candidates.get(file);
+    for (const item of victims) {
+      context.target.signal.throwIfAborted();
+      const diagnosis = await search(context, item, candidate);
+      record(context, item.victim, diagnosis);
+      candidate = diagnosis.polluter ?? candidate;
+    }
+  });
 }

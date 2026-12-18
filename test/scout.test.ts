@@ -82,7 +82,7 @@ test('same-commit mixed outcomes alone qualify; isolation, infra, signatures and
   expect(vi.mocked(runPytest).mock.calls.filter(([, mode]) => 'count' in mode && mode.count === 2)
     .map(([, mode]) => mode)).toEqual([{ testId: 'd', count: 2 }]);
   expect(findPolluter).toHaveBeenCalledTimes(2);
-  expect(findPolluter).toHaveBeenCalledWith(target, 'b', failures.map(row => row.testId));
+  expect(findPolluter).toHaveBeenCalledWith({ ...target, signal: expect.any(AbortSignal) }, 'b', failures.map(row => row.testId));
   const findings = query(root, 'SELECT * FROM flaky_tests ORDER BY test_id') as { notes: string }[];
   expect(findings).toMatchObject([
     { test_id: 'a', kind: 'intrinsic' },
@@ -114,6 +114,81 @@ test.each(['solo', 'repeat', 'skipped', 'missing repeat'])('infrastructure wins 
   await classify(scout);
   expect(query(root, 'SELECT kind FROM flaky_tests')).toEqual([{ kind: 'infra' }]);
   expect(findPolluter).not.toHaveBeenCalled();
+});
+
+const polluter = 'other.py::test_prepare';
+const first = 'file.py::A::test_first';
+const sibling = 'file.py::B::test_next[a.b::c]';
+
+function surveyed(ids: string[]) {
+  const scout = setup();
+  const { ledger, commitSha, target } = scout;
+  const key = { phase: 'survey', commitSha, testSelector: target.selector };
+  for (const iteration of [1, 2]) {
+    const work = ledger.beginIteration({ ...key, iteration }, 'scout')!;
+    const rows = ids.map(id => iteration === 1 ? fail(id) : pass(id));
+    ledger.completeIteration(work.id, [pass(polluter), ...rows], { agent: 'scout' });
+  }
+  return scout;
+}
+
+test('bounded screens and searches group by file, not class; a single victim failure falls back to full search', async () => {
+  const ids = [first, sibling, 'two.py::test_x', 'three.py::test_y'];
+  const scout = surveyed(ids);
+  const active = { screening: 0, search: 0 };
+  const peak = { ...active };
+  async function busy(step: keyof typeof active) {
+    peak[step] = Math.max(peak[step], ++active[step]);
+    await new Promise(resolve => setImmediate(resolve));
+    active[step]--;
+  }
+  let pairs = 0;
+  vi.mocked(runPytest).mockImplementation(async (_, mode) => {
+    if ('pair' in mode) {
+      expect(mode.pair).toEqual([polluter, sibling]);
+      return { results: ++pairs === 1 ? [pass(polluter), fail(sibling)] : [fail(polluter), pass(sibling)] };
+    }
+    if (!('count' in mode)) throw new Error('unexpected survey');
+    await busy('screening');
+    return { results: mode.count === 1 ? [pass(mode.testId)] : [pass('first'), pass('second')] };
+  });
+  vi.mocked(findPolluter).mockImplementation(async (_, id) => {
+    await busy('search');
+    return id === sibling ? { reason: 'timeout' } : { polluter };
+  });
+  await classify(scout);
+  expect(pairs).toBe(2);
+  expect(peak).toEqual({ screening: 2, search: 2 });
+  expect(vi.mocked(findPolluter).mock.calls.map(([, id]) => id)).toEqual(expect.arrayContaining(ids));
+  expect(findPolluter).toHaveBeenCalledTimes(4);
+  expect(scout.ledger.scout.classifications().get(sibling)).toBeNull();
+  expect(mirror(scout.root, 'run.log')).toContain('no polluter found: timeout');
+});
+
+test('reopen after the second pair was interrupted reuses the first finding, solos, repeats and pair', async () => {
+  const scout = surveyed([first, sibling]);
+  let attempts = 0;
+  vi.mocked(runPytest).mockImplementation(async (_, mode) => {
+    if ('pair' in mode) {
+      if (++attempts === 2) throw new Error('interrupted');
+      return { results: [pass(polluter), fail(sibling)] };
+    }
+    if (!('count' in mode)) throw new Error('unexpected survey');
+    return { results: mode.count === 1 ? [pass(mode.testId)] : [pass('first'), pass('second')] };
+  });
+  vi.mocked(findPolluter).mockResolvedValue({ polluter });
+  await expect(classify(scout)).rejects.toThrow('interrupted');
+  expect(scout.ledger.scout.classifications()).toEqual(new Map([[first, polluter]]));
+  scout.ledger.close();
+  const ledger = writer(scout.root);
+  await classify({ ...scout, ledger });
+  expect(ledger.scout.classifications()).toEqual(new Map([[first, polluter], [sibling, polluter]]));
+  expect(findPolluter).toHaveBeenCalledTimes(1);
+  expect(attempts).toBe(3);
+  expect(runPytest).toHaveBeenCalledTimes(15);
+  expect(mirror(scout.root, 'run.log')).toContain(`direct pair run 2/2 of ${JSON.stringify([polluter, sibling])} restarted`);
+  expect(query(scout.root, `SELECT iteration FROM iterations WHERE phase='pair' AND status='done' ORDER BY iteration`))
+    .toEqual([{ iteration: 1 }, { iteration: 2 }]);
 });
 
 test('Wilson 95% bounds and timeout, OS and network signatures', () => {

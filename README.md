@@ -32,6 +32,8 @@ Scout waits below 10 GiB free on `/var/tmp` or 1.5 GiB available RAM. It limits 
 
 Scout runs each suspect alone in **five fresh pytest processes**. Mixed solo outcomes indicate an intrinsic flake. Five failures indicate order dependence: the test needs state from a predecessor, so Scout does not search for a polluter. After five passes, Scout runs `isolationRepeats` repetitions in one process. A first pass followed by failures is evidence of self-pollution, not intrinsic flakiness. These five-pass cases are order-dependent; bisection uses only the observed failing prefix through the victim. Scout records when no polluter is confirmed.
 
+Up to `surveyConcurrency` classifications run at once. Searches for victims in the same file share a candidate: Scout runs just the polluter followed by the victim twice in separate processes. Both victim runs must fail to confirm the pair; otherwise Scout falls back to bisection. Each solo, repeat and pair attempt is independently resumable.
+
 ## Development
 
 The tests use a disposable fixture, **not Trinity**. By default they use the configured Python interpreter; to use a separate fixture environment like CI, run `python3 -m venv .venv-test` and `.venv-test/bin/python -m pip install -r test/fixtures/requirements.txt`. Run `npm run build && npm run lint && npm test && npm run test:coverage`. The crash tests kill only their own fixture processes in temporary workspaces. Never interrupt an official shift for a rehearsal. Nightjar is built with Tirion; this milestone uses Omega for workflow execution without making model calls.

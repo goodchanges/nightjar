@@ -20,11 +20,13 @@ export type TestResult = z.infer<typeof resultSchema>;
 type Emit = (input: EventInput) => void;
 
 export const soloRuns = 5;
+export const pairRuns = 2;
 
 // Store the redacted label on the event so replay of older logs keeps its original bytes.
 export function iterationLabel(phase: string, selector: string, iteration: number): { label?: string } {
   if (phase === 'solo') return { label: `solo run ${iteration}/${soloRuns} of ${selector}` };
   if (phase === 'isolation') return { label: `isolation repeat of ${selector}` };
+  if (phase === 'pair') return { label: `direct pair run ${iteration}/${pairRuns} of ${selector}` };
   return {};
 }
 
