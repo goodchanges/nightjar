@@ -59,6 +59,11 @@ test('Omega snapshots resume a failed classify step without running survey again
   expect(mirror(root, 'run.log')).not.toContain('process stopped');
   expect(await cli('status')).toBe(0);
   expect(print).toHaveBeenLastCalledWith(expect.stringMatching(/shift ended.*2\/2 done.*1 classified/));
+  const summary = `${nightId}: shift ended; step report; survey 2/2 done, 0 in flight, 0 infra; 1 classified`;
+  expect(mirror(root, 'run.log')).not.toContain(`${nightId}: open;`);
+  expect(mirror(root, 'run.log')).toMatch(/shift ended\n[^\n]*night-1: shift ended; step report/);
+  expect(mirror(root, 'run.log')).toContain(summary);
+  expect(print.mock.calls.filter(([line]) => line === summary)).toHaveLength(2); // shift and status
   const head = mirror(root, 'HEAD.json');
   expect(await cli('resume')).toBe(0);
   expect(mirror(root, 'HEAD.json')).toBe(head);

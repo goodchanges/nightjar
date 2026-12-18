@@ -96,7 +96,10 @@ export class ShiftStore {
   progress() { return progress(this.#db)!; }
 
   finish(ended: boolean) {
-    this.#log.transaction(emit => emit({ agent: 'nightjar', step: 'shutdown',
-      event: ended ? 'shift.ended' : 'shift.shutdown', data: {} }));
+    this.#log.transaction(emit => {
+      emit({ agent: 'nightjar', step: 'shutdown', event: ended ? 'shift.ended' : 'shift.shutdown', data: {} });
+      // Read the just-written lifecycle and commit the final line with it, even across a crash.
+      if (ended) emit({ agent: 'nightjar', step: 'report', event: 'note', data: { message: describe(this.progress()) } });
+    });
   }
 }

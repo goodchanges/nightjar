@@ -37,7 +37,7 @@ async function perform(name: Step, scout: Scout) {
     return 'deferred';
   }
   target.signal.throwIfAborted();
-  ledger.shift.step(name, 'done', name === 'report' ? describe(ledger.shift.progress()) : undefined);
+  ledger.shift.step(name, 'done');
   return 'done';
 }
 
