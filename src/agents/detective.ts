@@ -81,8 +81,8 @@ function classifyProviderError(error: unknown): never {
   throw error;
 }
 
-async function generate(model: Grant['model'], prompt: string, id: string, signal: AbortSignal): Promise<FixBrief> {
-  const spec = detectives[model];
+async function generate(grant: Grant, prompt: string, id: string, signal: AbortSignal, night: Night): Promise<FixBrief> {
+  const spec = detectives[grant.model];
   const provider = createProviderFromModel(spec.model, {
     env: { GEMINI_API_KEY: process.env.GEMINI_API_KEY }, retry: false, totalTimeoutMs: 300_000,
     nativeStructuredOutput: true,
@@ -96,6 +96,9 @@ async function generate(model: Grant['model'], prompt: string, id: string, signa
     signal.throwIfAborted();
     return classifyProviderError(error);
   });
+  if (response.usage?.totalTokens !== undefined) {
+    night.ledger.report.usage(`detective:${grant.attempt}:${id}`, response.usage.totalTokens, response.usage.costUsd);
+  }
   if (typeof response.content !== 'string' || response.truncated || response.outputTruncation) {
     throw new InvalidBrief('invalid JSON');
   }
@@ -158,7 +161,7 @@ export async function diagnose(night: Night, input: DetectiveInput, signal: Abor
       const outcome = await night.runStep(id, 'detective', grant => {
         note(prepared.sizes);
         dispatched = grant;
-        return generate(grant.model, prepared.prompt, id, signal);
+        return generate(grant, prepared.prompt, id, signal, night);
       });
       return assess(outcome, id);
     } catch (error) {

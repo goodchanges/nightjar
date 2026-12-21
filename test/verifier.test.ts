@@ -1,0 +1,329 @@
+import { LocalSandbox } from '@future-agi/omega-core';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
+import { fix } from '../src/agents/fixer.ts';
+import { verify } from '../src/agents/verifier.ts';
+import { Night } from '../src/night.ts';
+import { GitHub } from '../src/tools/github.ts';
+import * as pytest from '../src/tools/pytest.ts';
+import * as sonar from '../src/tools/sonar.ts';
+import { nightId, query, mirror } from './helpers.ts';
+import { brief, checkout, file, testId } from './repair-helpers.ts';
+
+const prepare = 'test_order.py::test_polluter';
+const sibling = 'test_order.py::test_environment[a.b::c]';
+const always = 'other.py::test_server';
+const pass = (id: string) => ({ testId: id, outcome: 'passed' as const, durationMs: 1 });
+const fail = (id: string) => ({ ...pass(id), outcome: 'failed' as const, errorSignature: 'AssertionError' });
+const results = [pass(prepare), pass(testId), pass(sibling), fail(always)];
+const pull = { number: 17, url: 'https://github.com/goodchanges/trinity/pull/17' };
+const issue = { key: 'rule-1', rule: 'python:test', message: 'fix this token=private', component: file, issueStatus: 'OPEN' as const };
+const done = (session: string) => ({ stdout: JSON.stringify({ session_id: session, provider: 'google',
+  configured_model: 'gemini-3.5-flash-lite', exit_code: 0, exit_classification: 'success', outcome: { status: 'completed' } }),
+  stderr: '', timedOut: false, cancelled: false, exitCode: 0 });
+
+beforeEach(() => {
+  vi.stubEnv('GEMINI_API_KEY', 'synthetic-only');
+  vi.stubEnv('SONARQUBE_TOKEN', 'synthetic-only');
+});
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+
+async function setup(options: { single?: boolean; real?: boolean } = {}) {
+  const { root, git, commitSha } = checkout();
+  const night = new Night(root, nightId);
+  onTestFinished(() => night.stop());
+  const { ledger, config } = night;
+  config.verifyRepeats = 2;
+  config.verifyShuffledSuites = 2;
+  if (options.real) config.targetTestPaths = ['unit/test_order.py'];
+  const controller = new AbortController();
+  const target = pytest.targetFor(root, config, controller.signal, vi.fn());
+  const scout = { ledger, config, target, commitSha };
+  const seeds: number[] = [];
+  const survey = (iteration: number) => ledger.beginIteration({ phase: 'survey', testSelector: target.selector,
+    commitSha, iteration }, 'scout')!;
+  if (options.real) {
+    for (let i = 1; !seeds.length && i < 20; i++) {
+      const work = survey(i);
+      const replay = await pytest.runPytest(target, { seed: work.seed });
+      if ('infra' in replay) throw new Error(replay.infra);
+      ledger.completeIteration(work.id, replay.results, { agent: 'scout' });
+      if (replay.results.some(row => row.testId === testId && row.outcome === 'failed')) seeds.push(work.seed);
+    }
+    expect(seeds).toHaveLength(1);
+  } else {
+    for (const i of [1, 2]) {
+      const work = survey(i);
+      seeds.push(work.seed);
+      ledger.completeIteration(work.id, [pass(prepare), fail(testId), i === 1 ? fail(sibling) : pass(sibling), fail(always)], { agent: 'scout' });
+    }
+  }
+  const finding = { testId, kind: 'order-dependent' as const, commitSha, failures: seeds.length, runs: 4,
+    signatures: ['AssertionError'], failingSeeds: seeds, polluter: prepare, lower95: 0, upper95: 1, rate: seeds.length / 4 };
+  ledger.scout.record(finding);
+  if (!options.single) ledger.scout.record({ ...finding, testId: sibling, failures: 1, failingSeeds: [seeds[0]!],
+    polluter: '', reason: 'fails when run alone: needs state that an earlier test sets up' });
+  ledger.repairs.group();
+  ledger.repairs.decide('detective', testId, { status: 'briefed', brief });
+  const tirion = vi.spyOn(LocalSandbox.prototype, 'run').mockImplementation(async cmd => {
+    const path = join(cmd.cwd!, file);
+    const n = tirion.mock.calls.length;
+    const text = readFileSync(path, 'utf8').replace('state.append(1)', 'state.clear()');
+    writeFileSync(path, text + `\n# round ${n}\n`);
+    return done(`session-${n}`);
+  });
+  await fix(scout, nightId);
+  const cwd = tirion.mock.calls[0]![0].cwd!;
+  const publish = vi.spyOn(GitHub.prototype, 'publish').mockResolvedValue(pull);
+  const conclude = vi.spyOn(GitHub.prototype, 'conclude').mockResolvedValue();
+  const gate = vi.spyOn(sonar, 'pollGate').mockResolvedValue({ status: 'OK', passed: true });
+  const issues = vi.spyOn(sonar, 'newIssues').mockResolvedValue([issue]);
+  const run = vi.spyOn(pytest, 'runPytest');
+  if (!options.real) run.mockImplementation(async (_, mode) => {
+    if ('pair' in mode) return { results: mode.pair.map(pass) };
+    if ('count' in mode) return { results: mode.count === 1 ? [pass(mode.testId)] : [pass(`${testId}[1-2]`), pass(`${testId}[2-2]`)] };
+    return { results };
+  });
+  const rows = () => query(root, `SELECT status, gate_status, pr_url, notes FROM flaky_tests ORDER BY rowid`) as
+    { status: string; gate_status: string; pr_url: string; notes: string }[];
+  return { scout, night, root, cwd, git, target, controller, rows, publish, conclude, tirion, run, gate, issues, seeds, finding,
+    verify: () => verify(scout, nightId) };
+}
+
+test('replays every failing seed once in the patch, checks pair, isolated members and fresh suites, then one PR', async () => {
+  const ctx = await setup();
+  const { run, seeds, cwd, rows, publish, conclude, gate, root } = ctx;
+  await ctx.verify();
+  await ctx.verify();
+  expect(rows(), mirror(root, 'run.log')).toMatchObject(Array(2).fill({ status: 'ready-for-human', gate_status: 'OK', pr_url: pull.url }));
+  const modes = run.mock.calls.map(([, mode]) => mode);
+  expect(modes.slice(0, 6)).toEqual([{ seed: seeds[0] }, { seed: seeds[1] }, { pair: [prepare, testId] },
+    { testId, count: 2 }, { testId: sibling, count: 1 }, { testId: sibling, count: 1 }]);
+  expect(new Set(modes.filter(mode => 'seed' in mode).map(mode => mode.seed)).size).toBe(4);
+  expect(run.mock.calls.every(([target]) => target.repo === cwd && target.cwd === join(cwd, 'tests'))).toBe(true);
+  expect(publish).toHaveBeenCalledOnce();
+  expect(conclude).toHaveBeenCalledWith(pull, expect.stringContaining('gate: `OK`'), true);
+  const body = publish.mock.calls[0]![0];
+  for (const expected of [testId, sibling, ...seeds.map(String), '2/4', '0/7', '0/6', '0.007813', 'session-1',
+    'diff policy: passed', 'replay: passed', 'isolate: passed', 'shuffled: passed', brief.hypothesis, always]) expect(body).toContain(expected);
+  expect(body).toContain(`\`${prepare}\` → \`${testId}\``);
+  const evidence = JSON.parse(rows()[0]!.notes).verification;
+  expect(evidence.odds).toBe(0.5 ** 7);
+  expect(gate.mock.calls[0]!.slice(0, 3)).toEqual(['test_fork', 17, evidence.sha]);
+  expect(query(root, `SELECT seed FROM iterations WHERE phase='replay' ORDER BY iteration LIMIT 2`)).toEqual(seeds.map(seed => ({ seed })));
+});
+
+test('real pytest replays the recorded order, the direct pair, repeats and shuffled suites on a clean patch', async () => {
+  const ctx = await setup({ single: true, real: true });
+  await ctx.verify();
+  expect(ctx.rows(), mirror(ctx.root, 'run.log')).toMatchObject([{ status: 'ready-for-human' }]);
+  expect(ctx.run).toHaveBeenCalledTimes(5);
+  expect(ctx.git('rev-parse', 'HEAD')).toBe(ctx.scout.commitSha);
+  expect(ctx.git('status', '--porcelain')).toBe('');
+}, 45_000);
+
+test.each([
+  ['wrong order', { results: results.toReversed() }, 'selection or order changed'],
+  ['sibling skipped', { results: [pass(prepare), pass(testId), { ...pass(sibling), outcome: 'skipped' as const }, fail(always)] }, `skipped: ${sibling}`],
+  ['missing report', { infra: 'missing pytest report' }, 'missing pytest report'],
+  ['new collection failure', { infra: 'collection error' }, 'collection error'],
+  ['new regression', { results: [fail(prepare), ...results.slice(1)] }, `new failure: ${prepare}`],
+] as const)('stops on the first replay: %s', async (_, result, reason) => {
+  const ctx = await setup();
+  ctx.run.mockResolvedValueOnce('results' in result ? { results: [...result.results] } : result);
+  await ctx.verify();
+  expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'rejected', notes: expect.stringContaining(reason) }));
+  expect(ctx.run).toHaveBeenCalledOnce();
+  expect(ctx.publish).not.toHaveBeenCalled();
+  expect(ctx.gate).not.toHaveBeenCalled();
+});
+
+test.each([
+  [3, [pass(prepare), fail(testId)], `failed: ${testId}`],
+  [3, [{ ...pass(prepare), outcome: 'skipped' as const }, pass(testId)], 'polluter skipped'],
+  [4, [pass(testId)], 'incomplete isolation'],
+  [4, [pass('unrelated'), pass('other')], 'wrong isolated test'],
+  [6, [fail(sibling)], `isolation failed: ${sibling}`],
+  [7, results.filter(row => row.testId !== sibling), `not run: ${sibling}`],
+  [8, [...results, fail('unrelated')], 'new failure: unrelated'],
+] as const)('rejects at invocation %i: %s', async (at, failures, reason) => {
+  const ctx = await setup();
+  const original = ctx.run.getMockImplementation()!;
+  ctx.run.mockImplementation((target, mode) => ctx.run.mock.calls.length === at
+    ? Promise.resolve({ results: [...failures] }) : original(target, mode));
+  await ctx.verify();
+  expect(ctx.run).toHaveBeenCalledTimes(at);
+  expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'rejected', notes: expect.stringContaining(reason) }));
+  expect(ctx.publish).not.toHaveBeenCalled();
+});
+
+test.each([true, false])('only the exact collector failure in the baseline is tolerated (matches=%s)', async matches => {
+  const ctx = await setup();
+  const { ledger, commitSha, target } = ctx.scout;
+  const known = 'collection:server.py: ImportError';
+  const work = ledger.beginIteration({ phase: 'survey', commitSha, testSelector: target.selector, iteration: 3 }, 'scout')!;
+  ledger.completeIteration(work.id, [fail(known), ...results], { agent: 'scout' });
+  const collector = matches ? known : 'collection:server.py: ValueError';
+  ctx.run.mockResolvedValueOnce({ results: [fail(collector), ...results] });
+  await ctx.verify();
+  if (matches) expect(ctx.publish.mock.calls[0]![0]).toContain(known);
+  else expect(ctx.rows()[0]).toMatchObject({ status: 'rejected', notes: expect.stringContaining(`new failure: ${collector}`) });
+});
+
+test('diff policy is rerun before pytest and rejects changes made after Fixer settled', async () => {
+  const ctx = await setup();
+  const path = join(ctx.cwd, file);
+  writeFileSync(path, readFileSync(path, 'utf8').replace('assert not state', 'pass'));
+  await ctx.verify();
+  expect(ctx.run).not.toHaveBeenCalled();
+  expect(ctx.publish).not.toHaveBeenCalled();
+  expect(ctx.rows()[0]!.notes).toContain('assertions-reduced');
+});
+
+test('records publication failure without exposing the exception', async () => {
+  const ctx = await setup();
+  ctx.publish.mockRejectedValueOnce(new Error('secret-network-diagnostic'));
+  await ctx.verify();
+  expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', notes: expect.stringContaining('publication') });
+  expect(ctx.gate).not.toHaveBeenCalled();
+  expect(mirror(ctx.root, 'run.log')).not.toContain('secret-network-diagnostic');
+});
+
+test('repairs redacted new issues on the same branch and repeats every check on the new SHA', async () => {
+  const ctx = await setup();
+  ctx.gate.mockResolvedValueOnce({ passed: false, status: 'ERROR' });
+  ctx.scout.config.autoMerge = true;
+  await ctx.verify();
+  expect(ctx.rows(), mirror(ctx.root, 'run.log')).toMatchObject(Array(2).fill({ status: 'merged', gate_status: 'OK' }));
+  expect(ctx.issues).toHaveBeenCalledWith('test_fork', pull.number, ctx.controller.signal);
+  expect(ctx.tirion).toHaveBeenCalledTimes(2);
+  const cmd = ctx.tirion.mock.calls[1]![0];
+  expect(cmd.cwd).toBe(ctx.cwd);
+  expect(cmd.stdin).toContain('python:test');
+  expect(cmd.stdin).not.toContain('private');
+  expect(ctx.run).toHaveBeenCalledTimes(16);
+  expect(ctx.publish).toHaveBeenCalledTimes(2);
+  expect(ctx.publish.mock.calls[1]![0]).toContain('session-2');
+  expect(ctx.conclude.mock.calls.map(args => args[2])).toEqual([false, true]);
+  const [first, last] = ctx.gate.mock.calls.map(args => args[2]);
+  expect(ctx.git('rev-parse', `${last}^`)).toBe(first);
+  expect(ctx.git('rev-parse', `${first}^`)).toBe(ctx.scout.commitSha);
+}, 15_000);
+
+test('caps gate repairs even when every repair has a new issue', async () => {
+  const ctx = await setup();
+  ctx.gate.mockResolvedValue({ passed: false, status: 'WARN' });
+  await ctx.verify();
+  expect(ctx.issues).toHaveBeenCalledTimes(2);
+  expect(ctx.tirion).toHaveBeenCalledTimes(3);
+  expect(ctx.gate).toHaveBeenCalledTimes(3);
+  expect(ctx.conclude.mock.calls.every(args => !args[2])).toBe(true);
+  expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', pr_url: pull.url, gate_status: 'WARN',
+    notes: expect.stringContaining('round limit') });
+}, 20_000);
+
+test.each(['matching', 'wrong-sha', 'wrong-pr', 'unsafe-mode'])('handles a %s CE receipt without guessing a task', async mode => {
+  const ctx = await setup();
+  ctx.scout.config.maxGateRounds = 0;
+  ctx.publish.mockImplementationOnce(async body => {
+    const sha = /Commit: `([a-f0-9]+)`/.exec(body)![1]!;
+    const receipt = { project: 'test_fork', pr: mode === 'wrong-pr' ? 2 : pull.number,
+      sha: mode === 'wrong-sha' ? 'b'.repeat(40) : sha, ceTaskId: 'task-17' };
+    const path = join(ctx.root, 'state', `sonar-${sha}.json`);
+    writeFileSync(path, JSON.stringify(receipt), { mode: 0o600 });
+    if (mode === 'unsafe-mode') chmodSync(path, 0o666);
+    return pull;
+  });
+  await ctx.verify();
+  if (mode === 'matching') {
+    expect(ctx.gate.mock.calls[0]![4]).toBe('task-17');
+    expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+  } else {
+    expect(ctx.gate).not.toHaveBeenCalled();
+    expect(ctx.conclude).toHaveBeenCalledWith(pull, expect.stringContaining('UNVERIFIED'), false);
+    expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', pr_url: pull.url });
+  }
+});
+
+test.each([true, false])('a late sibling reuses the branch, checking previous full-suite results before credit (passes=%s)', async passes => {
+  const ctx = await setup({ single: true });
+  const { ledger } = ctx.scout;
+  if (!passes) ctx.run.mockResolvedValueOnce({ results: [pass(prepare), pass(testId), fail(sibling), fail(always)] });
+  await ctx.verify();
+  const sha = JSON.parse(ctx.rows()[0]!.notes).verification.sha;
+  const branch = ctx.git('branch', '--list', 'nightjar/*', '--format=%(refname:short)');
+  const key = `publish:${branch}:${sha}`;
+  ledger.effects.start(key, 'publish');
+  ledger.effects.finish(key, pull);
+  ledger.scout.record({ ...ctx.finding, testId: sibling, failures: 1, failingSeeds: [ctx.seeds[0]!],
+    polluter: '', reason: 'fails when run alone' });
+  ledger.repairs.group();
+  await fix(ctx.scout, nightId);
+  await ctx.verify();
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+  expect(ctx.rows(), mirror(ctx.root, 'run.log')).toMatchObject(Array(2).fill({ status: passes ? 'ready-for-human' : 'rejected', pr_url: pull.url }));
+  expect(ctx.conclude).toHaveBeenLastCalledWith(pull, expect.stringContaining(sibling), passes);
+  expect(ctx.run).toHaveBeenCalledTimes(passes ? 8 : 6);
+  expect(ctx.publish).toHaveBeenCalledTimes(passes ? 2 : 1);
+}, 15_000);
+
+test('no new issues means no speculative Fixer work, even with autoMerge enabled', async () => {
+  const ctx = await setup();
+  ctx.scout.config.autoMerge = true;
+  ctx.gate.mockResolvedValueOnce({ status: 'NONE', passed: false });
+  ctx.issues.mockResolvedValueOnce([]);
+  await ctx.verify();
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+  expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', gate_status: 'NONE', notes: expect.stringContaining('no new issues') });
+});
+
+test('a rejected gate repair never updates the remote and keeps the original PR for review', async () => {
+  const ctx = await setup();
+  ctx.gate.mockResolvedValueOnce({ status: 'ERROR', passed: false });
+  ctx.tirion.mockResolvedValueOnce(done('no-changes'));
+  await ctx.verify();
+  expect(ctx.publish).toHaveBeenCalledOnce();
+  expect(ctx.rows()[0]).toMatchObject({ status: 'rejected', gate_status: 'ERROR', pr_url: pull.url,
+    notes: expect.stringContaining('gate edit rejected') });
+});
+
+async function reopen(ctx: Awaited<ReturnType<typeof setup>>) {
+  await ctx.night.stop();
+  const night = new Night(ctx.root, nightId);
+  onTestFinished(() => night.stop());
+  ctx.scout.ledger = night.ledger;
+  ctx.target.signal = new AbortController().signal;
+}
+
+test('an interruption between trials reuses every committed result and retries only the in-flight seed', async () => {
+  const ctx = await setup();
+  ctx.run.mockResolvedValueOnce({ results }).mockImplementationOnce(async () => {
+    ctx.controller.abort();
+    throw new Error('interrupted');
+  });
+  await expect(ctx.verify()).rejects.toThrow(/abort/i);
+  await reopen(ctx);
+  await ctx.verify();
+  expect(ctx.run).toHaveBeenCalledTimes(9);
+  expect(ctx.run.mock.calls[1]![1]).toEqual(ctx.run.mock.calls[2]![1]);
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+});
+
+test('resuming a gate poll after rework never revisits an older PR head or restarts its deadline', async () => {
+  const ctx = await setup();
+  ctx.gate.mockResolvedValueOnce({ status: 'ERROR', passed: false }).mockImplementationOnce(async () => {
+    ctx.controller.abort();
+    throw new Error('interrupted');
+  });
+  await expect(ctx.verify()).rejects.toThrow(/abort/i);
+  await reopen(ctx);
+  await ctx.verify();
+  expect(ctx.gate.mock.calls[2]![2]).toBe(ctx.gate.mock.calls[1]![2]);
+  expect(ctx.gate.mock.calls[2]![5]).toBeLessThan(ctx.gate.mock.calls[1]![5]!);
+  expect(ctx.tirion).toHaveBeenCalledTimes(2);
+  expect(ctx.run).toHaveBeenCalledTimes(16);
+  expect(ctx.conclude.mock.calls.map(args => args[2])).toEqual([false, true]);
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+}, 15_000);
