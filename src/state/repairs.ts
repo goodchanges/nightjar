@@ -59,9 +59,13 @@ export class Repairs {
       'SELECT status FROM side_effects WHERE idempotency_key=?').pluck().get(key)!;
   }
 
-  treeFailed(branch: string) {
-    this.#db.prepare(`UPDATE side_effects SET status='failed' WHERE idempotency_key=? AND status='pending'`)
-      .run(`worktree:${branch}`);
+  treeFailed(branch: string, attempt: number) {
+    this.#log.transaction(emit => {
+      this.#db.prepare(`UPDATE side_effects SET status='failed' WHERE idempotency_key=? AND status='pending'`)
+        .run(`worktree:${branch}`);
+      const settled = settleModel(this.#db, 'fixer', branch, attempt, { status: 'failed' }, emit);
+      if (settled.status === 'stale') throw new Error('Stale worktree reservation');
+    });
   }
 
   treeReady(branch: string, id: string) {

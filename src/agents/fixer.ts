@@ -53,7 +53,8 @@ async function prepareTree(scout: Scout, tree: Tree, id: string) {
   if (state !== 'done') ledger.repairs.treeReady(branch, id);
 }
 
-async function dispatch(scout: Scout, { branch, cwd }: Tree, brief: FixBrief, project: string) {
+async function dispatch(scout: Scout, tree: Tree, brief: FixBrief, project: string) {
+  const { branch, cwd } = tree;
   const { ledger, config, target } = scout;
   const { signal } = target;
   const last = ledger.repairs.lastRun(branch);
@@ -62,6 +63,15 @@ async function dispatch(scout: Scout, { branch, cwd }: Tree, brief: FixBrief, pr
     signal.throwIfAborted();
     const grant = ledger.reserveModel('fixer', branch, config.budgets);
     if (grant.status !== 'granted') return grant.status;
+    // No directory, branch or worktree claim until the entire turn is funded. Also reverify on retry.
+    try {
+      await prepareTree(scout, tree, brief.testId);
+    } catch {
+      signal.throwIfAborted();
+      ledger.repairs.treeFailed(branch, grant.attempt);
+      return 'worktree-unavailable';
+    }
+    signal.throwIfAborted();
     const prompt = fixerPrompt(brief, project, config.baseBranch, grant.attempt > 1);
     const run = await runTirion(cwd, prompt, grant, signal, config.tirionPath).catch(() => tirionResult({
       exitCode: -1, stdout: '', stderr: 'Tirion launch failed', timedOut: false, cancelled: signal.aborted,
@@ -71,25 +81,16 @@ async function dispatch(scout: Scout, { branch, cwd }: Tree, brief: FixBrief, pr
     if (run.status !== 'retry') return run.status;
     if (grant.attempt >= config.budgets.maxAttemptsPerWorkKey) return 'attempts-exhausted';
     await sleep(Math.min(30_000, 500 * 2 ** (grant.attempt - 1)), undefined, { signal });
-    try {
-      await verifyTree(scout, { branch, cwd });
-    } catch {
-      signal.throwIfAborted();
-      return 'worktree-unavailable';
-    }
   }
 }
 
 async function repair(scout: Scout, brief: FixBrief, nightId: string, project: string) {
-  const { target, commitSha, ledger } = scout;
+  const { target, commitSha } = scout;
   const name = `fix-${slug(brief.testId)}-${nightId}`;
-  const tree = { cwd: join(target.root, 'worktrees', name), branch: `nightjar/${name}` };
-  const ready = await prepareTree(scout, tree, brief.testId).then(() => true, () => false);
-  target.signal.throwIfAborted();
-  if (!ready) {
-    ledger.repairs.treeFailed(tree.branch);
-    return 'worktree-unavailable';
-  }
+  const root = join(target.root, 'worktrees');
+  // Reject an existing unsafe parent before spending a turn; prepareTree checks again after mkdir.
+  if (existsSync(root) && realpathSync(root) !== root) return 'worktree-unavailable';
+  const tree = { cwd: join(root, name), branch: `nightjar/${name}` };
   const status = await dispatch(scout, tree, brief, project);
   if (status !== 'completed') return status;
   try {

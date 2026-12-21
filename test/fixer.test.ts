@@ -1,5 +1,5 @@
 import { LocalSandbox } from '@future-agi/omega-core';
-import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { fix } from '../src/agents/fixer.ts';
@@ -21,7 +21,7 @@ function setup() {
   const receipts = () => query(root, `SELECT status, json_extract(result_json, '$.sessionId') AS session,
     json_extract(result_json, '$.status') AS outcome, json_extract(result_json, '$.result.final_text') AS answer
     FROM side_effects WHERE kind='tirion' ORDER BY rowid`);
-  return { root, repo, git, ledger, invoke, run, findings, receipts };
+  return { root, repo, git, ledger, config, invoke, run, findings, receipts };
 }
 
 beforeEach(() => {
@@ -112,7 +112,28 @@ test('a linked worktree root fails closed, before spending a model request', asy
   symlinkSync(repo, join(root, 'worktrees'));
   await run();
   expect(invoke).not.toHaveBeenCalled();
-  expect(query(root, 'SELECT kind, status FROM side_effects')).toEqual([{ kind: 'worktree', status: 'failed' }]);
+  expect(query(root, 'SELECT kind, status FROM side_effects')).toEqual([]);
+  expect(findings()).toMatchObject([{ status: 'needs-human', notes: expect.stringContaining('worktree-unavailable') }]);
+});
+
+test('a short Lite pool creates no worktree, branch, or reservation for a brief', async () => {
+  const { root, git, config, invoke, run, findings } = setup();
+  config.budgets.pools['gemini-3.5-flash-lite'] = config.budgets.tirionMaxModelRequests - 1;
+  await run();
+  expect(invoke).not.toHaveBeenCalled();
+  expect(existsSync(join(root, 'worktrees'))).toBe(false);
+  expect(git('branch', '--list', 'nightjar/*')).toBe('');
+  expect(query(root, 'SELECT kind FROM side_effects')).toEqual([]);
+  expect(findings()).toMatchObject([{ status: 'needs-human', fix_branch: null, notes: expect.stringContaining('budget-reached') }]);
+});
+
+test('a setup failure after reservation closes the grant without dispatching Tirion', async () => {
+  const { root, invoke, run, findings } = setup();
+  writeFileSync(join(root, 'worktrees'), 'not a directory');
+  await run();
+  expect(invoke).not.toHaveBeenCalled();
+  expect(query(root, 'SELECT kind, status FROM side_effects ORDER BY rowid'))
+    .toEqual([{ kind: 'model', status: 'failed' }, { kind: 'worktree', status: 'failed' }]);
   expect(findings()).toMatchObject([{ status: 'needs-human', notes: expect.stringContaining('worktree-unavailable') }]);
 });
 
