@@ -3,6 +3,12 @@ import type { RunLog } from '../log/runlog.ts';
 import { boundedText, localIdentity } from '../log/redact.ts';
 import { iterationLabel, type TestResult } from './iterations.ts';
 
+// A verification comparison is targeted evidence, not an extra random survey of every test.
+// Only admit the actual newly reproduced victim, never a confirmation on a patched SHA.
+export const baseSample = `(phase IN ('survey','patrol') OR (phase='base-check' AND EXISTS (
+  SELECT 1 FROM verification_attribution a WHERE a.base_id=test_results.iteration_id
+    AND a.test_id=test_results.test_id AND a.decision='pre-existing')))`;
+
 export type Sample = {
   id: number; testId: string; seed: number; outcome: TestResult['outcome']; errorSignature: string | null;
 };
@@ -54,7 +60,7 @@ export class ScoutStore {
     return this.#db.prepare<[string, string], Sample>(`
       SELECT i.iteration_id AS id, seed, test_id AS testId, outcome, error_signature AS errorSignature
       FROM iterations i JOIN test_results USING(iteration_id)
-      WHERE phase IN ('survey', 'patrol') AND commit_sha = ? AND test_selector = ? AND status = 'done' AND outcome != 'skipped'
+      WHERE ${baseSample} AND commit_sha = ? AND test_selector = ? AND status = 'done' AND outcome != 'skipped'
       ORDER BY CASE phase WHEN 'survey' THEN 0 ELSE 1 END, iteration, position`).iterate(localIdentity(commitSha), localIdentity(selector));
   }
 

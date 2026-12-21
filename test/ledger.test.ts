@@ -47,7 +47,9 @@ test('database settings, constraints and dedicated writer journal', () => {
     expect(() => db.prepare('INSERT INTO test_results VALUES (1, ?, ?, 0, NULL, 0, NULL)')
       .run('orphan', 'passed')).toThrow(/FOREIGN KEY/);
     expect(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").pluck().all())
-      .toEqual(['events', 'flaky_tests', 'iterations', 'shift_plan', 'side_effects', 'steps', 'test_results']);
+      .toEqual(['events', 'flaky_tests', 'iterations', 'shift_plan', 'side_effects', 'steps', 'test_results', 'verification_attribution']);
+    expect(() => db.prepare('INSERT INTO verification_attribution VALUES (1, ?, 2, NULL, ?)')
+      .run('orphan', 'pre-existing')).toThrow(/FOREIGN KEY/);
     expect(() => new Ledger(root, 'another', config.timezone)).toThrow('another Nightjar is running');
   } finally {
     db.close();

@@ -24,6 +24,14 @@ const schema = `
     outcome TEXT NOT NULL, duration_ms REAL NOT NULL, error_signature TEXT, position INTEGER,
     PRIMARY KEY (iteration_id, test_id)
   );
+  CREATE TABLE IF NOT EXISTS verification_attribution (
+    source_id INTEGER NOT NULL REFERENCES iterations(iteration_id),
+    test_id TEXT NOT NULL, base_id INTEGER NOT NULL REFERENCES iterations(iteration_id),
+    confirmation_id INTEGER REFERENCES iterations(iteration_id),
+    decision TEXT NOT NULL CHECK(decision IN ('pre-existing','inconclusive','regression')),
+    PRIMARY KEY(source_id, test_id)
+  );
+  CREATE INDEX IF NOT EXISTS attribution_by_base ON verification_attribution(base_id, test_id);
   CREATE TABLE IF NOT EXISTS flaky_tests (
     night_id TEXT NOT NULL, test_id TEXT NOT NULL, kind TEXT, runs INTEGER NOT NULL,
     failures INTEGER NOT NULL, failing_seeds TEXT NOT NULL, polluter TEXT, status TEXT NOT NULL,

@@ -59,7 +59,7 @@ export function begin(
   }
 
   let seed = seedFor(nightId, key);
-  if (phase === 'replay' && agent === 'verifier' && key.replaySeed !== undefined) {
+  if (agent === 'verifier' && ['replay', 'base-check', 'patch-confirm'].includes(phase) && key.replaySeed !== undefined) {
     seed = z.int().min(0).max(0xffffffff).parse(key.replaySeed);
   }
   if (phase === 'shuffled' || phase === 'patrol') {

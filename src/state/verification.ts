@@ -5,12 +5,14 @@ import type { RunLog } from '../log/runlog.ts';
 import { complete, type IterationKey, type TestResult } from './iterations.ts';
 import type { Reason } from '../guardrails/diff-policy.ts';
 import { groupKey } from './groups.ts';
-import type { Finding } from './scout.ts';
+import { baseSample, type Finding } from './scout.ts';
 
 export type Stage = { name: string; passed: boolean; runs: number; seeds: number[] };
 export type Counts = { testId: string; passes: number; failures: number; odds: number };
 export type Rejection = { stage: string; failingTestIds: string[]; reason: string; seed?: number; output?: string; reasons?: Reason[] };
+export type Attribution = { testId: string; seed: number; decision: 'pre-existing' | 'inconclusive' | 'regression' };
 export type Evidence = {
+  comparisons: Attribution[];
   stages: Stage[]; counts: Counts[]; baseline: string[]; reason?: string; sha?: string; session?: string;
   rejection?: Rejection;
 };
@@ -35,10 +37,33 @@ export class VerificationStore {
   }
 
   baseline(commit: string, selector: string) {
-    return this.#db.prepare<[string, string], { id: number; seed: number; testId: string }>(`
-      SELECT iteration_id AS id, seed, test_id AS testId FROM iterations JOIN test_results USING(iteration_id)
-      WHERE phase IN ('survey','patrol') AND status='done' AND commit_sha=? AND test_selector=?
+    return this.#db.prepare<[string, string], { id: number; seed: number; testId: string; phase: string }>(`
+      SELECT iteration_id AS id, seed, test_id AS testId, phase FROM iterations JOIN test_results USING(iteration_id)
+      WHERE ${baseSample} AND status='done' AND commit_sha=? AND test_selector=?
         AND outcome IN ('failed','error') ORDER BY iteration_id, position`).all(commit, selector);
+  }
+
+  // Two concurrent seeds can see the same newcomer before either comparison settles.
+  // Freeze each comparison's subjects so later baseline growth cannot hide a pending or proven regression.
+  subjects(source: number, candidates: string[]) {
+    const key = `comparison:${source}`;
+    const saved = this.#db.prepare<[string], string>('SELECT result_json FROM side_effects WHERE idempotency_key=?').pluck().get(key);
+    if (saved) return JSON.parse(saved) as string[];
+    if (candidates.length) this.#db.prepare(`INSERT INTO side_effects VALUES (?, 'comparison', 'done', ?, ?)`)
+      .run(key, JSON.stringify(candidates.map(localIdentity)), new Date().toISOString());
+    return candidates;
+  }
+
+  attribute(source: Trial, base: Trial, confirmation: Trial | undefined, finding: Attribution) {
+    const { testId, seed, decision } = finding;
+    this.#log.transaction(emit => {
+      const inserted = this.#db.prepare(`INSERT INTO verification_attribution VALUES (?,?,?,?,?)
+        ON CONFLICT(source_id, test_id) DO NOTHING`).run(source.id, localIdentity(testId), base.id, confirmation?.id ?? null, decision);
+      if (!inserted.changes) return;
+      const label = decision === 'pre-existing' ? 'pre-existing on base' : decision;
+      const message = `${label}: ${testId} with seed ${seed}`;
+      emit({ agent: 'verifier', step: 'verify', event: 'note', data: { message } });
+    });
   }
 
   timings(commit: string, selector: string, members: Finding[]) {

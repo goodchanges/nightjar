@@ -85,10 +85,18 @@ export class Repairs {
   }
 
   traces(testId: string, sha: string, selector: string): string[] {
-    return this.#db.prepare<[string, string, string], string>(`SELECT traceback FROM test_results JOIN iterations USING(iteration_id)
+    const traces = this.#db.prepare<[string, string, string], string>(`SELECT traceback FROM test_results JOIN iterations USING(iteration_id)
       WHERE test_id=? AND commit_sha=? AND test_selector=? AND phase IN ('survey','patrol') AND status='done'
       AND outcome IN ('failed', 'error') AND traceback IS NOT NULL
       GROUP BY traceback ORDER BY min(iteration) LIMIT 3`).pluck().all(localIdentity(testId), localIdentity(sha), selector);
+    if (traces.length === 3) return traces;
+    const confirmed = this.#db.prepare<[string, string, string, string], string>(`
+      SELECT DISTINCT json_extract(item.value,'$.traceback') FROM verification_attribution a
+      JOIN iterations i ON i.iteration_id=a.base_id JOIN verification_diagnostics d USING(iteration_id),
+      json_each(d.output, '$.failures') item WHERE a.test_id=? AND a.decision='pre-existing' AND i.commit_sha=?
+      AND i.test_selector=? AND json_extract(item.value,'$.testId')=? LIMIT 3`).pluck()
+      .all(localIdentity(testId), localIdentity(sha), selector, boundedText(testId));
+    return [...new Set([...traces, ...confirmed])].slice(0, 3);
   }
 
   patched() {
