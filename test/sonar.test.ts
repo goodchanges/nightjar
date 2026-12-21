@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { Sonar } from '../src/tools/sonar.ts';
+import { newIssues, pollGate, Sonar } from '../src/tools/sonar.ts';
 
 vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(async () => {}) }));
 const send = vi.fn<typeof fetch>();
@@ -16,6 +16,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', send.mockReset());
 });
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
@@ -108,4 +110,174 @@ test('bad paging, unrelated results and cancellation cannot be mistaken for zero
   for (let i = 0; i < 2; i++) expect(await client.openIssues(component.path)).toEqual({ ok: false, reason: 'invalid-response' });
   controller.abort();
   await expect(client.qualityGate()).rejects.toThrow(/abort/i);
+});
+
+const signal = new AbortController().signal;
+const sha = 'a'.repeat(40);
+const task = { id: 'scanner-task', componentKey: project, type: 'REPORT', status: 'SUCCESS', analysisId: 'scan-7' };
+const scan = { key: '7', analysisDate: '2026-12-17T12:30:00+0100', commit: { sha }, status: { qualityGateStatus: 'OK' } };
+const scans = (...pullRequests: unknown[]) => Response.json({ pullRequests });
+const gate = (status = 'OK') => Response.json({ projectStatus: { status } });
+function calls() {
+  return send.mock.calls.map(([input]) => {
+    const url = input as URL;
+    return [url.pathname, Object.fromEntries(url.searchParams)];
+  });
+}
+const discovery = ['/api/project_pull_requests/list', { project }];
+const prGate = ['/api/qualitygates/project_status', { projectKey: project, pullRequest: '7' }];
+const ce = ['/api/ce/task', { id: task.id }];
+
+test('waits through absent and older PR analyses, with capped backoff and no branch substitution', async () => {
+  send.mockResolvedValueOnce(scans()).mockResolvedValueOnce(scans({ ...scan, key: '8' }));
+  for (let i = 0; i < 5; i++) send.mockResolvedValueOnce(scans({ ...scan, commit: { sha: 'b'.repeat(40) } }));
+  send.mockResolvedValueOnce(scans({ key: '8' }, scan)).mockResolvedValueOnce(gate());
+  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: true, status: 'OK' });
+  expect(calls()).toEqual([...Array(8).fill(discovery), prGate]);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([2000, 4000, 8000, 16000, 30000, 30000, 30000]);
+});
+
+test.each(['NONE', 'ERROR', 'WARN'])('exact PR result %s is terminal and never passing', async status => {
+  send.mockResolvedValueOnce(scans({ ...scan, status: { qualityGateStatus: status } })).mockResolvedValueOnce(gate(status));
+  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status });
+  expect(calls()).toEqual([discovery, prGate]);
+});
+
+test.each([
+  { ...scan, commit: undefined }, { ...scan, commit: { sha: sha.slice(0, 7) } },
+  { ...scan, analysisDate: undefined }, { ...scan, analysisDate: 'not a date' },
+  { ...scan, status: undefined }, { ...scan, status: { qualityGateStatus: 'UNKNOWN' } },
+])('a matching PR needs a real analysis, full SHA and gate in the same record (%#)', async row => {
+  send.mockResolvedValueOnce(scans(row));
+  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status: 'INVALID_RESPONSE' });
+  expect(calls()).toEqual([discovery]);
+});
+
+test('rejects duplicate PRs, contradictory green results, missing gates and untrusted error text', async () => {
+  send.mockResolvedValueOnce(scans(scan, scan))
+    .mockResolvedValueOnce(scans({ ...scan, status: { qualityGateStatus: 'ERROR' } })).mockResolvedValueOnce(gate())
+    .mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(new Response('private', { status: 404 }))
+    .mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(gate('private'));
+  for (const status of ['INVALID_RESPONSE', 'INVALID_RESPONSE', 'HTTP_404', 'INVALID_RESPONSE']) {
+    expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status });
+  }
+  expect(calls()).toEqual([discovery, discovery, prGate, discovery, prGate, discovery, prGate]);
+});
+
+test('polls only the supplied scanner task then checks analysisId and exact PR revision', async () => {
+  for (const status of ['PENDING', 'IN_PROGRESS']) {
+    send.mockResolvedValueOnce(Response.json({ task: { ...task, status, analysisId: undefined } }));
+  }
+  send.mockResolvedValueOnce(Response.json({ task })).mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(gate());
+  expect(await pollGate(project, 7, sha, signal, task.id)).toEqual({ passed: true, status: 'OK' });
+  expect(calls()).toEqual([ce, ce, ce, discovery, ['/api/qualitygates/project_status', { analysisId: task.analysisId }]]);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([2000, 4000]);
+});
+
+test.each([
+  { id: 'other' }, { componentKey: 'other' }, { type: 'other' }, { pullRequest: '6' },
+  { analysisId: undefined }, { analysisId: ' ' }, { status: 'UNKNOWN' },
+])('bad scanner task cannot fall back to the latest green PR (%#)', async fields => {
+  send.mockResolvedValueOnce(Response.json({ task: { ...task, ...fields } }));
+  expect(await pollGate(project, 7, sha, signal, task.id)).toEqual({ passed: false, status: 'INVALID_RESPONSE' });
+  expect(calls()).toEqual([ce]);
+});
+
+test.each(['FAILED', 'CANCELED'])('does not follow an analysis ID on a %s task', async status => {
+  send.mockResolvedValueOnce(Response.json({ task: { ...task, status } }));
+  expect(await pollGate(project, 7, sha, signal, task.id)).toEqual({ passed: false, status: `CE_${status}` });
+  expect(calls()).toEqual([ce]);
+});
+
+test('invalid selectors and unusable deadlines fail before any remote request', async () => {
+  for (const ms of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    expect(await pollGate(project, 7, sha, signal, undefined, ms)).toEqual({ passed: false, status: 'TIMEOUT' });
+  }
+  for (const result of [pollGate(project, 7, sha.slice(0, 7), signal), pollGate(project, 0, sha, signal),
+    pollGate(project, 7, sha, signal, ''), pollGate('a,b', 7, sha, signal)]) {
+    expect(await result).toEqual({ passed: false, status: 'INVALID_RESPONSE' });
+  }
+  expect(send).not.toHaveBeenCalled();
+});
+
+function fakeTimeouts() {
+  vi.useFakeTimers();
+  vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+    const clock = new AbortController();
+    setTimeout(() => clock.abort(), ms);
+    return clock.signal;
+  });
+}
+
+function untilAborted(stop: AbortSignal) {
+  return new Promise<never>((_, reject) => {
+    stop.throwIfAborted();
+    stop.addEventListener('abort', () => reject(stop.reason), { once: true });
+  });
+}
+
+test('the total deadline cuts a stale revision wait short even after successful CE processing', async () => {
+  fakeTimeouts();
+  send.mockResolvedValueOnce(Response.json({ task })).mockResolvedValueOnce(scans({ ...scan, commit: { sha: 'c'.repeat(40) } }));
+  vi.mocked(sleep).mockImplementationOnce((_, __, options) => untilAborted(options!.signal!));
+  const pending = pollGate(project, 7, sha, signal, task.id, 1000);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await pending).toEqual({ passed: false, status: 'TIMEOUT' });
+  expect(calls()).toEqual([ce, discovery]);
+  expect(sleep).toHaveBeenCalledOnce();
+});
+
+test('the gate deadline covers an in-flight request and prevents a late pass', async () => {
+  fakeTimeouts();
+  send.mockResolvedValueOnce(scans(scan)).mockImplementationOnce((_, init) => untilAborted(init!.signal!));
+  const pending = pollGate(project, 7, sha, signal, undefined, 1000);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await pending).toEqual({ passed: false, status: 'TIMEOUT' });
+  expect(calls()).toEqual([discovery, prGate]);
+});
+
+test('caller cancellation interrupts backoff and propagates to both APIs', async () => {
+  const controller = new AbortController();
+  send.mockResolvedValueOnce(scans());
+  vi.mocked(sleep).mockImplementationOnce((_, __, options) => {
+    controller.abort(new Error('shift ended'));
+    return untilAborted(options!.signal!);
+  });
+  await expect(pollGate(project, 7, sha, controller.signal)).rejects.toThrow('shift ended');
+  await expect(newIssues(project, 7, controller.signal)).rejects.toThrow('shift ended');
+  expect(calls()).toEqual([discovery]);
+});
+
+const prIssue = { ...issue, project };
+test('pages OPEN issues for the whole PR including descendant files, without a branch or file filter', async () => {
+  const other = { ...prIssue, key: 'b', component: `${project}:src/setup.py` };
+  send.mockResolvedValueOnce(Response.json({ paging: page(1), issues: [prIssue] }))
+    .mockResolvedValueOnce(Response.json({ paging: page(2), issues: [other] }))
+    .mockResolvedValueOnce(Response.json({ paging: page(1, 0), issues: [] }));
+  expect(await newIssues(project, 7, signal)).toEqual([prIssue, other]);
+  expect(await newIssues(project, 7, signal)).toEqual([]);
+  expect(calls()).toEqual(['1', '2', '1'].map(p => ['/api/issues/search', {
+    componentKeys: project, issueStatuses: 'OPEN', pullRequest: '7', p, ps: '100',
+  }]));
+});
+
+test.each([{ ...prIssue, issueStatus: 'FIXED' }, { ...prIssue, project: 'other' }, { ...prIssue, component: 'other:file' }])(
+  'rejects unrelated or closed PR issues (%#)', async row => {
+    send.mockResolvedValueOnce(Response.json({ paging: page(1, 1), issues: [row] }));
+    await expect(newIssues(project, 7, signal)).rejects.toThrow('invalid-response');
+  },
+);
+
+test('unavailable PR feedback never looks empty or returns partial issues, credentials or server errors', async () => {
+  send.mockResolvedValueOnce(new Response('Component not found', { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ paging: page(1), issues: [prIssue] }))
+    .mockResolvedValueOnce(new Response('private', { status: 403 }))
+    .mockRejectedValue(new Error('private'));
+  await expect(newIssues(project, 7, signal)).rejects.toThrow('file-not-found');
+  await expect(newIssues(project, 7, signal)).rejects.toThrow(/^http$/);
+  await expect(newIssues(project, 7, signal)).rejects.toThrow(/^unavailable$/);
+  vi.stubEnv('SONAR_TOKEN', '');
+  await expect(newIssues(project, 7, signal)).rejects.toThrow('not-configured');
+  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status: 'NOT_CONFIGURED' });
+  expect(send).toHaveBeenCalledTimes(6);
 });

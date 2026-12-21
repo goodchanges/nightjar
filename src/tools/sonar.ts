@@ -12,7 +12,8 @@ const issue = z.object({
   key: z.string(), component: z.string(), issueStatus: z.literal('OPEN'), rule: z.string(),
   message: z.string(), severity: z.string().optional(), line: z.int().optional(),
 });
-const gate = z.object({ projectStatus: z.object({ status: z.enum(['OK', 'WARN', 'ERROR', 'NONE']) }) });
+const gateStatus = z.enum(['OK', 'WARN', 'ERROR', 'NONE']);
+const gate = z.object({ projectStatus: z.object({ status: gateStatus }) });
 export type SonarIssue = z.infer<typeof issue>;
 export type GateStatus = z.infer<typeof gate>['projectStatus']['status'];
 type Problem = 'not-configured' | 'unavailable' | 'invalid-response' | 'file-not-found' | 'timeout' | 'http';
@@ -28,10 +29,12 @@ class Failure extends Error {
   }
 }
 
-async function read<T>(signal: AbortSignal, fn: (signal: AbortSignal) => Promise<T>): Promise<SonarResult<T>> {
-  const deadline = AbortSignal.any([signal, AbortSignal.timeout(90_000)]);
+async function read<T>(signal: AbortSignal, fn: (signal: AbortSignal) => Promise<T>, timeoutMs = 90_000): Promise<SonarResult<T>> {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
   try {
-    return { ok: true, value: await fn(deadline) };
+    const value = await fn(deadline);
+    deadline.throwIfAborted();
+    return { ok: true, value };
   } catch (error) {
     signal.throwIfAborted();
     if (deadline.aborted) return { ok: false, reason: 'timeout' };
@@ -84,19 +87,120 @@ async function request(url: URL, signal: AbortSignal): Promise<unknown> {
   }
 }
 
-async function issuePages(url: URL, signal: AbortSignal): Promise<SonarIssue[]> {
+function api(path: string, params: Record<string, string>) {
+  const url = new URL(path, 'https://sonarcloud.io');
+  url.search = new URLSearchParams(params).toString();
+  return url;
+}
+
+async function issuePages(url: URL, signal: AbortSignal, project?: string): Promise<SonarIssue[]> {
   const rows: SonarIssue[] = [];
+  const row = project ? issue.extend({ project: z.literal(project) }) : issue;
   url.searchParams.set('ps', '100');
   for (let page = 1; ; page++) {
     url.searchParams.set('p', String(page));
     const data = await request(new URL(url), signal);
-    const { paging: { pageIndex, pageSize, total }, issues: items } = z.object({ paging, issues: z.array(issue) }).parse(data);
+    const { paging: { pageIndex, pageSize, total }, issues: items } = z.object({ paging, issues: z.array(row) }).parse(data);
     if (page !== pageIndex || items.length !== Math.min(pageSize, total - rows.length)) {
       throw new Failure('invalid-response');
     }
     rows.push(...items);
     if (rows.length === total) return rows;
   }
+}
+
+const projectKey = z.string().regex(/^[\w.:-]+$/);
+const pullRequest = z.int().positive();
+const revision = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i);
+const taskResult = z.object({ task: z.object({
+  id: z.string(), componentKey: z.string(), type: z.literal('REPORT'),
+  status: z.enum(['PENDING', 'IN_PROGRESS', 'SUCCESS', 'FAILED', 'CANCELED']),
+  analysisId: z.string().trim().min(1).optional(), pullRequest: z.string().optional(),
+}) });
+const prList = z.object({ pullRequests: z.array(z.looseObject({ key: z.string() })) });
+const analysis = z.object({
+  analysisDate: z.string().refine(date => Number.isFinite(Date.parse(date))),
+  commit: z.object({ sha: revision }), status: z.object({ qualityGateStatus: gateStatus }),
+});
+
+async function waitFor<T>(signal: AbortSignal, probe: () => Promise<T | undefined>): Promise<T> {
+  for (let delay = 2_000; ; delay = Math.min(30_000, delay * 2)) {
+    signal.throwIfAborted();
+    const value = await probe();
+    if (value !== undefined) return value;
+    await sleep(delay, undefined, { signal });
+  }
+}
+
+function completedTask(project: string, pr: string, id: string, signal: AbortSignal) {
+  const url = api('/api/ce/task', { id });
+  return waitFor(signal, async () => {
+    const { task } = taskResult.parse(await request(url, signal));
+    if (task.id !== id || task.componentKey !== project || (task.pullRequest && task.pullRequest !== pr)) {
+      throw new Failure('invalid-response');
+    }
+    return task.status === 'PENDING' || task.status === 'IN_PROGRESS' ? undefined : task;
+  });
+}
+
+// Cloud publishes the scanned commit and gate together. Neither the GitHub head nor a
+// project_status response alone identifies which revision was actually analyzed.
+function analyzedGate(project: string, pr: string, sha: string, signal: AbortSignal) {
+  const url = api('/api/project_pull_requests/list', { project });
+  return waitFor(signal, async () => {
+    const { pullRequests } = prList.parse(await request(url, signal));
+    const matches = pullRequests.filter(row => row.key === pr);
+    if (matches.length > 1) throw new Failure('invalid-response');
+    if (!matches.length) return undefined;
+    const { commit, status } = analysis.parse(matches[0]);
+    return commit.sha.toLowerCase() === sha.toLowerCase() ? status.qualityGateStatus : undefined;
+  });
+}
+
+/** Supply a CE task ID only from the scanner receipt for this PR and SHA, never from latest activity. */
+export async function pollGate(project: string, pr: number, sha: string, signal: AbortSignal,
+  ceTaskId?: string, timeoutMs = 600_000): Promise<{ passed: boolean; status: string }> {
+  signal.throwIfAborted();
+  if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) {
+    return { passed: false, status: 'TIMEOUT' };
+  }
+  const result = await read(signal, async deadline => {
+    const key = projectKey.parse(project);
+    const number = String(pullRequest.parse(pr));
+    revision.parse(sha);
+    let params: Record<string, string> = { projectKey: key, pullRequest: number };
+    if (ceTaskId !== undefined) {
+      const task = await completedTask(key, number, z.string().trim().min(1).parse(ceTaskId), deadline);
+      if (task.status !== 'SUCCESS') return `CE_${task.status}`;
+      if (!task.analysisId) throw new Failure('invalid-response');
+      params = { analysisId: task.analysisId };
+    }
+    const expected = await analyzedGate(key, number, sha, deadline);
+    const url = api('/api/qualitygates/project_status', params);
+    const { status } = gate.parse(await request(url, deadline)).projectStatus;
+    if (status !== expected) throw new Failure('invalid-response');
+    return status;
+  }, timeoutMs);
+  if (result.ok) return { passed: result.value === 'OK', status: result.value };
+  const status = result.status ? `HTTP_${result.status}` : result.reason.toUpperCase().replaceAll('-', '_');
+  return { passed: false, status };
+}
+
+/** Cloud PR analysis already limits results to issues introduced by the PR. */
+export async function newIssues(project: string, pr: number, signal: AbortSignal): Promise<SonarIssue[]> {
+  const result = await read(signal, async deadline => {
+    const key = projectKey.parse(project);
+    const url = api('/api/issues/search', {
+      componentKeys: key, pullRequest: String(pullRequest.parse(pr)), issueStatuses: 'OPEN',
+    });
+    const rows = await issuePages(url, deadline, key);
+    if (rows.some(row => row.component !== key && !row.component.startsWith(`${key}:`))) {
+      throw new Failure('invalid-response');
+    }
+    return rows;
+  });
+  if (!result.ok) throw new Failure(result.reason, result.status);
+  return result.value;
 }
 
 /** One client per investigation and branch/PR. Trinity file keys use project:repo-relative-path. */
@@ -112,8 +216,8 @@ export class Sonar {
   }
 
   #url(path: string, params: Record<string, string>) {
-    const url = new URL(path, 'https://sonarcloud.io');
-    for (const [name, value] of Object.entries({ ...params, ...this.#scope })) url.searchParams.set(name, String(value));
+    const url = api(path, params);
+    for (const [name, value] of Object.entries(this.#scope)) url.searchParams.set(name, String(value));
     return url;
   }
 
