@@ -137,6 +137,26 @@ test('waits through absent and older PR analyses, with capped backoff and no bra
   expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([2000, 4000, 8000, 16000, 30000, 30000, 30000]);
 });
 
+test('automatic analysis goes from absent, to listed, to stale, to a complete green analysis of our SHA', async () => {
+  send.mockResolvedValueOnce(scans()).mockResolvedValueOnce(scans({ key: '7' }))
+    .mockResolvedValueOnce(scans({ ...scan, commit: { sha: 'c'.repeat(40) } }))
+    .mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(gate());
+  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: true, status: 'OK' });
+  expect(calls()).toEqual([discovery, discovery, discovery, discovery, prGate]);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([2000, 4000, 8000]);
+});
+
+test('a listed PR that never completes times out, with no premature gate lookup', async () => {
+  fakeTimeouts();
+  send.mockImplementation(async () => scans({ key: '7', status: {} }));
+  vi.mocked(sleep).mockImplementationOnce(ms => new Promise(resolve => setTimeout(resolve, ms)))
+    .mockImplementationOnce((_, __, options) => untilAborted(options!.signal!));
+  const pending = pollGate(project, 7, sha, signal, undefined, 5000);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(await pending).toEqual({ passed: false, status: 'TIMEOUT' });
+  expect(calls()).toEqual([discovery, discovery]);
+});
+
 test.each(['NONE', 'ERROR', 'WARN'])('exact PR result %s is terminal and never passing', async status => {
   send.mockResolvedValueOnce(scans({ ...scan, status: { qualityGateStatus: status } })).mockResolvedValueOnce(gate(status));
   expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status });
@@ -148,20 +168,41 @@ test.each([
   { ...scan, analysisDate: undefined }, { ...scan, analysisDate: 'not a date' },
   { ...scan, status: undefined }, { ...scan, status: { qualityGateStatus: 'UNKNOWN' } },
 ])('a matching PR needs a real analysis, full SHA and gate in the same record (%#)', async row => {
+  fakeTimeouts();
   send.mockResolvedValueOnce(scans(row));
-  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status: 'INVALID_RESPONSE' });
+  vi.mocked(sleep).mockImplementationOnce((_, __, options) => untilAborted(options!.signal!));
+  const pending = pollGate(project, 7, sha, signal, undefined, 1500);
+  await vi.advanceTimersByTimeAsync(1500);
+  expect(await pending).toEqual({ passed: false, status: 'TIMEOUT' });
   expect(calls()).toEqual([discovery]);
 });
 
-test('rejects duplicate PRs, contradictory green results, missing gates and untrusted error text', async () => {
+test('rejects duplicate completed PRs and never passes a missing endpoint', async () => {
   send.mockResolvedValueOnce(scans(scan, scan))
-    .mockResolvedValueOnce(scans({ ...scan, status: { qualityGateStatus: 'ERROR' } })).mockResolvedValueOnce(gate())
-    .mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(new Response('private', { status: 404 }))
-    .mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(gate('private'));
-  for (const status of ['INVALID_RESPONSE', 'INVALID_RESPONSE', 'HTTP_404', 'INVALID_RESPONSE']) {
-    expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status });
-  }
-  expect(calls()).toEqual([discovery, discovery, prGate, discovery, prGate, discovery, prGate]);
+    .mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(new Response('private', { status: 404 }));
+  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status: 'INVALID_RESPONSE' });
+  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status: 'HTTP_404' });
+  expect(calls()).toEqual([discovery, discovery, prGate]);
+});
+
+test('partial JSON and inconsistent views wait for a fresh matching pair, never a stale green status', async () => {
+  const red = { ...scan, status: { qualityGateStatus: 'ERROR' } };
+  send.mockResolvedValueOnce(new Response('{')).mockResolvedValueOnce(Response.json({}))
+    .mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(gate('private'))
+    .mockResolvedValueOnce(scans(red)).mockResolvedValueOnce(gate())
+    .mockResolvedValueOnce(scans(red)).mockResolvedValueOnce(gate('ERROR'));
+  expect(await pollGate(project, 7, sha, signal)).toEqual({ passed: false, status: 'ERROR' });
+  expect(calls()).toEqual([discovery, discovery, discovery, prGate, discovery, prGate, discovery, prGate]);
+});
+
+test('permanent disagreement between the PR row and the decision expires without passing', async () => {
+  fakeTimeouts();
+  send.mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(gate('NONE'));
+  vi.mocked(sleep).mockImplementationOnce((_, __, options) => untilAborted(options!.signal!));
+  const pending = pollGate(project, 7, sha, signal, undefined, 1000);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await pending).toEqual({ passed: false, status: 'TIMEOUT' });
+  expect(calls()).toEqual([discovery, prGate]);
 });
 
 test('polls only the supplied scanner task then checks analysisId and exact PR revision', async () => {

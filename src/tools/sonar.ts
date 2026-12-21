@@ -143,17 +143,31 @@ function completedTask(project: string, pr: string, id: string, signal: AbortSig
   });
 }
 
-// Cloud publishes the scanned commit and gate together. Neither the GitHub head nor a
-// project_status response alone identifies which revision was actually analyzed.
-function analyzedGate(project: string, pr: string, sha: string, signal: AbortSignal) {
+// Cloud lists PRs before their analysis exists. Re-read BOTH views on disagreement:
+// a previously captured row may itself have changed while project_status caught up.
+async function pendingRead(url: URL, signal: AbortSignal) {
+  try {
+    return await request(url, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (error instanceof Failure) throw error;
+    return undefined; // A partial JSON document is not evidence of a completed analysis.
+  }
+}
+
+function analyzedGate(project: string, pr: string, sha: string, statusUrl: URL, signal: AbortSignal) {
   const url = api('/api/project_pull_requests/list', { project });
   return waitFor(signal, async () => {
-    const { pullRequests } = prList.parse(await request(url, signal));
-    const matches = pullRequests.filter(row => row.key === pr);
+    const listing = prList.safeParse(await pendingRead(url, signal));
+    if (!listing.success) return;
+    const matches = listing.data.pullRequests.filter(row => row.key === pr);
+    const row = analysis.safeParse(matches[0]);
+    if (!row.success || row.data.commit.sha.toLowerCase() !== sha.toLowerCase()) return;
     if (matches.length > 1) throw new Failure('invalid-response');
-    if (!matches.length) return undefined;
-    const { commit, status } = analysis.parse(matches[0]);
-    return commit.sha.toLowerCase() === sha.toLowerCase() ? status.qualityGateStatus : undefined;
+    const decision = gate.safeParse(await pendingRead(statusUrl, signal));
+    if (!decision.success) return;
+    const { status } = decision.data.projectStatus;
+    return status === row.data.status.qualityGateStatus ? status : undefined;
   });
 }
 
@@ -175,11 +189,7 @@ export async function pollGate(project: string, pr: number, sha: string, signal:
       if (!task.analysisId) throw new Failure('invalid-response');
       params = { analysisId: task.analysisId };
     }
-    const expected = await analyzedGate(key, number, sha, deadline);
-    const url = api('/api/qualitygates/project_status', params);
-    const { status } = gate.parse(await request(url, deadline)).projectStatus;
-    if (status !== expected) throw new Failure('invalid-response');
-    return status;
+    return analyzedGate(key, number, sha, api('/api/qualitygates/project_status', params), deadline);
   }, timeoutMs);
   if (result.ok) return { passed: result.value === 'OK', status: result.value };
   const status = result.status ? `HTTP_${result.status}` : result.reason.toUpperCase().replaceAll('-', '_');
