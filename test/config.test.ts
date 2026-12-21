@@ -14,6 +14,13 @@ test('loads shift defaults and keeps explicitly lowered pool caps', () => {
   expect(configSchema.parse({ ...config, autoMerge: true, shiftEnd: '23:59' }).autoMerge).toBe(true);
 });
 
+test('both the checked-in config and a missing per-turn value supply 40 Fixer requests', () => {
+  expect(loadConfig().budgets.tirionMaxModelRequests).toBe(40);
+  const parsed = configSchema.parse({ ...config, budgets: { tirionTimeoutSec: 1800 } });
+  expect(parsed.budgets.tirionMaxModelRequests).toBe(40);
+  expect(parsed.budgets.pools['gemini-3.5-flash-lite']).toBe(450);
+});
+
 test('pins each role, defaults to three attempts and caps each model pool once', () => {
   const budgets = { tirionMaxModelRequests: 2, tirionTimeoutSec: 1800 };
   expect(configSchema.parse({ ...config, budgets }).budgets).toEqual({

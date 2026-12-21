@@ -1,9 +1,32 @@
 import { expect, test, vi } from 'vitest';
+import { loadConfig } from '../src/config.ts';
 import { Night } from '../src/night.ts';
 import { config, mirror, nightId, query, workspace, writer } from './helpers.ts';
 
 const key = 'tests/x.py::test_a:round-1';
 const budgets = { ...config.budgets, pools: { 'gemini-3.8-flash': 3, 'gemini-3.5-flash-lite': 4 } };
+
+test('40-request Fixer turns and single Reporter calls share one 450-request pool across restarts', () => {
+  const root = workspace();
+  const limits = loadConfig().budgets;
+  const ledger = writer(root);
+  for (let i = 0; i < 11; i++) {
+    const key = `fix-${i}`;
+    expect(ledger.reserveModel('fixer', key, limits)).toMatchObject({ status: 'granted', maxModelRequests: 40 });
+    if (i < 10) ledger.settleModel('fixer', key, 1, i ? { status: 'done', result: i } : { status: 'failed' });
+  }
+  ledger.close(); // 9 completed, one failed and one interrupted: 440 charged.
+  const resumed = writer(root);
+  expect(resumed.reserveModel('fixer', 'fix-1', limits)).toEqual({ status: 'done', result: 1 });
+  expect(resumed.reserveModel('fixer', 'fix-11', limits)).toEqual({ status: 'budget-reached' });
+  for (let i = 0; i < 10; i++) {
+    expect(resumed.reserveModel('reporter', `summary-${i}`, limits)).toMatchObject({ status: 'granted', maxModelRequests: 1 });
+  }
+  expect(resumed.reserveModel('reporter', 'extra', limits)).toEqual({ status: 'budget-reached' });
+  expect(query(root, `SELECT SUM(json_extract(result_json,'$.maxModelRequests')) AS charged FROM side_effects
+    WHERE kind='model' AND json_extract(result_json,'$.model')='gemini-3.5-flash-lite'`)).toEqual([{ charged: 450 }]);
+  expect(resumed.reserveModel('detective', key, limits)).toMatchObject({ status: 'granted', maxModelRequests: 1 });
+});
 
 test('a crash charges the entire interrupted turn and only a settled result can be reused', () => {
   const root = workspace();
@@ -36,7 +59,7 @@ test('a crash charges the entire interrupted turn and only a settled result can 
   expect(mirror(root, 'run.jsonl')).not.toContain('confidence');
 });
 
-test('interruption, failed settlement and a new interruption exhaust just this role and work key', () => {
+test('Detective charges an interruption and a failed retry, never a third attempt even after restart', () => {
   const root = workspace();
   const first = writer(root);
   expect(first.reserveModel('detective', key, budgets)).toEqual({
@@ -46,7 +69,8 @@ test('interruption, failed settlement and a new interruption exhaust just this r
   const second = writer(root);
   expect(second.reserveModel('detective', key, budgets)).toMatchObject({ status: 'granted', attempt: 2 });
   expect(second.settleModel('detective', key, 2, { status: 'failed' })).toEqual({ status: 'failed' });
-  expect(second.reserveModel('detective', key, budgets)).toMatchObject({ status: 'granted', attempt: 3 });
+  expect(second.reserveModel('detective', key, budgets)).toEqual({ status: 'attempts-exhausted' });
+  expect(second.reserveModel('detective', `${key}:different`, budgets)).toMatchObject({ status: 'granted', attempt: 1 });
   second.close();
   const resumed = writer(root);
   expect(resumed.reserveModel('detective', key, budgets)).toEqual({ status: 'attempts-exhausted' });
@@ -131,14 +155,15 @@ test('a fresh and a replayed completion return the same safe stored result', () 
 test.each([
   ['undefined', undefined], ['NaN', Number.NaN], ['nested infinity', { values: [Infinity] }], ['non-plain object', new Date(0)],
 ] as const)('an unstoreable %s result fails and stays charged without blocking the next attempt', async (_, value) => {
-  const root = workspace({ budgets });
+  // Reporter still has the general three-attempt allowance; Detective is capped at two.
+  const root = workspace({ budgets: { ...budgets, pools: { ...budgets.pools, 'gemini-3.5-flash-lite': 3 } } });
   const night = new Night(root, nightId);
   const work = vi.fn().mockReturnValueOnce(value).mockResolvedValueOnce(value);
-  expect(() => night.runStep(key, 'detective', work)).toThrow('Expected plain JSON data');
+  expect(() => night.runStep(key, 'reporter', work)).toThrow('Expected plain JSON data');
   expect(query(root, 'SELECT status FROM side_effects')).toEqual([{ status: 'failed' }]);
-  await expect(night.runStep(key, 'detective', work)).rejects.toThrow('Expected plain JSON data');
-  expect(night.runStep(key, 'detective', grant => grant.attempt)).toEqual({ status: 'done', result: 3 });
-  expect(night.runStep('another', 'detective', vi.fn())).toEqual({ status: 'budget-reached' });
+  await expect(night.runStep(key, 'reporter', work)).rejects.toThrow('Expected plain JSON data');
+  expect(night.runStep(key, 'reporter', grant => grant.attempt)).toEqual({ status: 'done', result: 3 });
+  expect(night.runStep('another', 'reporter', vi.fn())).toEqual({ status: 'budget-reached' });
   expect(query(root, `SELECT status, json_extract(result_json, '$.maxModelRequests') AS requests
     FROM side_effects ORDER BY rowid`)).toEqual([
     { status: 'failed', requests: 1 }, { status: 'failed', requests: 1 }, { status: 'done', requests: 1 },

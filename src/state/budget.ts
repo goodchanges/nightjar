@@ -7,6 +7,10 @@ import { localIdentity, redact } from '../log/redact.ts';
 type Budgets = Config['budgets'];
 type Emit = (event: EventInput) => void;
 export type ModelStep = keyof Budgets['models'];
+// Enforce at reservation time, including failed and interrupted turns from earlier processes.
+export function attemptLimit(role: ModelStep, budgets: Budgets) {
+  return role === 'detective' ? Math.min(2, budgets.maxAttemptsPerWorkKey) : budgets.maxAttemptsPerWorkKey;
+}
 export type ModelResult = string | number | boolean | null | readonly ModelResult[] | { [key: string]: ModelResult };
 export type Grant = {
   status: 'granted'; attempt: number; model: keyof Budgets['pools']; maxModelRequests: number; timeoutSec?: number;
@@ -68,7 +72,7 @@ export function reserveModel(
     return { status: 'done', result: previous.result };
   }
   const attempt = (previous?.attempt ?? 0) + 1;
-  if (attempt > budgets.maxAttemptsPerWorkKey) {
+  if (attempt > attemptLimit(role, budgets)) {
     emit({ ...context, event: 'budget.attempts-exhausted', data: { workKey, model, attempt: attempt - 1 } });
     return { status: 'attempts-exhausted' };
   }

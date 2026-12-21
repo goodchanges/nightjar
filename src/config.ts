@@ -22,6 +22,7 @@ function validTimezone(timeZone: string): boolean {
 
 export const configSchema = z.strictObject({
   targetRepoPath: text,
+  targetSonarProjectKey: text.regex(/^[\w.:-]+$/).optional(),
   targetTestPaths: z.union([paths, text]),
   targetWorkdir: relativePath,
   targetPython: text,
@@ -49,7 +50,7 @@ export const configSchema = z.strictObject({
       [lite]: z.int().min(0).max(450).default(450),
     }).prefault({}),
     maxAttemptsPerWorkKey: positive.default(3),
-    tirionMaxModelRequests: z.int().min(2),
+    tirionMaxModelRequests: z.int().min(2).default(40),
     tirionTimeoutSec: positive,
   }),
 });
