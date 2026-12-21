@@ -370,6 +370,77 @@ test.each([
   expect(log + JSON.stringify(query(ctx.root, 'SELECT * FROM verification_diagnostics'))).not.toMatch(/diagnostic-21|private|synthetic-only/);
 }, 15_000);
 
+test('self-pollution: 199/200 failures give the same useful evidence to repair, PR and both reports', async () => {
+  const ctx = await setup({ single: true });
+  ctx.scout.config.verifyRepeats = 200;
+  const original = ctx.run.getMockImplementation()!;
+  const message = '== 199 failed, 1 passed, 31 warnings in 8.2s ==';
+  ctx.run.mockImplementation(async (target, mode) => {
+    if (!('count' in mode)) return original(target, mode);
+    const first = ctx.tirion.mock.calls.length === 1;
+    const repeated = Array.from({ length: 200 }, (_, i) => {
+      const id = `${mode.testId}[${i + 1}-200]`;
+      return !first || !i ? pass(id) : { ...fail(id), traceback: 'assert previous is None\nE shared state\ntoken=private' };
+    });
+    return { results: repeated, summary: first ? message : '200 passed in 2s' };
+  });
+  await ctx.verify();
+  expect(ctx.tirion).toHaveBeenCalledTimes(2);
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+  const { output, failingTestIds } = feedback(ctx);
+  expect(failingTestIds).toEqual([testId]);
+  const pattern = 'repeat 1 passed, repeats 2-200 failed (199/200); the test leaks state into its own reruns; reset that state in setup or teardown';
+  expect(output).toBe([...[2, 3, 4].map(i => `${testId}[${i}-200] — failed\nassert previous is None\nE shared state\n[REDACTED]`), pattern, message].join('\n'));
+  const { ledger } = ctx.scout;
+  const { markdown, html } = pages(ledger.report.snapshot(nightId), 'Good morning. Coffee. Birds.');
+  for (const page of [ctx.publish.mock.calls[0]![0], ctx.conclude.mock.calls[0]![1], markdown, html]) {
+    expect(page.replaceAll('\n    ', '\n')).toContain(output);
+    expect(page).not.toMatch(/private|synthetic-only|\[5-200\]/);
+  }
+  expect(ledger.report.diagnostics('nightjar/different-group')).toEqual([]);
+  expect(query(ctx.root, `SELECT count(*) AS n FROM verification_diagnostics JOIN iterations USING(iteration_id) WHERE phase='isolate'`)).toEqual([{ n: 1 }]);
+  expect(query(ctx.root, `SELECT count(traceback) AS n FROM test_results JOIN iterations USING(iteration_id) WHERE phase='isolate'`)).toEqual([{ n: 0 }]);
+}, 20_000);
+
+test.each(['pre-existing', 'inconclusive'])('a %s bystander gets evidence but no Tirion edit or rejection', async decision => {
+  const ctx = await setup();
+  const unexpected = [fail(prepare), ...results.slice(1)];
+  ctx.run.mockResolvedValueOnce({ results: unexpected }).mockResolvedValueOnce({ results: decision === 'pre-existing' ? unexpected : results });
+  await ctx.verify();
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+  expect(ctx.publish).toHaveBeenCalledOnce();
+  const body = ctx.publish.mock.calls[0]![0];
+  expect(body).toContain(`${decision === 'pre-existing' ? 'pre-existing on base' : decision} with seed ${ctx.seeds[0]}`);
+  const snapshot = ctx.scout.ledger.report.snapshot(nightId);
+  const { html, markdown } = pages(snapshot, 'Good morning. Coffee. Birds.');
+  for (const view of [body, html, markdown]) {
+    expect(view).toContain(`Assertion failure in ${prepare}`);
+    expect(view).toContain(decision);
+    expect(view).not.toMatch(/private|synthetic-only/);
+  }
+  if (decision === 'pre-existing') {
+    expect(snapshot.findings).toContainEqual(expect.objectContaining({ testId: prepare, status: 'awaiting patrol', runs: 3, failures: 1 }));
+    expect(body).toContain('base-check');
+  } else {
+    expect(snapshot.findings.map(row => row.testId)).not.toContain(prepare);
+    expect(body).toContain('0/9');
+    expect(body).toContain('0/10');
+  }
+}, 15_000);
+
+test('infrastructure failure is reported and blocks publication without speculative repair', async () => {
+  const ctx = await setup();
+  ctx.run.mockResolvedValueOnce({ infra: 'missing report', reports: [{ testId, outcome: 'error', traceback: 'setup error token=private' }] });
+  await ctx.verify();
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+  expect(ctx.rows()[0]!.status).toBe('rejected');
+  expect(ctx.publish).not.toHaveBeenCalled();
+  const snapshot = ctx.scout.ledger.report.snapshot(nightId);
+  expect(snapshot.diagnostics).toHaveLength(1);
+  expect(snapshot.diagnostics[0]).toContain(`${testId} — error\nsetup error [REDACTED]\nmissing report`);
+});
+
 test('an initial Fixer diff rejection gets its machine-readable reasons before any pytest launch', async () => {
   const ctx = await setup({ rejectedDiff: true });
   expect(ctx.rows()[0]!.status).toBe('diff-rejected');

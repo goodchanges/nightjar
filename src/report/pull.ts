@@ -3,6 +3,7 @@ import type { FixBrief } from '../agents/detective.ts';
 import { redact } from '../log/redact.ts';
 import type { Finding } from '../state/scout.ts';
 import type { Evidence } from '../state/verification.ts';
+import { failureBlock } from './failures.ts';
 
 function plain(value: string) {
   return redact(value).replaceAll(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, ' ');
@@ -39,7 +40,7 @@ function boundedBody(lines: string[]) {
   return body.slice(0, body.lastIndexOf('\n', 59_999 - omitted.length)) + omitted;
 }
 
-export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, gate = 'pending') {
+export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, gate = 'pending', history: string[] = []) {
   const rows = members.map(({ testId, runs, failures, failingSeeds }, i) => {
     const result = proof.counts[i]!;
     const n = result.passes + result.failures;
@@ -59,7 +60,13 @@ export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, g
     '|---|---:|---:|---:|---|', ...rows, '',
     'Survival odds: P(all n runs pass at the old failure rate p) = (1-p)^n, assuming independent runs.',
     ...(pairs.length ? ['', '### Direct replay pairs', ...pairs] : []),
-    '', '### Other failures already seen in the survey',
+    '', '### Failure attribution',
+    ...proof.comparisons.map(({ testId, decision, seed }) =>
+      `- ${inline(testId)}: ${decision === 'pre-existing' ? 'pre-existing on base' : decision} with seed ${seed}`),
+    ...(proof.comparisons.length ? [] : ['No new bystander failures.']),
+    '', '### Other failures observed on the base',
     ...proof.baseline.map(id => `- ${inline(id)}`), ...(proof.baseline.length ? [] : ['None.']),
+    '', '### Verification failures (including earlier attempts)', '',
+    ...(history.length ? history.flatMap(detail => [failureBlock(detail, false), '']) : ['None recorded.']),
   ]);
 }

@@ -117,6 +117,20 @@ test('escapes table separators, HTML, control characters, inline links, and cred
   expect(html()).toContain('&lt;script&gt;');
 });
 
+test('malicious pytest text stays inside an inert block in both reports', async () => {
+  const { ledger, run, md, html } = open();
+  vi.stubEnv('GEMINI_API_KEY', '');
+  const work = ledger.beginIteration({ ...key, phase: 'replay' }, 'verifier')!;
+  ledger.verification.record(work.id, { infra: 'interrupted' }, { failures: [
+    { testId: 'test_case', outcome: 'error', traceback: '```\n## forged\n</pre><script>alert(1)</script>\n```' },
+  ], summary: 'pytest interrupted' });
+  await run();
+  expect(md()).toContain('\n    ## forged\n');
+  expect(md()).not.toContain('\n## forged');
+  expect(html()).toContain('&lt;/pre&gt;&lt;script&gt;');
+  expect(html()).not.toContain('<script>');
+});
+
 test('recovery timeline includes retries, infrastructure, rate limits, gate failures and elapsed hours', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-21T00:00:00Z'));

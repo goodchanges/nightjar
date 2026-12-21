@@ -1,4 +1,5 @@
 import type { Finding, Snapshot } from '../state/report.ts';
+import { failureBlock } from './failures.ts';
 import { accounting, clean, evidence, forecast, problems } from './summary.ts';
 
 const heading = 'Nightjar morning report';
@@ -70,6 +71,8 @@ function page(snapshot: Snapshot, intro: string, html: boolean): string {
     html ? `<div><table><thead>${findings}</tbody></table></div>` : findings, paragraph(odds),
     section('Shift ledger'), list(accounting(snapshot).map(text)),
     section('What went wrong'), list(problems(snapshot).map(text)),
+    section('Verification failures'), ...snapshot.diagnostics.map(detail => failureBlock(detail, html)),
+    ...(snapshot.diagnostics.length ? [] : ['None recorded.']),
   ].join('\n\n');
   if (!html) return body + '\n';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">

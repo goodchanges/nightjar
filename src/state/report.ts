@@ -4,6 +4,8 @@ import type { LogEvent } from '../log/events.ts';
 import { sha256 } from '../log/hash.ts';
 import type { RunLog } from '../log/runlog.ts';
 import { completedModel } from './budget.ts';
+import { baseSample } from './scout.ts';
+import { diagnosticText, type Diagnostic } from '../tools/diagnostics.ts';
 
 const count = z.int().nonnegative();
 const probability = z.number().min(0).max(1);
@@ -51,13 +53,42 @@ export class ReportStore {
   }
 
   #findings(nightId: string) {
+    // Patrol may be disabled or finish before the next classification. Report discoveries now
+    // without inserting a fake classification that would prevent Scout from investigating them.
     return this.#db.prepare<[string], Row>(`SELECT test_id AS testId, kind, runs, failures,
-      status, pr_url AS pr, gate_status AS gate, notes FROM flaky_tests WHERE night_id=? ORDER BY test_id`)
+      status, pr_url AS pr, gate_status AS gate, notes FROM flaky_tests WHERE night_id=?
+      UNION ALL
+      SELECT test_id, 'pre-existing on base', count(*), sum(outcome IN ('failed','error')),
+        'awaiting patrol', NULL, NULL, NULL FROM iterations JOIN test_results USING(iteration_id)
+      WHERE ${baseSample} AND status='done' AND outcome!='skipped'
+        AND test_id IN (SELECT test_id FROM verification_attribution WHERE decision='pre-existing')
+        AND test_id NOT IN (SELECT test_id FROM flaky_tests)
+      GROUP BY test_id ORDER BY testId`)
       .all(nightId).map(({ notes, ...row }) => {
         const info = parse(notes);
         if (info.brief) info.briefModel ??= completedModel(this.#db, 'detective', row.testId) ?? 'unknown';
         return { ...row, ...info };
       });
+  }
+
+  // Keep a rejected attempt visible even after a successful repair has replaced its per-test totals.
+  // A PR sees only that branch's candidate commits and their matched base checks, never other groups.
+  diagnostics(branch?: string) {
+    const prefix = branch ? `commit:${branch}:` : '';
+    const rows = this.#db.prepare<[string, string, string], {
+      phase: string; seed: number; sha: string; output: string; infra: string | null;
+    }>(`SELECT i.phase, i.seed, i.commit_sha AS sha, d.output, d.infra
+      FROM verification_diagnostics d JOIN iterations i USING(iteration_id)
+      LEFT JOIN iterations source ON i.phase='base-check' AND i.iteration=source.iteration_id
+      WHERE json_valid(d.output) AND (?='' OR coalesce(source.commit_sha, i.commit_sha) IN (
+        SELECT json_extract(result_json, '$') FROM side_effects WHERE kind='commit' AND status='done'
+        AND substr(idempotency_key,1,length(?))=?))
+      ORDER BY i.iteration_id`).all(prefix, prefix, prefix);
+    return rows.map(({ phase, seed, sha, output, infra }) => {
+      const detail: Diagnostic = JSON.parse(output);
+      const title = `${phase} · ${sha.slice(0, 12)} · seed ${seed}`;
+      return `${title}${infra ? ` · infrastructure: ${infra}` : ''}\n${diagnosticText(detail)}`;
+    });
   }
 
   #events() {
@@ -86,7 +117,8 @@ export class ReportStore {
         sum(micros)/1000000.0 AS usd, count(micros) AS priced FROM usage`).get()!;
     const discord = this.#db.prepare<[], Delivery>(`SELECT status FROM side_effects
       WHERE idempotency_key='discord:report'`).pluck().get();
-    return { nightId, findings: this.#findings(nightId), events: this.#events(), omega, tirion, discord };
+    return { nightId, findings: this.#findings(nightId), events: this.#events(), omega, tirion, discord,
+      diagnostics: this.diagnostics() };
   }
 
   write(markdown: string, html: string): void {
