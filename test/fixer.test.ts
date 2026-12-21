@@ -80,6 +80,18 @@ test.each([
   expect(findings()).toMatchObject([{ status: 'needs-human', notes: expect.stringContaining(reason) }]);
 });
 
+test('keeps redacted stderr in the failed receipt but logs only the cause, never echoed stdin', async () => {
+  const { invoke, run, root } = setup();
+  invoke.mockImplementationOnce(async cmd => execution(1, {},
+    `context only\n${cmd.stdin}\nsynthetic-gemini-credential\npermission denied token=private\n`));
+  await run();
+  const saved = query(root, `SELECT json_extract(result_json, '$.stderrTail') AS tail FROM side_effects WHERE kind='tirion'`);
+  expect(saved).toEqual([{ tail: 'context only\n[PROMPT]\n[REDACTED]\npermission denied [REDACTED]' }]);
+  const log = mirror(root, 'run.log');
+  expect(log).toContain('tirion-failed, exit 1: permission denied [REDACTED]');
+  expect(log + mirror(root, 'run.jsonl')).not.toMatch(/context only|Fix the root cause|Restore state|synthetic-gemini|private/);
+});
+
 test('replay between settlement and diff review never repeats a successful Tirion turn or creates a second tree', async () => {
   const { invoke, ledger, root, run, findings } = setup();
   invoke.mockImplementation(async cmd => {

@@ -88,7 +88,8 @@ export class Repairs {
       this.#db.prepare(`INSERT INTO side_effects VALUES (?, 'tirion', ?, ?, ?)`)
         .run(`tirion:${branch}:${attempt}`, success ? 'done' : 'failed', JSON.stringify(run), new Date().toISOString());
       emit({ agent: 'fixer', step: 'fix', event: 'note', data: {
-        message: `Tirion ${branch} attempt ${attempt}: ${run.status}, exit ${run.exitCode}`,
+        message: `Tirion ${branch} attempt ${attempt}: ${run.status}, exit ${run.exitCode}`
+          + ('cause' in run ? `: ${run.cause}` : ''),
       } });
     });
   }

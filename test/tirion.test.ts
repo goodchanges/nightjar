@@ -70,12 +70,29 @@ test.each([{ provider: 'other' }, { configured_model: 'other' }, { configured_mo
   },
 );
 
+test('only failures retain the last 40 lines, redacted before truncation, including retry and timeout', () => {
+  const prompt = 'instructions not for receipts\nprivate brief';
+  const lines = Array.from({ length: 51 }, (_, index) => `diagnostic ${index}`);
+  const stderr = [...lines, ...prompt.split('\n'), 'token=private', 'end'].join('\r\n') + '\r\n';
+  expect(tirionResult({ ...run, stderr }, prompt)).not.toHaveProperty('stderrTail');
+  for (const failure of [{ exitCode: 75 }, { exitCode: 1 }, { timedOut: true }, { cancelled: true }, { stdout: '{}' }]) {
+    const receipt = tirionResult({ ...run, ...failure, stderr }, prompt);
+    expect(receipt).toMatchObject({ stderrTail: [...lines.slice(-36), '[PROMPT]', '[PROMPT]', '[REDACTED]', 'end'].join('\n') });
+    expect(JSON.stringify(receipt)).not.toMatch(/private|instructions not/);
+  }
+  vi.stubEnv('GEMINI_API_KEY', 'credential-must-not-be-split');
+  const long = tirionResult({ ...run, exitCode: 1, stderr: 'a'.repeat(6000) + 'credential-must-not-be-split' + 'b'.repeat(4088) });
+  expect(long).toHaveProperty('stderrTail', 'EDACTED]' + 'b'.repeat(4088));
+});
+
 test('checks final outcome and distinguishes required Sonar startup failure from incomplete work and provider loss', () => {
   const read = (exitCode: number, data: unknown, stderr = '') => tirionResult({ ...run, exitCode, stdout: JSON.stringify(data), stderr });
   expect(read(0, { ...result, outcome: { status: 'incomplete' } }).status).toBe('invalid-result');
   expect(read(1, { error: 'required MCP server sonarqube_ci not ready', model_steps: 0 }).status).toBe('sonar-unavailable');
   expect(read(1, { ...route, model_steps: 1 }, 'sonarqube_ci: success; step limit').status).toBe('tirion-failed');
-  expect(read(1, { error: 'permission denied' }).status).toBe('tirion-failed');
+  expect(read(1, { error: 'permission denied\ntoken=private' }))
+    .toMatchObject({ status: 'tirion-failed', cause: 'permission denied [REDACTED]', stderrTail: '' });
+  expect(read(1, {})).toMatchObject({ cause: 'no diagnostics from Tirion', stderrTail: '' });
   expect(read(75, { ...route, exit_classification: 'cancelled' }).status).toBe('retry');
   expect(tirionResult({ ...run, stdout: 'not JSON', exitCode: 2 }).status).toBe('tirion-failed');
   expect(tirionResult({ ...run, timedOut: true }).status).toBe('tirion-interrupted');

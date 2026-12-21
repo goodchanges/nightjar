@@ -2,7 +2,7 @@ import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { CommandSubagentRunner, createShellSubagentProfile, LocalSandbox } from '@future-agi/omega-core';
 import { z } from 'zod';
-import { boundedText } from '../log/redact.ts';
+import { boundedText, outputLimit, redact } from '../log/redact.ts';
 import type { Grant } from '../state/budget.ts';
 
 const provider = 'google';
@@ -62,14 +62,54 @@ function classification(run: Execution, result: Parsed, raw: Record<string, unkn
   return 'completed';
 }
 
-export function tirionResult(run: Execution) {
+// The runner converts thrown sandbox exceptions into stderr. Do not retain arbitrary exception text.
+class TirionSandbox extends LocalSandbox {
+  override async run(command: Parameters<LocalSandbox['run']>[0]) {
+    try {
+      return await super.run(command);
+    } catch {
+      throw new Error('Tirion launch failed');
+    }
+  }
+}
+
+function withoutPrompt(text: string, prompt: string) {
+  if (!prompt) return text;
+  // Remove echoed stdin before classification too: the instructions themselves mention sonarqube_ci.
+  let clean = text.replaceAll(JSON.stringify(prompt), '[PROMPT]').replaceAll(prompt, '[PROMPT]');
+  for (const line of prompt.split('\n')) if (line) clean = clean.replaceAll(line, '[PROMPT]');
+  return clean;
+}
+
+function tail(text: string) {
+  return redact(text).trimEnd().replaceAll('\0', '\\0').slice(-outputLimit)
+    .split(/\r\n?|\n|\u2028|\u2029/).slice(-40).join('\n').toWellFormed();
+}
+
+function failureCause(status: ReturnType<typeof classification>, run: Execution, stderr: string, result: Parsed) {
+  if (run.timedOut) return 'Tirion timed out';
+  if (run.cancelled) return 'Tirion cancelled';
+  if (status === 'route-mismatch') return 'unexpected provider or model';
+  if (status === 'invalid-result') return 'incomplete or invalid result JSON';
+  if (status === 'retry') return 'provider connection lost';
+  if (status === 'sonar-unavailable') return 'required SonarQube MCP unavailable';
+  const detail = stderr.split('\n').at(-1)?.trim() || result.error || result.outcome.reason || 'no diagnostics from Tirion';
+  return detail.replaceAll(/[\p{Cc}\u2028\u2029]/gu, ' ').slice(0, 256).toWellFormed();
+}
+
+export function tirionResult(run: Execution, prompt = '') {
   let raw: Record<string, unknown> = {};
   try {
-    raw = z.record(z.string(), z.unknown()).parse(JSON.parse(run.stdout));
+    raw = z.record(z.string(), z.unknown()).parse(JSON.parse(run.stdout, (_, value) =>
+      typeof value === 'string' ? withoutPrompt(value, prompt) : value));
   } catch { /* Startup failures can have only stderr. Never echo a JSON parser excerpt. */ }
   const result = aggregate.parse(raw);
-  // Omega can turn a launch exception into stderr. Use it for classification only.
-  return { status: classification(run, result, raw), exitCode: run.exitCode, sessionId: result.session_id || null, result };
+  const stderr = withoutPrompt(run.stderr, prompt);
+  const status = classification({ ...run, stderr }, result, raw);
+  const receipt = { status, exitCode: run.exitCode, sessionId: result.session_id || null, result };
+  if (status === 'completed') return receipt;
+  const stderrTail = tail(stderr);
+  return { ...receipt, stderrTail, cause: failureCause(status, run, stderrTail, result) };
 }
 export type TirionResult = ReturnType<typeof tirionResult>;
 
@@ -78,12 +118,12 @@ export async function runTirion(
 ): Promise<TirionResult> {
   signal.throwIfAborted();
   const shell = profile(cwd, grant, tirionPath);
-  const sandbox = new LocalSandbox({ mode: 'local', root: cwd, inheritEnv: false, timeoutMs: shell.timeoutMs! });
+  const sandbox = new TirionSandbox({ mode: 'local', root: cwd, inheritEnv: false, timeoutMs: shell.timeoutMs! });
   try {
     const run = await new CommandSubagentRunner().run({
       task: prompt, profile: shell, sandbox, signal, traceValueFree: true, previewChars: 0,
     });
-    return tirionResult(run);
+    return tirionResult(run, prompt);
   } finally {
     await sandbox.dispose();
   }
