@@ -3,6 +3,7 @@ import type { IterationKey } from '../state/iterations.ts';
 import type { Finding } from '../state/scout.ts';
 import type { Attribution, Evidence, Rejection, Stage, Trial } from '../state/verification.ts';
 import type { Mode } from '../tools/pytest.ts';
+import { repeatedId } from '../tools/reportlog.ts';
 import { diagnosticText, failed } from '../tools/diagnostics.ts';
 import { compare, execute, sameOrder, type Context } from './attribution.ts';
 import { boundedText } from '../log/redact.ts';
@@ -14,12 +15,6 @@ export function initialEvidence(members: Finding[]): Evidence {
 }
 
 type Job = { iteration: number; mode?: Mode; order?: string[] };
-
-function repeatedId(id: string, index: number, count: number) {
-  if (count === 1) return id;
-  const prefix = id.endsWith(']') ? `${id.slice(0, -1)}-` : `${id}[`;
-  return `${prefix}${index + 1}-${count}]`;
-}
 
 function isolationResult({ results }: Trial, mode: Extract<Mode, { count: number }>, evidence: Evidence) {
   const tally = evidence.counts.find(row => row.testId === mode.testId)!;

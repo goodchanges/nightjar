@@ -4,7 +4,7 @@ import { expandPath, type LoadedConfig } from '../config.ts';
 import { canonicalJson, sha256 } from '../log/hash.ts';
 import { outputLimit, redact } from '../log/redact.ts';
 import { withProcess, type Execution, type ProcessContext, type PytestJob } from './process.ts';
-import { machineError, pytestSummary, reconcile, type PytestResult } from './reportlog.ts';
+import { machineError, pytestSummary, reconcile, repeatPrefix, type PytestResult } from './reportlog.ts';
 import { failed, failureReports, type Run } from './diagnostics.ts';
 
 export type Target = ProcessContext & { repo: string; selector: string; verification?: boolean };
@@ -58,7 +58,9 @@ export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000)
     const log = report(dir, 'report.jsonl');
     const outcome = pytestReport(target, mode, run, dir, log);
     if (!target.verification || ('results' in outcome && !outcome.results.some(failed))) return outcome;
-    return { ...outcome, summary: pytestSummary(run.stdout), reports: failureReports(log) };
+    const interrupted = 'infra' in outcome && 'count' in mode && mode.count > 1;
+    return { ...outcome, summary: pytestSummary(run.stdout), reports: failureReports(log),
+      ...(interrupted && { repeats: repeatPrefix(log, mode.testId, mode.count) }) };
   });
 }
 

@@ -26,6 +26,36 @@ function readCase(setup: Phase, call: Phase | undefined, teardown: Phase | undef
   throw new Error('Missing pytest outcome');
 }
 
+export function repeatedId(id: string, index: number, count: number) {
+  if (count === 1) return id;
+  const prefix = id.endsWith(']') ? `${id.slice(0, -1)}-` : `${id}[`;
+  return `${prefix}${index + 1}-${count}]`;
+}
+
+/** Diagnostic only: count complete, consecutive repeats before an infrastructure interruption.
+ * Missing phases or a different selection must never be inferred to be passes. */
+export function repeatPrefix(log: string, testId: string, count: number) {
+  const completed: Report[] = [];
+  const phases: Phase[] = [];
+  try {
+    for (const line of log.trimEnd().split('\n')) {
+      const event: Phase = JSON.parse(line);
+      if (event.$report_type !== 'TestReport') continue;
+      phases.push(event);
+      if (event.when !== 'teardown') continue;
+      const setup = phases[0]!;
+      const called = setup.outcome === 'passed';
+      if (phases.length !== (called ? 3 : 2)) break;
+      const row = readCase(setup, called ? phases[1] : undefined, event);
+      if (row.id !== repeatedId(testId, completed.length, count)) break;
+      completed.push(row);
+      if (completed.length === count) break;
+      phases.length = 0;
+    }
+  } catch { /* A partial final JSON line or phase sequence ends the usable prefix. */ }
+  return completed;
+}
+
 // Pytest writes one JUnit error per failed collector *in addition* to the collected items.
 // Preserve these separately from executable node IDs. A bare error count is not a baseline.
 function collectors(events: Phase[]): Report[] {

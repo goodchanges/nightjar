@@ -5,7 +5,8 @@ import type { PytestResult } from './reportlog.ts';
 
 type Failure = { testId: string; outcome: 'failed' | 'error'; traceback: string };
 export type Diagnostic = { failures: Failure[]; summary: string; pattern?: string };
-export type Run = PytestResult & { summary?: string; reports?: Failure[] };
+type Repeat = Pick<TestResult, 'outcome'>;
+export type Run = PytestResult & { summary?: string; reports?: Failure[]; repeats?: Repeat[] };
 
 export function failed(row: Pick<TestResult, 'outcome'>) {
   return row.outcome === 'failed' || row.outcome === 'error';
@@ -38,18 +39,19 @@ function longrepr(value: unknown): string {
 /** Only diagnostic evidence, never a substitute for strict report reconciliation. A partial
  * report can still have a useful failure immediately before an infrastructure interruption. */
 export function failureReports(log: string) {
-  const reports: Failure[] = [];
+  const reports = new Map<string, Failure>();
   for (const line of log.split('\n')) {
     try {
       const event = JSON.parse(line);
       const collector = event.$report_type === 'CollectReport';
       if (!collector && event.$report_type !== 'TestReport') continue;
       if (event.outcome !== 'failed' || typeof event.nodeid !== 'string') continue;
-      reports.push({ testId: collector ? `collection:${event.nodeid}` : event.nodeid,
-        outcome: event.when === 'call' ? 'failed' : 'error', traceback: longrepr(event.longrepr) });
+      const testId = collector ? `collection:${event.nodeid}` : event.nodeid;
+      const traceback = [reports.get(testId)?.traceback, longrepr(event.longrepr)].filter(Boolean).join('\n');
+      reports.set(testId, { testId, outcome: event.when === 'call' ? 'failed' : 'error', traceback });
     } catch { /* Incomplete JSON is infrastructure, not trusted evidence. */ }
   }
-  return reports;
+  return [...reports.values()];
 }
 
 function trace(text: string) {
@@ -58,7 +60,7 @@ function trace(text: string) {
     .slice(-outputLimit).split('\n').slice(-60).join('\n').toWellFormed();
 }
 
-function pattern(rows: TestResult[]) {
+function pattern(rows: Repeat[]) {
   const count = rows.length;
   const failures = rows.filter(failed).length;
   const spans: string[] = [];
@@ -90,8 +92,11 @@ export function diagnose(run: Run, mode: Mode | undefined, priority: (id: string
   if (!infra && !run.results.some(failed)) return;
   const failures = failuresFor(run, priority);
   const summary = boundedText(run.summary || (infra ? run.infra : 'pytest summary unavailable')).replaceAll(/[\r\n]/g, ' ');
-  if (!infra && mode && 'count' in mode && mode.count > 1) return { failures, pattern: pattern(run.results), summary };
-  return { failures, summary };
+  if (!mode || !('count' in mode) || mode.count === 1) return { failures, summary };
+  if (!infra) return { failures, pattern: pattern(run.results), summary };
+  const rows = run.repeats ?? [];
+  const observed = rows.length ? pattern(rows) : 'repeat pattern unavailable';
+  return { failures, pattern: `${observed}; infrastructure failure (${rows.length}/${mode.count} complete repeats)`, summary };
 }
 
 export function diagnosticText({ failures, summary, pattern }: Diagnostic, allowed?: Set<string>) {
