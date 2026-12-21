@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { RunLog } from '../log/runlog.ts';
-import { completedModel, settleModel } from './budget.ts';
+import type { Config } from '../config.ts';
+import { completedModel, detectiveFunded, overloadOnly, settleModel } from './budget.ts';
 import type { TirionResult } from '../tools/tirion.ts';
 import { boundedText, localIdentity } from '../log/redact.ts';
 import type { Finding } from './scout.ts';
@@ -22,13 +23,56 @@ export class Repairs {
     this.#log = log;
   }
 
-  classified(): Finding[] {
-    const rows = this.#db.prepare<[], Stored>(`SELECT test_id AS testId, kind, runs, failures,
+  classified(stage: 'classified' | 'rechecking' = 'classified'): Finding[] {
+    const rows = this.#db.prepare<[string], Stored>(`SELECT test_id AS testId, kind, runs, failures,
       failing_seeds AS failingSeeds, polluter, notes FROM flaky_tests
-      WHERE status='classified' AND kind != 'infra' ORDER BY rowid`).all();
+      WHERE status=? AND kind != 'infra' ORDER BY rowid`).all(stage);
     return rows.map(({ notes, failingSeeds, polluter, ...row }) => ({
       ...JSON.parse(notes), ...row, failingSeeds: JSON.parse(failingSeeds), ...(polluter && { polluter }),
     }));
+  }
+
+  deferOverload(id: string, reason: string, budgets: Config['budgets']): boolean {
+    // attempts-exhausted may be a restart between settling the final failure and recording the decision.
+    if (!['HTTP 503', 'rate-limited: HTTP 429', 'timeout', 'provider-overloaded', 'attempts-exhausted'].includes(reason)
+        || !overloadOnly(this.#db, id, budgets)) return false;
+    return this.#log.transaction(emit => {
+      const row = this.#db.prepare(`UPDATE flaky_tests SET status='overloaded' WHERE test_id=? AND status='classified'`)
+        .run(localIdentity(id));
+      if (!row.changes) throw new Error('Invalid overload transition');
+      emit({ agent: 'detective', step: 'investigate', event: 'note', data: { message: `queued for overload pass (${reason}): ${id}` } });
+      return true;
+    });
+  }
+
+  // A restart during the single shared pause waits only for its remaining duration.
+  overloadDelay(budgets: Config['budgets']) {
+    const pending = this.#db.prepare<[], { count: number; due: number | null }>(`SELECT count(*) AS count,
+      min(json_extract(notes, '$.retryAt')) AS due FROM flaky_tests WHERE status='overloaded'`).get()!;
+    if (!pending.count) return;
+    if (pending.due !== null) return Math.max(0, pending.due - Date.now());
+    return this.#log.transaction(emit => {
+      const note = (message: string) => emit({ agent: 'detective', step: 'investigate', event: 'note', data: { message } });
+      if (!detectiveFunded(this.#db, budgets)) {
+        this.#db.prepare(`UPDATE flaky_tests SET status='needs-human', notes=json_set(notes, '$.decisionReason', 'budget-reached')
+          WHERE status='overloaded'`).run();
+        note('overload pass skipped: Flash and Flash Lite pools exhausted');
+        return;
+      }
+      const delay = 10 * 60_000;
+      this.#db.prepare(`UPDATE flaky_tests SET notes=json_set(notes, '$.retryAt', ?) WHERE status='overloaded'`)
+        .run(Date.now() + delay);
+      note(`waiting 10 minutes before overload pass for ${pending.count} tests`);
+      return delay;
+    });
+  }
+
+  startOverloadPass() {
+    this.#log.transaction(emit => {
+      const { changes } = this.#db.prepare(`UPDATE flaky_tests SET status='rechecking', notes=json_remove(notes, '$.retryAt')
+        WHERE status='overloaded'`).run();
+      emit({ agent: 'detective', step: 'investigate', event: 'note', data: { message: `starting overload pass for ${changes} tests` } });
+    });
   }
 
   traces(testId: string, sha: string, selector: string): string[] {
@@ -98,9 +142,9 @@ export class Repairs {
     });
   }
 
-  decide(agent: 'detective' | 'fixer', testId: string, decision: Decision) {
+  decide(agent: 'detective' | 'fixer', testId: string, decision: Decision, stage: 'classified' | 'rechecking' = 'classified') {
     const step = agent === 'detective' ? 'investigate' : 'fix';
-    const prior = agent === 'detective' ? 'classified' : 'briefed';
+    const prior = agent === 'detective' ? stage : 'briefed';
     const branch = decision.status === 'patched' ? decision.branch : null;
     const reason = decision.status === 'needs-human' ? boundedText(decision.reason) : null;
     this.#log.transaction(emit => {

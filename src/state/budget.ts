@@ -8,7 +8,13 @@ type Budgets = Config['budgets'];
 type Emit = (event: EventInput) => void;
 // A fallback is another attempt on the same work key, never an independent role.
 export type ModelStep = Exclude<keyof Budgets['models'], 'detectiveFallback'>;
-export class ProviderOverload extends Error {}
+export class ProviderOverload extends Error {
+  readonly retryAfterMs: number | undefined;
+  constructor(message: string, retryAfterMs?: number) {
+    super(message);
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 const flashAttempts = 2;
 
 // Enforce at reservation time, including failed and interrupted turns from earlier processes.
@@ -19,10 +25,10 @@ export function attemptLimit(role: ModelStep, budgets: Budgets) {
 export type ModelResult = string | number | boolean | null | readonly ModelResult[] | { [key: string]: ModelResult };
 export type Grant = {
   status: 'granted'; attempt: number; model: keyof Budgets['pools']; maxModelRequests: number; timeoutSec?: number;
-  lastLite?: true;
+  lastLite?: true; overloadPass?: true;
 };
 export type Done = { status: 'done'; result: ModelResult };
-export type Settlement = Done | { status: 'failed'; overloaded?: boolean };
+export type Settlement = Done | { status: 'failed'; overloaded?: boolean; hinted?: boolean };
 export type SettlementResult = Settlement | { status: 'stale' };
 type Denied = { status: 'budget-reached' | 'attempts-exhausted' | 'provider-overloaded' };
 type NoDispatch = Done | Denied;
@@ -31,6 +37,7 @@ export type ModelOutcome = NoDispatch | { status: 'interrupted' };
 
 type Stored = Omit<Grant, 'status'> & { role: ModelStep; workKey: string; result?: ModelResult };
 type Row = { status: string; result_json: string };
+type TurnFlags = Pick<Grant, 'lastLite' | 'overloadPass'>;
 
 // Hash the unbounded key, not its display text. Delimiters and glob characters are data.
 function prefix(role: ModelStep, workKey: string): string {
@@ -68,6 +75,18 @@ function spent(db: Database.Database, model: Grant['model']): number {
   `).pluck().get(model) ?? 0;
 }
 
+export function detectiveFunded(db: Database.Database, budgets: Budgets) {
+  return spent(db, flash) < budgets.pools[flash] || spent(db, lite) < budgets.pools[lite];
+}
+
+// An interruption, a malformed answer or a different provider error rules out the delayed pass.
+export function overloadOnly(db: Database.Database, workKey: string, budgets: Budgets) {
+  const charges = db.prepare<[string], number>(`SELECT status='failed' AND
+      (json_extract(result_json, '$.overloadedAt') IS NOT NULL OR json_extract(result_json, '$.hintedAt') IS NOT NULL)
+    FROM side_effects WHERE kind='model' AND idempotency_key GLOB ?`).pluck().all(`${prefix('detective', workKey)}*`);
+  return charges.length > 0 && charges.every(Boolean) && charges.length < (budgets.maxAttemptsPerWorkKey ?? Infinity);
+}
+
 // The last two Flash charges are the breaker state. Lite, replays and other agents never reset it.
 function flashOpenUntil(db: Database.Database): number {
   const [latest, prior] = db.prepare<[string], number | null>(`
@@ -82,7 +101,7 @@ function switchNote(emit: Emit, message: string) {
 }
 
 function detectiveRoute(
-  db: Database.Database, budgets: Budgets, workKey: string, attempt: number, emit: Emit, retryLite: boolean,
+  db: Database.Database, budgets: Budgets, workKey: string, attempt: number, emit: Emit, flags: TurnFlags,
 ): Grant['model'] | Denied {
   const { detective: primary, detectiveFallback: fallback } = budgets.models;
   const empty = (model: Grant['model']) => {
@@ -93,7 +112,8 @@ function detectiveRoute(
   const flashEmpty = empty(primary);
   const until = flashOpenUntil(db);
   const open = until > Date.now();
-  if (!retryLite && !flashEmpty && !open && attempt <= flashAttempts) {
+  const primaryAllowed = flags.overloadPass || (!flags.lastLite && attempt <= flashAttempts);
+  if (primaryAllowed && !flashEmpty && !open) {
     if (until) switchNote(emit, `circuit closed: trying ${primary} again`);
     return primary;
   }
@@ -101,10 +121,23 @@ function detectiveRoute(
     if (flashEmpty) return { status: 'budget-reached' };
     return { status: open ? 'provider-overloaded' : 'attempts-exhausted' };
   }
-  if (retryLite) return fallback;
+  if (flags.lastLite) return fallback;
   const why = flashEmpty ? 'Flash pool exhausted' : open ? 'circuit open' : 'two Flash attempts';
   switchNote(emit, `switching to ${fallback} (${why}): ${workKey}`);
   return fallback;
+}
+
+// Only a queued finding can receive the one extra probe. Keep its original key so successful
+// handoffs replay normally and a crash during the probe cannot buy another one.
+function turnFlags(
+  db: Database.Database, role: ModelStep, workKey: string, budgets: Budgets, previous: Stored,
+): TurnFlags | undefined {
+  if (previous.overloadPass || previous.attempt >= (budgets.maxAttemptsPerWorkKey ?? Infinity)) return;
+  if (role === 'detective' && db.prepare(`SELECT 1 FROM flaky_tests WHERE test_id=? AND status='rechecking'`)
+    .get(localIdentity(workKey))) return { overloadPass: true } as const;
+  if (previous.attempt >= attemptLimit(role, budgets) || previous.lastLite) return;
+  if (role === 'detective' && previous.model === lite) return { lastLite: true } as const;
+  return {};
 }
 
 export function reserveModel(
@@ -123,12 +156,13 @@ export function reserveModel(
     return { status: 'done', result: previous.result };
   }
   const attempt = (previous?.attempt ?? 0) + 1;
-  if (previous && (attempt > attemptLimit(role, budgets) || previous.lastLite)) {
-    emit({ ...context, event: 'budget.attempts-exhausted', data: { workKey, model: previous.model, attempt: previous.attempt } });
+  const flags = previous ? turnFlags(db, role, workKey, budgets, previous) : {};
+  if (!flags) {
+    const model = previous?.model ?? budgets.models[role];
+    emit({ ...context, event: 'budget.attempts-exhausted', data: { workKey, model, attempt: attempt - 1 } });
     return { status: 'attempts-exhausted' };
   }
-  const retryLite = role === 'detective' && previous?.model === lite;
-  const model = role === 'detective' ? detectiveRoute(db, budgets, workKey, attempt, emit, retryLite) : budgets.models[role];
+  const model = role === 'detective' ? detectiveRoute(db, budgets, workKey, attempt, emit, flags) : budgets.models[role];
   if (typeof model !== 'string') return model;
   const requests = role === 'fixer' ? budgets.tirionMaxModelRequests : 1;
   const data = { workKey, model, attempt };
@@ -136,9 +170,8 @@ export function reserveModel(
     emit({ ...context, event: 'budget.reached', data });
     return { status: 'budget-reached' };
   }
-  const caps: Omit<Grant, 'status'> = { model, attempt, maxModelRequests: requests };
+  const caps: Omit<Grant, 'status'> = { model, attempt, maxModelRequests: requests, ...flags };
   if (role === 'fixer') caps.timeoutSec = budgets.tirionTimeoutSec;
-  if (retryLite) caps.lastLite = true;
   db.prepare(`INSERT INTO side_effects (idempotency_key, kind, status, result_json, created_at)
               VALUES (?, 'model', 'reserved', ?, ?)`)
     .run(key + attempt, canonicalJson({ ...caps, role, workKey: localIdentity(workKey) }), new Date().toISOString());
@@ -175,10 +208,11 @@ export function settleModel(
     agent: role, step: role, event: outcome.status === 'done' ? 'budget.done' : 'budget.failed',
     data: { workKey, attempt, model },
   });
-  if (model === flash && input.status === 'failed' && input.overloaded) {
-    db.prepare(`UPDATE side_effects SET result_json=json_set(result_json, '$.overloadedAt', ?) WHERE idempotency_key=?`)
-      .run(Date.now(), prefix(role, workKey) + attempt);
-    if (flashOpenUntil(db)) switchNote(emit, `circuit opened: switching from ${flash} to ${lite} for 15 minutes`);
+  if (input.status === 'failed' && input.overloaded) {
+    // A hinted 429 is eligible for the later pass, but must not open the Flash circuit.
+    db.prepare(`UPDATE side_effects SET result_json=json_set(result_json, ?, ?) WHERE idempotency_key=?`)
+      .run(input.hinted ? '$.hintedAt' : '$.overloadedAt', Date.now(), prefix(role, workKey) + attempt);
+    if (model === flash && flashOpenUntil(db)) switchNote(emit, `circuit opened: switching from ${flash} to ${lite} for 15 minutes`);
   }
   return outcome;
 }

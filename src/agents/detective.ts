@@ -67,7 +67,7 @@ function classifyProviderError(error: unknown): never {
   }
   if (error instanceof ModelProviderHttpError) {
     if (error.status === 503) throw new ProviderOverload('HTTP 503');
-    if (error.status === 429 && error.retryAfterMs === undefined) throw new ProviderOverload('rate-limited: HTTP 429');
+    if (error.status === 429) throw new ProviderOverload('rate-limited: HTTP 429', error.retryAfterMs);
   }
   throw error;
 }
@@ -97,6 +97,7 @@ type Failure = { reason: string; delay?: number; correction?: string };
 
 function failure(error: unknown, attempt: number): Failure {
   if (error instanceof ProviderOverload) {
+    if (error.retryAfterMs !== undefined) return { reason: error.message, delay: Math.min(error.retryAfterMs, 300_000) };
     const base = attempt === 1 ? 30_000 : 120_000;
     return { reason: error.message, delay: base + Math.floor(Math.random() * base / 10) };
   }
@@ -107,10 +108,7 @@ function failure(error: unknown, attempt: number): Failure {
       correction: `Previous brief failed: ${detail}. Return one complete, corrected JSON object matching the schema.` };
   }
   if (error instanceof ModelProviderHttpError) {
-    const { status, retryAfterMs } = error;
-    if (status === 429 && retryAfterMs !== undefined) {
-      return { reason: 'rate-limited: HTTP 429', delay: Math.min(retryAfterMs, 300_000) };
-    }
+    const { status } = error;
     return { reason: `HTTP ${status}`, ...(status >= 500 && { delay: backoff(1000) }) };
   }
   return { reason: 'detective-unavailable' };
@@ -120,9 +118,9 @@ function failedAttempt(error: unknown, grant: Grant | undefined, night: Night, n
   if (!grant) throw error; // Never retry a ledger error as a provider failure.
   const { model, attempt } = grant;
   const problem = failure(error, attempt);
-  const overload = error instanceof ProviderOverload ? ' (provider overloaded)' : '';
+  const overload = error instanceof ProviderOverload && error.retryAfterMs === undefined ? ' (provider overloaded)' : '';
   note(`${model} attempt ${attempt} failed: ${problem.reason}${overload}`);
-  if (problem.delay === undefined || grant.lastLite || attempt >= attemptLimit('detective', night.config.budgets)) {
+  if (problem.delay === undefined || grant.lastLite || grant.overloadPass || attempt >= attemptLimit('detective', night.config.budgets)) {
     return { reason: problem.reason };
   }
   note(`backing off ${Math.round(problem.delay)} ms before attempt ${attempt + 1}`);
@@ -164,15 +162,15 @@ export async function diagnose(night: Night, input: DetectiveInput, signal: Abor
   }
 }
 
-export async function investigate(night: Night, target: Target) {
+async function investigatePass(night: Night, target: Target, stage: 'classified' | 'rechecking') {
   const { repairs } = night.ledger;
   const { targetSonarProjectKey: project, baseBranch: branch } = night.config;
   const sonar = project && new Sonar(project, { branch }, target.signal);
-  for (const finding of repairs.classified()) {
+  for (const finding of repairs.classified(stage)) {
     target.signal.throwIfAborted();
     const id = finding.testId;
     if (!sonar || !process.env.GEMINI_API_KEY || !process.env.SONAR_TOKEN) {
-      repairs.decide('detective', id, { status: 'needs-human', reason: 'detective-not-configured' });
+      repairs.decide('detective', id, { status: 'needs-human', reason: 'detective-not-configured' }, stage);
       continue;
     }
     const traces = repairs.traces(id, finding.commitSha, target.selector);
@@ -180,6 +178,22 @@ export async function investigate(night: Night, target: Target) {
     target.signal.throwIfAborted();
     const decision = input ? await diagnose(night, input, target.signal)
       : { status: 'needs-human' as const, reason: 'evidence-unavailable' };
-    repairs.decide('detective', id, decision);
+    if (stage === 'classified' && decision.status === 'needs-human'
+        && repairs.deferOverload(id, decision.reason, night.config.budgets)) continue;
+    repairs.decide('detective', id, decision, stage);
   }
+}
+
+export async function investigate(night: Night, target: Target) {
+  await investigatePass(night, target, 'classified');
+  const { repairs } = night.ledger;
+  const { signal } = target;
+  signal.throwIfAborted();
+  const delay = repairs.overloadDelay(night.config.budgets);
+  if (delay !== undefined) {
+    if (delay > 0) await sleep(delay, undefined, { signal });
+    signal.throwIfAborted();
+    repairs.startOverloadPass();
+  }
+  await investigatePass(night, target, 'rechecking');
 }

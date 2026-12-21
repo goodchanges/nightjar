@@ -40,7 +40,10 @@ export class Night {
     };
     const failed = (error: unknown): ModelOutcome => {
       if (this.#finished) return { status: 'interrupted' };
-      this.ledger.settleModel(name, key, attempt, { status: 'failed', overloaded: error instanceof ProviderOverload });
+      const overload = error instanceof ProviderOverload;
+      this.ledger.settleModel(name, key, attempt, {
+        status: 'failed', overloaded: overload, hinted: overload && error.retryAfterMs !== undefined,
+      });
       throw error;
     };
     let result: ReturnType<ModelWork>;

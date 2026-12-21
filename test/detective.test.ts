@@ -295,6 +295,90 @@ test('Flash exhaustion dispatches Lite once; only two spent pools yield budget-r
   for (const model of [flash, lite]) expect(log).toContain(`budget reached for ${model}, other`);
 });
 
+test('one delayed pass follows all investigations and retries only pure overloads, once per test', async () => {
+  const { night, root, target, finding } = project({ [flash]: 0, [lite]: 20 });
+  const ids = [testId, ...['second', 'mixed', 'denied', 'low', 'ready'].map(label => `${testId}[${label}]`)];
+  for (const id of ids.slice(1)) night.ledger.scout.record({ ...finding, testId: id });
+  vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
+  const busy = () => new Response(null, { status: 503 });
+  send.mockResolvedValueOnce(busy()).mockResolvedValueOnce(busy())
+    .mockRejectedValueOnce(new DOMException('deadline', 'TimeoutError'))
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '3' } }))
+    .mockResolvedValueOnce(reply('malformed')).mockResolvedValueOnce(busy())
+    .mockResolvedValueOnce(new Response(null, { status: 403 }))
+    .mockResolvedValueOnce(reply({ ...modelBrief, confidence: 0.1 })).mockResolvedValueOnce(reply(modelBrief))
+    .mockResolvedValueOnce(reply(modelBrief)).mockResolvedValueOnce(busy());
+  await investigate(night, target);
+  await investigate(night, target);
+  const order = requests().map(body => JSON.parse(body.messages.at(-1).content).finding.testId);
+  expect(order).toEqual([ids[0], ids[0], ids[1], ids[1], ids[2], ids[2], ids[3], ids[4], ids[5], ids[0], ids[1]]);
+  expect(vi.mocked(sleep).mock.calls.filter(([ms]) => ms === 600_000)).toEqual([[600_000, undefined, { signal: target.signal }]]);
+  expect(query(root, 'SELECT status FROM flaky_tests ORDER BY rowid')).toEqual([
+    'briefed', 'needs-human', 'needs-human', 'needs-human', 'needs-human', 'briefed',
+  ].map(status => ({ status })));
+  expect(night.ledger.repairs.briefAuthors()).toEqual([{ testId, model: lite }, { testId: ids[5], model: lite }]);
+  const log = mirror(root, 'run.log');
+  expect(log.match(/starting overload pass for 2 tests/g)).toHaveLength(1);
+  expect(log.indexOf(`briefed by ${lite}: ${ids[5]}`)).toBeLessThan(log.indexOf('waiting 10 minutes'));
+  expect(log).not.toContain('malformed');
+}, 15_000);
+
+test('a restart waits only the remaining ten-minute pause and reuses a settled probe before handoff', async () => {
+  const { night, root, target } = project();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const start = Date.now();
+  const stop = new AbortController();
+  vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
+  send.mockImplementation(async () => new Response(null, { status: 503 }));
+  vi.mocked(sleep).mockImplementation(async (ms, _, options) => {
+    if (ms !== 600_000) return;
+    expect(options?.signal).toBe(stop.signal);
+    stop.abort();
+    stop.signal.throwIfAborted();
+  });
+  await expect(investigate(night, { ...target, signal: stop.signal })).rejects.toMatchObject({ name: 'AbortError' });
+  expect(models()).toEqual([flash, flash, lite, lite]);
+  await night.stop();
+  vi.setSystemTime(start + 4 * 60_000);
+  const next = resume(root);
+  send.mockResolvedValueOnce(reply(modelBrief));
+  vi.spyOn(next.ledger.repairs, 'decide').mockImplementationOnce(() => { throw new Error('lost handoff'); });
+  await expect(investigate(next, target)).rejects.toThrow('lost handoff');
+  expect(sleep).toHaveBeenLastCalledWith(360_000, undefined, { signal: target.signal });
+  await next.stop();
+  const last = resume(root);
+  await investigate(last, target);
+  expect(models()).toEqual([flash, flash, lite, lite, lite]);
+  expect(last.ledger.repairs.briefAuthors()).toEqual([{ testId, model: lite }]);
+  expect(mirror(root, 'run.log').match(/starting overload pass/g)).toHaveLength(1);
+  expect(query(root, `SELECT status FROM side_effects WHERE kind='model' AND status='done'`)).toHaveLength(1);
+}, 15_000);
+
+test('a crash after the one delayed failure cannot start another pass or buy a second probe', async () => {
+  const { night, root, target } = project({ [flash]: 0, [lite]: 10 });
+  vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
+  send.mockImplementation(async () => new Response(null, { status: 503 }));
+  vi.spyOn(night.ledger.repairs, 'decide').mockImplementationOnce(() => { throw new Error('interrupted'); });
+  await expect(investigate(night, target)).rejects.toThrow('interrupted');
+  await night.stop();
+  await investigate(resume(root), target);
+  expect(models()).toEqual([lite, lite, lite]);
+  expect(vi.mocked(sleep).mock.calls.filter(([ms]) => ms === 600_000)).toHaveLength(1);
+  expect(query(root, 'SELECT status FROM flaky_tests')).toEqual([{ status: 'needs-human' }]);
+});
+
+test('an unfunded overload pass never waits or overspends the last two Lite requests', async () => {
+  const { night, root, target } = project({ [flash]: 0, [lite]: 2 });
+  vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
+  send.mockImplementation(async () => new Response(null, { status: 503 }));
+  await investigate(night, target);
+  expect(models()).toEqual([lite, lite]);
+  expect(sleep).toHaveBeenCalledOnce();
+  expect(mirror(root, 'run.log')).toContain('overload pass skipped: Flash and Flash Lite pools exhausted');
+  expect(query(root, `SELECT status, json_extract(notes,'$.decisionReason') AS reason FROM flaky_tests`))
+    .toEqual([{ status: 'needs-human', reason: 'budget-reached' }]);
+});
+
 test('oversized immutable metadata is refused without a turn or a partial identifier', async () => {
   const { input, run, root } = setup();
   input.finding.testId = 'a'.repeat(40_001);
