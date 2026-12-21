@@ -22,7 +22,7 @@ const oid = z.string().regex(/^[a-f0-9]{40}$/);
 const pull = z.object({
   number: z.int().positive(), url: z.string(), state: z.enum(['OPEN', 'MERGED']),
   headRefName: z.string(), headRefOid: oid, headRepositoryOwner: z.object({ login: z.literal('goodchanges') }),
-  isCrossRepository: z.literal(false), baseRefName: z.literal('main'), body: z.string(), labels,
+  isCrossRepository: z.literal(false), baseRefName: z.literal('main'), title: z.string(), body: z.string(), labels,
 });
 type Detail = z.infer<typeof pull>;
 const qualified = ['-R', fork];
@@ -136,8 +136,10 @@ export class GitHub {
   readonly #cwd: string;
   readonly #branch: string;
   readonly #sha: string;
+  readonly #title: string;
 
-  constructor(scout: Scout, cwd: string, branch: string, sha: string) {
+  constructor(scout: Scout, cwd: string, branch: string, sha: string, title: string) {
+    this.#title = redact(title);
     this.#scout = scout;
     this.#cwd = cwd;
     this.#branch = branch;
@@ -165,7 +167,8 @@ export class GitHub {
     const io = new Transport(signal);
     try {
       const evidence = text(redact(body));
-      requireSafe(evidence && evidence.length <= 65_536);
+      requireSafe(evidence && evidence.length < 60_000);
+      requireSafe(this.#title && this.#title.length <= 255 && !/[\p{Cc}\u2028\u2029]/u.test(this.#title));
       await this.#fork(io);
       return await fn(io, evidence);
     } catch {
@@ -248,7 +251,7 @@ export class GitHub {
       requireSafe(row && row.headRefOid === this.#sha && row.state === 'OPEN' && (!before || same(row, before)));
       return { number: row.number, url: row.url };
     }, () => this.#write(io, ['pr', 'create', '--base', 'main', '--head', this.#branch,
-      '--title', `Nightjar: ${this.#branch.slice('nightjar/'.length)}`, '--body-file', '-'], body));
+      '--title', this.#title, '--body-file', '-'], body));
   }
 
   publish(body: string): Promise<Pull> {
@@ -268,8 +271,8 @@ export class GitHub {
       const pr = await this.#open(io, evidence, before);
       return this.#ensure('publish', this.#sha, async () => {
         const row = await this.#current(io, pr);
-        return text(row.body) === evidence ? pr : undefined;
-      }, () => this.#write(io, ['pr', 'edit', String(pr.number), '--body-file', '-'], evidence));
+        return row.title === this.#title && text(row.body) === evidence ? pr : undefined;
+      }, () => this.#write(io, ['pr', 'edit', String(pr.number), '--title', this.#title, '--body-file', '-'], evidence));
     });
   }
 
@@ -292,7 +295,7 @@ export class GitHub {
       const label = ready ? 'ready-for-human' : 'needs-human';
       const opposite = ready ? 'needs-human' : 'ready-for-human';
       const id = `${pr.number}:${this.#sha}`;
-      const correct = (row: Detail) => text(row.body) === evidence && row.labels.some(l => l.name === label)
+      const correct = (row: Detail) => row.title === this.#title && text(row.body) === evidence && row.labels.some(l => l.name === label)
         && !row.labels.some(l => l.name === opposite);
       const current = await this.#current(io, pr, merge);
       if (current.state === 'OPEN') await this.#label(io, label);
@@ -305,7 +308,7 @@ export class GitHub {
       }, async () => {
         const row = await this.#current(io, pr);
         const remove = row.labels.some(l => l.name === opposite) ? ['--remove-label', opposite] : [];
-        await this.#write(io, ['pr', 'edit', String(pr.number), '--body-file', '-', '--add-label', label, ...remove], evidence);
+        await this.#write(io, ['pr', 'edit', String(pr.number), '--title', this.#title, '--body-file', '-', '--add-label', label, ...remove], evidence);
       });
       if (merge) await this.#ensure('merge', id, async () => {
         const row = await this.#current(io, pr, true);

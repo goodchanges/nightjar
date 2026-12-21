@@ -19,7 +19,8 @@ const sha = 'a'.repeat(40);
 const next = 'b'.repeat(40);
 const pr = { number: 17, url: `${web}/pull/17` };
 const secret = 'synthetic-gh-credential';
-const initial = { ...pr, headRefName: branch, headRefOid: sha, baseRefName: 'main', isCrossRepository: false,
+const title = 'Nightjar: fix 8 flaky tests in test_login_rate_limit_split.py (shared-state)';
+const initial = { ...pr, title, headRefName: branch, headRefOid: sha, baseRefName: 'main', isCrossRepository: false,
   headRepositoryOwner: { login: 'goodchanges' }, state: 'OPEN', body: 'initial', labels: [] as { name: string }[] };
 type Call = { args: string[]; input?: string; command: string };
 type Options = { env: NodeJS.ProcessEnv; cwd: string; timeout: number; signal: AbortSignal };
@@ -60,10 +61,11 @@ class Server {
         this.head = args.at(-1)!.slice(0, 40);
         if (row) row.headRefOid = this.head;
         break;
-      case 'pr create': this.rows.push({ ...initial, headRefOid: this.head, body: input! }); break;
+      case 'pr create': this.rows.push({ ...initial, headRefOid: this.head, title: flag(args, '--title'), body: input! }); break;
       case 'label create': this.labels.push({ name: args[2]! }); break;
       case 'pr edit':
         row.body = input!;
+        if (args.includes('--title')) row.title = flag(args, '--title');
         if (args.includes('--remove-label')) row.labels = row.labels.filter(l => l.name !== flag(args, '--remove-label'));
         if (args.includes('--add-label')) row.labels = [...row.labels, { name: flag(args, '--add-label') }];
         break;
@@ -97,7 +99,7 @@ function setup(autoMerge = false) {
   const scout = { get ledger() { return ledger ??= writer(root); }, config, target, commitSha: '0'.repeat(40) };
   const server = new Server();
   exec.mockImplementation(server.transport.bind(server));
-  const client = (oid = sha, name = branch) => new GitHub(scout, '/fixture', name, oid);
+  const client = (oid = sha, name = branch) => new GitHub(scout, '/fixture', name, oid, title);
   return { root, server, client, controller, config };
 }
 
@@ -120,6 +122,7 @@ test('isolates every credentialed call, pins both remotes and submits only the v
     `${web}.git`, `${sha}:${ref}`]);
   expect(push!.args.join(' ')).not.toMatch(/--force|\+/);
   expect(create!.args).toEqual(expect.arrayContaining(['--head', branch, '--base', 'main', '--body-file', '-']));
+  expect(flag(create!.args, '--title')).toBe(title);
   expect(create!.input).toBe('evidence: [REDACTED] [REDACTED]');
   expect(JSON.stringify(query(root, 'SELECT * FROM side_effects'))).not.toContain(secret);
   const calls = exec.mock.calls as [string, string[], Options][];
@@ -227,6 +230,15 @@ test('reuses a matching PR, updates evidence after rework and never reverts a la
   await client(next).conclude(pr, 'gate OK with extra member', true);
   expect(server.rows[0]!.body).toBe('gate OK with extra member');
   await expect(client().publish('initial')).rejects.toThrow();
+});
+
+test('replaces a legacy slug on the existing fork PR even when its body matches', async () => {
+  const { client, server } = setup();
+  server.head = sha;
+  server.rows.push({ ...initial, title: branch });
+  expect(await client().publish('initial')).toEqual(pr);
+  expect(server.writes.map(w => w.command)).toEqual(['pr edit']);
+  expect(server.rows[0]!.title).toBe(title);
 });
 
 test('removes conflicting labels, keeps unrelated labels, and never merges failed verification', async () => {

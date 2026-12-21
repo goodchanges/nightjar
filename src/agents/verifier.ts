@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { sha256 } from '../log/hash.ts';
 import { boundedText } from '../log/redact.ts';
-import { pullBody } from '../report/pull.ts';
+import { pullBody, pullTitle } from '../report/pull.ts';
 import type { Finding } from '../state/scout.ts';
 import type { Cursor, Evidence, Resolution } from '../state/verification.ts';
 import { GitHub, type Pull } from '../tools/github.ts';
@@ -74,7 +74,7 @@ async function publish(group: Group, proof: Evidence, round: number): Promise<Pu
   if (previous) return previous;
   const sha = proof.sha!;
   await assertClean(scout, tree, sha);
-  const github = new GitHub(scout, tree.cwd, tree.branch, sha);
+  const github = new GitHub(scout, tree.cwd, tree.branch, sha, pullTitle(members, brief));
   ledger.effects.start(key, 'analysis');
   const pull = await github.publish(pullBody(members, brief, proof));
   const timer = `gate-deadline:${scope}:${round}`;
@@ -112,7 +112,7 @@ async function gateIssues(group: Group, sha: string, pull: Pull) {
 async function conclude(group: Group, proof: Evidence, { gate, pull }: Published) {
   const { scout, members, brief, tree } = group;
   const ready = gate.passed && gate.status === 'OK' && proof.stages.length === 4 && proof.stages.every(s => s.passed);
-  const github = new GitHub(scout, tree.cwd, tree.branch, proof.sha!);
+  const github = new GitHub(scout, tree.cwd, tree.branch, proof.sha!, pullTitle(members, brief));
   await github.conclude(pull, pullBody(members, brief, proof, gate.status), ready);
   return ready;
 }
