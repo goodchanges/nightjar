@@ -146,7 +146,6 @@ test.each([
   ['sibling skipped', { results: [pass(prepare), pass(testId), { ...pass(sibling), outcome: 'skipped' as const }, fail(always)] }, `skipped: ${sibling}`],
   ['missing report', { infra: 'missing pytest report' }, 'missing pytest report'],
   ['new collection failure', { infra: 'collection error' }, 'collection error'],
-  ['new regression', { results: [fail(prepare), ...results.slice(1)] }, `new failure: ${prepare}`],
 ] as const)('stops on the first replay: %s', async (_, result, reason) => {
   const ctx = await setup();
   ctx.scout.config.maxVerifyRepairRounds = 0;
@@ -165,7 +164,6 @@ test.each([
   [4, [pass('unrelated'), pass('other')], 'wrong isolated test'],
   [6, [fail(sibling)], `isolation failed: ${sibling}`],
   [8, results.filter(row => row.testId !== sibling), `not run: ${sibling}`],
-  [9, [...results, fail('unrelated')], 'new failure: unrelated'],
 ] as const)('rejects at invocation %i: %s', async (at, failures, reason) => {
   const ctx = await setup();
   ctx.scout.config.maxVerifyRepairRounds = 0;
@@ -176,6 +174,20 @@ test.each([
   expect(ctx.run).toHaveBeenCalledTimes(at);
   expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'rejected', notes: expect.stringContaining(reason) }));
   expect(ctx.publish).not.toHaveBeenCalled();
+});
+
+test.each([1, 9])('a new failure at invocation %i that passes on base and fails again on the patch stays rejected', async at => {
+  const ctx = await setup();
+  ctx.scout.config.maxVerifyRepairRounds = 0;
+  const original = ctx.run.getMockImplementation()!;
+  ctx.run.mockImplementation((target, mode) => [at, at + 2].includes(ctx.run.mock.calls.length)
+    ? Promise.resolve({ results: [fail(prepare), ...results.slice(1)] }) : original(target, mode));
+  await ctx.verify();
+  expect(ctx.rows(), mirror(ctx.root, 'run.log')).toMatchObject(Array(2).fill({ status: 'rejected', notes: expect.stringContaining(`new failure: ${prepare}`) }));
+  expect(ctx.run).toHaveBeenCalledTimes(at + 2);
+  expect(ctx.run.mock.calls.slice(-3).map(([, mode]) => mode)).toEqual(Array(3).fill(ctx.run.mock.calls[at - 1]![1]));
+  expect(ctx.publish).not.toHaveBeenCalled();
+  expect(ctx.gate).not.toHaveBeenCalled();
 });
 
 test.each([true, false])('only the exact collector failure in the baseline is tolerated (matches=%s)', async matches => {
@@ -326,11 +338,11 @@ function feedback(ctx: Awaited<ReturnType<typeof setup>>) {
 test.each([
   [1, 'replay', rejected, [testId, sibling]],
   [6, 'isolate', [fail(sibling)], [sibling]],
-  [8, 'shuffled', [...results, fail('regression')], ['regression']],
+  [8, 'shuffled', [fail(prepare), ...results.slice(1)], [prepare]],
 ] as const)('repairs invocation %i (%s) with only its redacted failure traces and rechecks everything on a new commit', async (at, stage, failures, ids) => {
   const ctx = await setup();
   const original = ctx.run.getMockImplementation()!;
-  ctx.run.mockImplementation((target, mode) => ctx.run.mock.calls.length === at
+  ctx.run.mockImplementation((target, mode) => ctx.run.mock.calls.length === at || (stage === 'shuffled' && ctx.run.mock.calls.length === at + 2)
     ? Promise.resolve({ results: [...failures], summary }) : original(target, mode));
   const repair = ctx.tirion.getMockImplementation()!;
   ctx.tirion.mockImplementationOnce(async cmd => {
@@ -352,8 +364,9 @@ test.each([
   const mode = ctx.run.mock.calls[at - 1]![1];
   expect(detail).toMatchObject({ stage, failingTestIds: ids, seed: 'seed' in mode ? mode.seed : expect.any(Number) });
   expect(detail.output).toBe([...ids.map(id => `${id} — failed\nAssertion failure in ${id}\n[REDACTED]\n[REDACTED]`), summary].join('\n'));
-  expect(ctx.run).toHaveBeenCalledTimes(at + 9);
-  expect(ctx.run.mock.calls[at]![1]).toEqual({ seed: ctx.seeds[0] });
+  const checked = at + (stage === 'shuffled' ? 2 : 0);
+  expect(ctx.run).toHaveBeenCalledTimes(checked + 9);
+  expect(ctx.run.mock.calls[checked]![1]).toEqual({ seed: ctx.seeds[0] });
   expect(log + JSON.stringify(query(ctx.root, 'SELECT * FROM verification_diagnostics'))).not.toMatch(/diagnostic-21|private|synthetic-only/);
 }, 15_000);
 

@@ -2,30 +2,18 @@ import { join } from 'node:path';
 import type { IterationKey } from '../state/iterations.ts';
 import type { Finding } from '../state/scout.ts';
 import type { Evidence, Stage, Trial } from '../state/verification.ts';
-import { runPytest, type Mode } from '../tools/pytest.ts';
-import { diagnose, diagnosticText } from '../tools/diagnostics.ts';
+import type { Mode } from '../tools/pytest.ts';
+import { diagnosticText, failed } from '../tools/diagnostics.ts';
+import { compare, execute, sameOrder, type Context } from './attribution.ts';
 import { boundedText } from '../log/redact.ts';
 import type { Scout } from './scout.ts';
 
 export function initialEvidence(members: Finding[]): Evidence {
   return { counts: members.map(({ testId }) => ({ testId, passes: 0, failures: 0, odds: 1 })),
-    stages: [], baseline: [] };
+    stages: [], baseline: [], comparisons: [] };
 }
 
 type Job = { iteration: number; mode?: Mode; order?: string[] };
-
-async function execute(scout: Scout, key: IterationKey, priority: (id: string) => number, mode?: Mode): Promise<Trial> {
-  const { ledger, target } = scout;
-  target.signal.throwIfAborted();
-  const work = ledger.beginIteration(key, 'verifier');
-  if (!work) throw new Error('Duplicate verification job');
-  const result = await runPytest(target, mode ?? { seed: work.seed }).catch(() => ({ infra: 'pytest process failed' }));
-  target.signal.throwIfAborted();
-  const diagnostic = diagnose(result, mode, priority);
-  ledger.verification.record(work.id, result, diagnostic);
-  const trial = { ...work, ...(diagnostic && { diagnostic }) };
-  return 'infra' in result ? { ...trial, results: [], infra: result.infra } : { ...trial, results: result.results };
-}
 
 function repeatedId(id: string, index: number, count: number) {
   if (count === 1) return id;
@@ -63,22 +51,66 @@ function groupResult(rows: Outcomes, evidence: Evidence, pair?: readonly [string
   return failure;
 }
 
-function assess(trial: Trial, job: Job, baseline: Set<string>, evidence: Evidence) {
-  if (trial.infra) return trial.infra;
-  const { mode, order } = job;
-  if (mode && 'count' in mode) return isolationResult(trial, mode, evidence);
-  const ran = trial.results.filter(row => !row.testId.startsWith('collection:'));
-  if (order && (order.length !== ran.length || order.some((id, i) => ran[i]?.testId !== id))) {
-    return 'replay selection or order changed';
-  }
+function reject(evidence: Evidence, stage: Stage, trial: Trial, reason: string, ids: string[] = [], repeat = false) {
+  if (evidence.reason) return;
+  evidence.reason = `${stage.name}: ${reason}`;
+  // Incomplete reports, execution problems and order mismatches fail closed without buying edits.
+  if (!ids.length) return;
+  const allowed = repeat ? undefined : new Set(ids.map(boundedText));
+  const output = trial.diagnostic ? diagnosticText(trial.diagnostic, allowed) : '';
+  evidence.rejection = { stage: stage.name, reason, seed: trial.seed, output, failingTestIds: ids };
+}
+
+function checkMembers(trial: Trial, mode: Mode | undefined, evidence: Evidence, stage: Stage) {
   const rows = new Map(trial.results.map(row => [row.testId, row.outcome]));
-  const failure = groupResult(rows, evidence, mode && 'pair' in mode ? mode.pair : undefined);
-  if (failure) return failure;
-  for (const [id, outcome] of rows) {
-    if (outcome !== 'failed' && outcome !== 'error') continue;
-    if (!baseline.has(id)) return `new failure: ${id}`;
-    if (!evidence.baseline.includes(id)) evidence.baseline.push(id);
+  const reason = groupResult(rows, evidence, mode && 'pair' in mode ? mode.pair : undefined);
+  if (!reason) return;
+  const ids = new Set(evidence.counts.map(row => row.testId));
+  const victims = trial.results.filter(row => ids.has(row.testId) && failed(row)).map(row => row.testId);
+  reject(evidence, stage, trial, reason, victims);
+  return reason;
+}
+
+function bystanders(ctx: Context, trial: Trial, evidence: Evidence) {
+  const unknown: string[] = [];
+  for (const row of trial.results) {
+    if (!failed(row)) continue;
+    if (!ctx.baseline.has(row.testId)) unknown.push(row.testId);
+    else if (!evidence.baseline.includes(row.testId)) evidence.baseline.push(row.testId);
   }
+  return ctx.base.ledger.verification.subjects(trial.id, unknown);
+}
+
+async function assess(ctx: Context, trial: Trial, job: Job, evidence: Evidence, stage: Stage) {
+  if (trial.infra) return reject(evidence, stage, trial, trial.infra);
+  const { mode, order } = job;
+  if (mode && 'count' in mode) {
+    const reason = isolationResult(trial, mode, evidence);
+    if (reason) reject(evidence, stage, trial, reason, reason.startsWith('isolation ') && trial.results.some(failed) ? [mode.testId] : [], true);
+    return;
+  }
+  if (order && !sameOrder(trial, order)) return reject(evidence, stage, trial, 'replay selection or order changed');
+  if (checkMembers(trial, mode, evidence, stage)) return;
+  const unknown = bystanders(ctx, trial, evidence);
+  const collector = unknown.find(id => id.startsWith('collection:'));
+  if (collector) return reject(evidence, stage, trial, `new failure: ${collector}`);
+  if (unknown.length) await adjudicate(ctx, trial, job, evidence, stage, unknown);
+}
+
+async function adjudicate(ctx: Context, trial: Trial, { mode }: Job, evidence: Evidence, stage: Stage, ids: string[]) {
+  const { decisions, problem, confirmation } = await compare(ctx, trial, mode, ids);
+  evidence.comparisons.push(...decisions);
+  for (const { testId, decision } of decisions) {
+    if (decision !== 'pre-existing') continue;
+    ctx.baseline.add(testId);
+    if (!evidence.baseline.includes(testId)) evidence.baseline.push(testId);
+  }
+  if (problem) return reject(evidence, stage, trial, problem);
+  if (!confirmation) return;
+  stage.runs++;
+  if (checkMembers(confirmation, mode, evidence, stage)) return;
+  const confirmed = decisions.filter(row => row.decision === 'regression').map(row => row.testId);
+  if (confirmed.length) reject(evidence, stage, trial, `new failure: ${confirmed[0]}`, confirmed);
 }
 
 function needsFresh(member: Finding) {
@@ -105,8 +137,8 @@ function* replays(scout: Scout, members: Finding[], orders: Map<number, number>)
   }
 }
 
-function* freshSuites(count: number): Generator<Job> {
-  for (let i = 1; i <= count; i++) yield { iteration: i };
+function* freshSuites(count: number, offset = 0): Generator<Job> {
+  for (let i = offset + 1; i <= count; i++) yield { iteration: i };
 }
 
 function jobKey(scout: Scout, phase: string, { iteration, mode }: Job): IterationKey {
@@ -118,8 +150,8 @@ function jobKey(scout: Scout, phase: string, { iteration, mode }: Job): Iteratio
 type Pending = { job: Job; key: IterationKey };
 
 /** Workers share one cursor. Stop taking work on rejection, but settle every started process. */
-async function drain(scout: Scout, pending: Pending[], proof: Evidence, priority: (id: string) => number,
-  record: (job: Job, trial: Trial) => void) {
+async function drain({ patch: scout, priority }: Context, pending: Pending[], proof: Evidence,
+  record: (job: Job, trial: Trial) => Promise<void>) {
   const queue = pending.values();
   let stopped = false;
   async function worker() {
@@ -128,7 +160,7 @@ async function drain(scout: Scout, pending: Pending[], proof: Evidence, priority
         const next = queue.next();
         if (next.done) break;
         const { job, key } = next.value;
-        record(job, await execute(scout, key, priority, job.mode));
+        await record(job, await execute(scout, key, priority, job.mode));
       }
     } finally { stopped = true; }
   }
@@ -138,48 +170,44 @@ async function drain(scout: Scout, pending: Pending[], proof: Evidence, priority
   if (error) throw error.reason;
 }
 
-function failingIds({ results }: Trial, { mode }: Job, baseline: Set<string>, evidence: Evidence) {
-  if (mode && 'count' in mode) return [mode.testId];
-  const expected = mode && 'pair' in mode ? [...mode.pair] : evidence.counts.map(row => row.testId);
-  const outcomes = new Map(results.map(row => [row.testId, row.outcome]));
-  const failed = new Set(expected.filter(id => outcomes.get(id) !== 'passed'));
-  for (const { testId, outcome } of results) {
-    if ((outcome === 'failed' || outcome === 'error') && !baseline.has(testId)) failed.add(testId);
-  }
-  return failed.size ? [...failed] : expected;
+function extraSuites(evidence: Evidence) {
+  const rare = evidence.comparisons.filter(row => row.decision === 'inconclusive');
+  return new Set(rare.map(row => row.testId)).size;
 }
 
-function stageRunner(scout: Scout, branch: string, baseline: Set<string>, evidence: Evidence) {
+async function batch(ctx: Context, name: string, jobs: Iterable<Job>, evidence: Evidence,
+  record: (job: Job, trial: Trial) => Promise<void>) {
+  const pending: Pending[] = [];
+  // Rebuild every completed tally and any unfinished comparison before scheduling fresh work.
+  for (const job of jobs) {
+    const key = jobKey(ctx.patch, name, job);
+    const saved = ctx.patch.ledger.verification.previous(key);
+    if (saved) await record(job, saved);
+    else pending.push({ job, key });
+  }
+  await drain(ctx, pending, evidence, record);
+}
+
+function stageRunner(ctx: Context, branch: string, evidence: Evidence) {
+  const scout = ctx.patch;
   return async (name: string, jobs: Iterable<Job>) => {
     const start = Date.now();
     const entry: Stage = { name, passed: false, runs: 0, seeds: [] };
     evidence.stages.push(entry);
-    const pending: Pending[] = [];
     const seeds = new Map<number, number>();
-    function record(job: Job, trial: Trial) {
+    async function record(job: Job, trial: Trial) {
       const { mode } = job;
       if (!mode || 'seed' in mode) seeds.set(job.iteration, trial.seed);
       entry.runs += mode && 'count' in mode ? mode.count : 1;
-      const failure = assess(trial, job, baseline, evidence);
-      if (failure && !evidence.reason) {
-        evidence.reason = `${name}: ${failure}`;
-        const failingTestIds = failingIds(trial, job, baseline, evidence);
-        const allowed = mode && 'count' in mode ? undefined : new Set(failingTestIds.map(boundedText));
-        const output = trial.diagnostic ? diagnosticText(trial.diagnostic, allowed) : '';
-        evidence.rejection = { stage: name, reason: failure, seed: trial.seed, output, failingTestIds };
-      }
+      await assess(ctx, trial, job, evidence, entry);
     }
-    // An earlier worker may have committed a rejection while a lower-numbered job was in flight.
-    // Rebuild the entire committed tally before deciding whether to launch anything.
-    for (const job of jobs) {
-      const key = jobKey(scout, name, job);
-      const saved = scout.ledger.verification.previous(key);
-      if (saved) record(job, saved);
-      else pending.push({ job, key });
+    await batch(ctx, name, jobs, evidence, record);
+    // Stable indices also recover an interrupted extension. One additional seed per distinct
+    // inconclusive test prevents one rare victim from extending a shift indefinitely.
+    const required = () => scout.config.verifyShuffledSuites + extraSuites(evidence);
+    while (name === 'shuffled' && !evidence.reason && seeds.size < required()) {
+      await batch(ctx, name, freshSuites(required(), seeds.size), evidence, record);
     }
-    const ids = new Set(evidence.counts.map(row => row.testId));
-    const priority = (id: string) => ids.has(id) ? 0 : baseline.has(id) ? 2 : 1;
-    await drain(scout, pending, evidence, priority, record);
     entry.seeds = [...seeds.keys()].sort((a, b) => a - b).map(index => seeds.get(index)!);
     entry.passed = !evidence.reason;
     scout.ledger.verification.timing(branch, entry, start);
@@ -203,7 +231,7 @@ export async function trials(base: Scout, tree: { cwd: string; branch: string },
   const { cwd, branch } = tree;
   const { ledger, target, config } = base;
   const failures = ledger.verification.baseline(base.commitSha, target.selector);
-  const baseline = new Set(failures.map(row => row.testId));
+  const baseline = new Set(failures.filter(row => row.phase !== 'base-check').map(row => row.testId));
   const wanted = new Map(members.map(member => [member.testId, new Set(member.failingSeeds)]));
   const orders = new Map<number, number>();
   for (const { id, seed, testId } of failures) {
@@ -219,7 +247,8 @@ export async function trials(base: Scout, tree: { cwd: string; branch: string },
   }
   const scout = { ...base, commitSha: sha, target: { ...target, repo: cwd, cwd: join(cwd, config.targetWorkdir),
     maxCount: config.verifyRepeats, verification: true } };
-  const stage = stageRunner(scout, branch, baseline, evidence);
+  const priority = (id: string) => wanted.has(id) ? 0 : baseline.has(id) ? 2 : 1;
+  const stage = stageRunner({ base, patch: scout, baseline, priority }, branch, evidence);
   await stage('replay', replays(base, members, orders));
   if (!evidence.reason) await stage('isolate', isolation(members, config));
   if (!evidence.reason) await stage('shuffled', freshSuites(config.verifyShuffledSuites));
