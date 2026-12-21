@@ -1,5 +1,5 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type Database from 'better-sqlite3';
 import {
   emptyHead, eventClock, headAfter, makeEvent, readable, verifyEvent,
@@ -98,6 +98,13 @@ export class RunLog {
 
   get head(): Head {
     return { ...this.#head };
+  }
+
+  /** Derived views are replaceable on resume; they are never inputs to the evidence chain. */
+  writeReport(markdown: string, html: string): void {
+    const dir = dirname(this.#jsonl);
+    atomicWrite(join(dir, 'morning-report.md'), markdown);
+    atomicWrite(join(dir, 'morning-report.html'), html);
   }
 
   transaction<T>(work: (emit: Emit) => T, hooks: CommitHooks = {}): T {

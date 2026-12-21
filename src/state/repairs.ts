@@ -91,6 +91,12 @@ export class Repairs {
       GROUP BY traceback ORDER BY min(iteration) LIMIT 3`).pluck().all(localIdentity(testId), localIdentity(sha), selector);
   }
 
+  patched() {
+    return this.#db.prepare<[], { testId: string; branch: string; brief: string; round: number }>(`SELECT test_id AS testId,
+      fix_branch AS branch, json_extract(notes, '$.brief') AS brief, coalesce(json_extract(notes,'$.gateRound'),0) AS round FROM flaky_tests
+      WHERE status='patched' AND test_id=${groupKey} ORDER BY rowid`).all();
+  }
+
   briefs() {
     return this.#db.prepare<[], { testId: string; brief: string }>(`SELECT test_id AS testId,
       json_extract(notes, '$.brief') AS brief FROM flaky_tests WHERE status='briefed' AND test_id=${groupKey} ORDER BY rowid`).all();
@@ -131,7 +137,7 @@ export class Repairs {
 
   lastRun(branch: string): TirionResult | undefined {
     const saved = this.#db.prepare<[string], string>(`SELECT result_json FROM side_effects
-      WHERE kind='tirion' AND idempotency_key GLOB ? ORDER BY rowid DESC LIMIT 1`).pluck().get(`tirion:${branch}:*`);
+      WHERE kind='tirion' AND idempotency_key GLOB ? ORDER BY rowid DESC LIMIT 1`).pluck().get(`tirion:${branch}:[0-9]*`);
     return saved ? JSON.parse(saved) : undefined;
   }
 

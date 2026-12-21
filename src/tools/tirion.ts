@@ -35,7 +35,13 @@ function profile(cwd: string, grant: Grant, tirionPath: string) {
 }
 
 const value = z.string().transform(boundedText).catch('');
+// Only the final session snapshot is cumulative. Turn usage is not an additional charge.
+const counter = z.int().nonnegative().optional().catch(undefined);
+const sessionCost = z.object({ input_tokens: counter, output_tokens: counter, estimated_usd_micros: counter });
+const usage = z.object({ session: sessionCost, session_incomplete: z.null().optional() })
+  .transform(({ session }) => ({ session })).optional().catch(undefined);
 const aggregate = z.object({
+  usage,
   session_id: value, provider: value, configured_model: value, effective_model: value, final_text: value, error: value,
   exit_code: z.int().nullable().catch(null), exit_classification: value,
   outcome: z.object({ status: value, reason: value }).catch({ status: '', reason: '' }),

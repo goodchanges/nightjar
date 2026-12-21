@@ -8,7 +8,7 @@ const keySchema = z.object({
   phase: z.string().min(1), commitSha: z.string().min(1), testSelector: z.string(),
   iteration: z.int().nonnegative(),
 });
-export type IterationKey = z.infer<typeof keySchema>;
+export type IterationKey = z.infer<typeof keySchema> & { replaySeed?: number };
 export type Iteration = { id: number; seed: number };
 export type IterationAgent = 'scout' | 'verifier';
 const resultSchema = z.object({
@@ -58,7 +58,14 @@ export function begin(
     return { id, seed };
   }
 
-  const seed = seedFor(nightId, key);
+  let seed = seedFor(nightId, key);
+  if (phase === 'replay' && agent === 'verifier' && key.replaySeed !== undefined) {
+    seed = z.int().min(0).max(0xffffffff).parse(key.replaySeed);
+  }
+  if (phase === 'shuffled' || phase === 'patrol') {
+    const taken = db.prepare('SELECT 1 FROM iterations WHERE seed=?');
+    while (taken.get(seed)) seed = (seed + 1) >>> 0;
+  }
   const inserted = db.prepare(`
     INSERT INTO iterations (night_id, phase, commit_sha, test_selector, iteration, seed, status, started_at)
     VALUES (?, ?, ?, ?, ?, ?, 'running', ?)

@@ -70,6 +70,15 @@ test.each([{ provider: 'other' }, { configured_model: 'other' }, { configured_mo
   },
 );
 
+test('retains only reported final session counters, never partial usage, diagnostic fields or turn duplicates', () => {
+  const session = { input_tokens: 34, output_tokens: 11, estimated_usd_micros: 830 };
+  const read = (usage: unknown) => tirionResult({ ...run, stdout: JSON.stringify({ ...result, usage }) }).result.usage;
+  expect(read({ session: { ...session, diagnostic: 'private' }, turn: session })).toEqual({ session });
+  expect(read({ session: { input_tokens: null, output_tokens: -2 } })?.session.input_tokens).toBeUndefined();
+  expect(read({ session, session_incomplete: { reason: 'last_turn_settlement_incomplete' } })).toBeUndefined();
+  expect(read({ turn: session })).toBeUndefined();
+});
+
 test('only failures retain the last 40 lines, redacted before truncation, including retry and timeout', () => {
   const prompt = 'instructions not for receipts\nprivate brief';
   const lines = Array.from({ length: 51 }, (_, index) => `diagnostic ${index}`);
