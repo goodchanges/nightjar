@@ -1,4 +1,6 @@
 import { LocalSandbox } from '@future-agi/omega-core';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
 import { runTirion, tirionResult } from '../src/tools/tirion.ts';
 import { workspace } from './helpers.ts';
@@ -23,14 +25,15 @@ test('every Omega Tirion launch pins both flags AND env, forwards only intended 
   vi.stubEnv('TIRION_BUILD_BASE_MODEL', 'unwanted');
   vi.stubEnv('TIRION_VORTEX_ENABLED', 'unwanted');
   for (const attempt of [1, 2, 3]) {
-    const response = await runTirion(dir, 'brief', { ...grant, attempt }, new AbortController().signal);
+    const response = await runTirion(dir, 'brief', { ...grant, attempt }, new AbortController().signal, '/opt/bin/tirion');
     expect(response).toMatchObject({ sessionId: 'session', status: 'completed' });
   }
   expect(invoke).toHaveBeenCalledTimes(3);
   for (const [cmd] of invoke.mock.calls) {
-    expect(cmd).toMatchObject({ command: 'tirion', cwd: dir, stdin: 'brief', timeoutMs: 1815000,
+    expect(cmd).toMatchObject({ command: '/opt/bin/tirion', cwd: dir, stdin: 'brief', timeoutMs: 1815000,
       env: { GEMINI_API_KEY: 'synthetic-google', SONARQUBE_TOKEN: 'synthetic-mcp',
         TIRION_BUILD_PROVIDER_PROFILE: route.provider, TIRION_BUILD_BASE_MODEL: route.configured_model } });
+    expect(cmd.env?.PATH).toBe('/opt/bin:/usr/local/bin:/usr/bin:/bin');
     expect(cmd.env).not.toHaveProperty('SONAR_TOKEN');
     expect(Object.keys(cmd.env!)).not.toContainEqual(expect.stringMatching(/^TIRION_VORTEX_/));
     const args = cmd.args!;
@@ -43,6 +46,22 @@ test('every Omega Tirion launch pins both flags AND env, forwards only intended 
     expect(args).toContain('mcp__sonarqube_ci__search_sonar_issues_in_projects');
     expect(args.join(' ')).not.toMatch(/--mcp-config|--allow-network|change_sonar_issue_status|change_security_hotspot_status/);
   }
+});
+
+test('a real Omega subprocess finds the configured fake binary and inherits no Windows or login PATH', async () => {
+  const cwd = workspace();
+  const executable = join(cwd, 'fake tirion');
+  vi.stubEnv('GEMINI_API_KEY', 'synthetic-google');
+  vi.stubEnv('SONARQUBE_TOKEN', 'synthetic-mcp');
+  vi.stubEnv('PATH', '/mnt/c/Windows:/bin');
+  writeFileSync(executable, `#!/bin/sh
+set -eu
+[ "$PATH" = "$(dirname "$0"):/usr/local/bin:/usr/bin:/bin" ] || exit 2
+[ "$(cat)" = 'brief on stdin' ] || exit 3
+printf '%s\\n' '${JSON.stringify({ ...result, effective_model: route.configured_model })}'
+`, { mode: 0o700 });
+  const response = await runTirion(cwd, 'brief on stdin', { ...grant, attempt: 1 }, new AbortController().signal, executable);
+  expect(response).toMatchObject({ status: 'completed', sessionId: 'session' });
 });
 
 test.each([{ provider: 'other' }, { configured_model: 'other' }, { configured_model: undefined }, { effective_model: 'other' }])(

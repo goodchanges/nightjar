@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { accessSync, constants, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { z } from 'zod';
@@ -26,6 +26,7 @@ export const configSchema = z.strictObject({
   targetTestPaths: z.union([paths, text]),
   targetWorkdir: relativePath,
   targetPython: text,
+  tirionPath: text.default('~/.local/bin/tirion'),
   targetPytestArgs: z.array(text),
   surveyConcurrency: positive.max(4).default(4),
   forkRemote: text,
@@ -63,6 +64,19 @@ export function expandPath(root: string, path: string): string {
   return path.startsWith('~/') ? resolve(homedir(), path.slice(2)) : resolve(root, path);
 }
 
+export const tirionPathError = 'Cannot run shift; tirionPath must point to an executable Linux file (default ~/.local/bin/tirion).';
+
+export function checkTirion(path: string): void {
+  try {
+    // A colon could inject extra PATH entries. Do not put a Windows mount on the child's PATH.
+    const unsafe = (name: string) => /[:\\\r\n]|^\/mnt\/[a-z](?:\/|$)/i.test(name);
+    if (unsafe(path) || unsafe(realpathSync(path)) || !statSync(path).isFile()) throw new Error();
+    accessSync(path, constants.X_OK);
+  } catch {
+    throw new Error(tirionPathError);
+  }
+}
+
 function readPaths(root: string, path: string): string[] {
   try {
     const lines = readFileSync(expandPath(root, path), 'utf8').split(/\r?\n/);
@@ -86,5 +100,6 @@ export function loadConfig(path = 'nightjar.config.json'): LoadedConfig {
     throw new Error(`Invalid nightjar.config.json: ${fields.join(', ')}`);
   }
   const files = parsed.data.targetTestPaths;
-  return { ...parsed.data, targetTestPaths: typeof files === 'string' ? readPaths(dirname(path), files) : files };
+  return { ...parsed.data, tirionPath: expandPath(dirname(path), parsed.data.tirionPath),
+    targetTestPaths: typeof files === 'string' ? readPaths(dirname(path), files) : files };
 }

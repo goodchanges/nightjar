@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -39,6 +39,20 @@ test('loads the workspace .env before the first shift operation and does not rep
   // All three values now come from .env, so startup reaches the deliberately missing Git target.
   expect(start(root, {})).toBe('Cannot read target commit');
 }, 15_000);
+
+test.each(['missing', 'not-executable', 'directory'])('rejects a %s tirionPath before opening any shift state', async mode => {
+  const root = workspace({ tirionPath: 'sensitive-bin' });
+  const bin = join(root, 'sensitive-bin');
+  if (mode === 'directory') mkdirSync(bin);
+  if (mode === 'not-executable') writeFileSync(bin, '#!/bin/sh\nexit 0\n', { mode: 0o600 });
+  for (const key of required) vi.stubEnv(key, 'synthetic-value');
+  const print = vi.fn();
+  expect(await main(['start', nightId], print, join(root, 'runs'))).toBe(1);
+  expect(print).toHaveBeenCalledWith(expect.stringMatching(/tirionPath.*executable/));
+  expect(print.mock.calls.flat().join(' ')).not.toContain('sensitive-bin');
+  expect(existsSync(join(root, 'state'))).toBe(false);
+  expect(existsSync(join(root, 'runs'))).toBe(false);
+});
 
 test('a partial file and existing exports combine without disclosing or replacing either value', () => {
   const root = workspace();

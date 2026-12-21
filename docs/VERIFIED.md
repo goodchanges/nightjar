@@ -340,6 +340,10 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 - **VERIFIED offline — retry hints and deadlines.** Checked the installed root exports `ModelProviderHttpError` and `ModelProviderOperationDeadlineError` (`dist/index.d.ts:43,358`, `models.d.ts:30–46`). `dist/model-provider-http-error.d.ts:21–25,61–65` and `.js:119–146` expose `status` and optional `retryAfterMs` from response headers. On both routes a simulated 429 with `Retry-After: 7` surfaced `retryAfterMs: 7000`. No live request was sent.
 - **Local checks.** `npm run build && npm run lint && npm test && npm run test:coverage` passed; both Vitest runs passed 286 tests in 24 files, and `coverage/lcov.info` was nonempty. V8 TypeScript coverage: 96.50% statements, 92.63% branches, 99.15% functions, 98.58% lines. Injected providers exercised two 503s followed by a strict Lite brief, abortable backoff, per-route 300-second deadlines, the 15-minute circuit across tests and restart, and charging both pools without repeating a completed request. The offline Omega workflow handed briefs from both models to the simulated Fixer and retained attribution after patching and resume. A live structured Lite request on Trinity and remote quality gate results remain unverified.
 
+### Milestone 3 — third live shift follow-up
+
+- **Tirion startup.** Rechecked `~/.local/bin/tirion --version` (`0.5.0.983+a793bae22837`) and `--help` directly. The existing Build route, stdin `--prompt -`, `result-json`, tool allowlist, request and timeout caps and noninteractive flags remain unchanged. Checked Omega 1.4.2 `dist/subagents.d.ts:36–90,361–385`, `subagents.js:613–620,674–700,740–760` and `sandbox.d.ts:295–311`: the runner forwards the command, arguments, stdin and environment, and can turn a thrown launch exception into stderr. `inheritEnv: false` alone does not exclude PATH; Nightjar now supplies it explicitly.
+
 ## Repository checks (preflight)
 
 **npm test: N/A until Prompt 1 scaffold**

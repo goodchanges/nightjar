@@ -63,7 +63,7 @@ async function dispatch(scout: Scout, { branch, cwd }: Tree, brief: FixBrief, pr
     const grant = ledger.reserveModel('fixer', branch, config.budgets);
     if (grant.status !== 'granted') return grant.status;
     const prompt = fixerPrompt(brief, project, config.baseBranch, grant.attempt > 1);
-    const run = await runTirion(cwd, prompt, grant, signal).catch(() => tirionResult({
+    const run = await runTirion(cwd, prompt, grant, signal, config.tirionPath).catch(() => tirionResult({
       exitCode: -1, stdout: '', stderr: 'Tirion launch failed', timedOut: false, cancelled: signal.aborted,
     }));
     ledger.repairs.recordRun(branch, grant.attempt, run);

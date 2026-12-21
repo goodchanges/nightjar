@@ -14,6 +14,18 @@ test('loads shift defaults and keeps explicitly lowered pool caps', () => {
   expect(configSchema.parse({ ...config, autoMerge: true, shiftEnd: '23:59' }).autoMerge).toBe(true);
 });
 
+test('expands the default Tirion location and resolves explicit paths relative to the config', () => {
+  const root = workspace();
+  const path = join(root, 'nightjar.config.json');
+  vi.stubEnv('HOME', root);
+  try {
+    writeFileSync(path, JSON.stringify({ ...config, tirionPath: undefined }));
+    expect(loadConfig(path).tirionPath).toBe(join(root, '.local/bin/tirion'));
+    writeFileSync(path, JSON.stringify({ ...config, tirionPath: 'bin/tirion' }));
+    expect(loadConfig(path).tirionPath).toBe(join(root, 'bin/tirion'));
+  } finally { vi.unstubAllEnvs(); }
+});
+
 test('both the checked-in config and a missing per-turn value supply 40 Fixer requests', () => {
   expect(loadConfig().budgets.tirionMaxModelRequests).toBe(40);
   const parsed = configSchema.parse({ ...config, budgets: { tirionTimeoutSec: 1800 } });

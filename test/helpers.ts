@@ -10,7 +10,7 @@ export const nightId = 'night-1';
 export const key = { phase: 'survey', commitSha: 'abc', testSelector: 'tests/unit', iteration: 1 };
 export const config = {
   targetRepoPath: '../target', targetWorkdir: 'tests', targetTestPaths: ['unit/test.py'],
-  targetPython: '../venv/bin/python', targetPytestArgs: [], forkRemote: 'origin',
+  targetPython: '../venv/bin/python', tirionPath: '/bin/false', targetPytestArgs: [], forkRemote: 'origin',
   baseBranch: 'main', timezone: 'Asia/Kolkata',
   budgets: {
     models: {

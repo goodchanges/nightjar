@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { loadConfig, type LoadedConfig } from './config.ts';
+import { checkTirion, loadConfig, type LoadedConfig } from './config.ts';
 import { startWitness } from './report/discord.ts';
 import { morningReport } from './report/morning.ts';
 import { ProviderOverload, type Grant, type ModelOutcome, type ModelResult, type ModelStep } from './state/budget.ts';
@@ -17,6 +17,7 @@ export class Night {
 
   constructor(root: string, nightId: string) {
     this.config = loadConfig(join(root, 'nightjar.config.json'));
+    checkTirion(this.config.tirionPath);
     this.ledger = new Ledger(root, nightId, this.config.timezone);
     this.#endWitness = startWitness(this.ledger, this.config.discordWitness);
   }

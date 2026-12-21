@@ -2,6 +2,7 @@
   "targetRepoPath": "~/targets/trinity",
   "targetSonarProjectKey": "goodchanges_trinity",
   "targetWorkdir": "tests",
+  "tirionPath": "~/.local/bin/tirion",
   "targetPython": "~/targets/trinity-check/.venv-check/bin/python",
   "targetTestPaths": "docs/trinity-tests.txt",
   "targetPytestArgs": ["-m", "not slow", "--timeout=300", "-p", "no:cacheprovider", "-o", "tmp_path_retention_policy=none"],

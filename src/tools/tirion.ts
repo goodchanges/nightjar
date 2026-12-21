@@ -1,4 +1,5 @@
 import { homedir } from 'node:os';
+import { dirname } from 'node:path';
 import { CommandSubagentRunner, createShellSubagentProfile, LocalSandbox } from '@future-agi/omega-core';
 import { z } from 'zod';
 import { boundedText } from '../log/redact.ts';
@@ -12,13 +13,13 @@ const tools = [
   'mcp__sonarqube_ci__get_project_quality_gate_status',
 ];
 
-function profile(cwd: string, grant: Grant) {
+function profile(cwd: string, grant: Grant, tirionPath: string) {
   const { GEMINI_API_KEY, SONARQUBE_TOKEN, TIRION_HOME } = process.env;
   if (!GEMINI_API_KEY || !SONARQUBE_TOKEN || grant.model !== model || !grant.timeoutSec) {
     throw new Error('Fixer is not configured');
   }
   return createShellSubagentProfile({
-    command: 'tirion', cwd, timeoutMs: grant.timeoutSec * 1000 + 15_000,
+    command: tirionPath, cwd, timeoutMs: grant.timeoutSec * 1000 + 15_000,
     args: [
       '--prompt', '-', '--format', 'result-json', '--mode', 'build', '-C', cwd,
       '--build-provider-profile', provider, '--build-base-model', model,
@@ -27,7 +28,7 @@ function profile(cwd: string, grant: Grant) {
       ...tools.flatMap(name => ['--allow-tool', name]),
     ],
     env: {
-      PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: homedir(), ...(TIRION_HOME && { TIRION_HOME }),
+      PATH: `${dirname(tirionPath)}:/usr/local/bin:/usr/bin:/bin`, HOME: homedir(), ...(TIRION_HOME && { TIRION_HOME }),
       GEMINI_API_KEY, SONARQUBE_TOKEN, TIRION_BUILD_PROVIDER_PROFILE: provider, TIRION_BUILD_BASE_MODEL: model,
     },
   });
@@ -72,9 +73,11 @@ export function tirionResult(run: Execution) {
 }
 export type TirionResult = ReturnType<typeof tirionResult>;
 
-export async function runTirion(cwd: string, prompt: string, grant: Grant, signal: AbortSignal): Promise<TirionResult> {
+export async function runTirion(
+  cwd: string, prompt: string, grant: Grant, signal: AbortSignal, tirionPath: string,
+): Promise<TirionResult> {
   signal.throwIfAborted();
-  const shell = profile(cwd, grant);
+  const shell = profile(cwd, grant, tirionPath);
   const sandbox = new LocalSandbox({ mode: 'local', root: cwd, inheritEnv: false, timeoutMs: shell.timeoutMs! });
   try {
     const run = await new CommandSubagentRunner().run({

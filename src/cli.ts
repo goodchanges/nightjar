@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tirionPathError } from './config.ts';
 import { isNightId } from './state/database.ts';
 import { describe, readProgress } from './state/shift.ts';
 import { parseArgs } from 'node:util';
@@ -40,7 +41,7 @@ async function launch(root: string, id: string, print: (message: string) => void
       print('Shift stopped; use nightjar resume.');
       return 130;
     }
-    const known = ['another Nightjar is running', 'Night plan changed', 'Cannot read target commit',
+    const known = [tirionPathError, 'another Nightjar is running', 'Night plan changed', 'Cannot read target commit',
       'Shift interrupted', 'Wrong night in checkpoint', 'Missing completed checkpoint'];
     print(error instanceof Error && known.includes(error.message) ? error.message : 'Cannot run shift; check config and state.');
     return 1;
