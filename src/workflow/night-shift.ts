@@ -4,6 +4,8 @@ import {
   AgentWorkflowRunner, defineWorkflow, OmegaRuntime, tool, ToolRegistry, toolStep,
   type AgentWorkflowCheckpoint,
 } from '@future-agi/omega-core';
+import { investigate } from '../agents/detective.ts';
+import { fix } from '../agents/fixer.ts';
 import { classify, survey, type Scout } from '../agents/scout.ts';
 import { canonicalJson, sha256 } from '../log/hash.ts';
 import { Night } from '../night.ts';
@@ -25,15 +27,18 @@ function resumeIndex(checkpoint?: AgentWorkflowCheckpoint) {
   return pending < 0 ? steps.length : pending + 1;
 }
 
-async function perform(name: Step, scout: Scout) {
+type Shift = Scout & { night: Night; nightId: string };
+
+async function perform(name: Step, scout: Shift) {
   const { ledger, target } = scout;
   target.signal.throwIfAborted();
   ledger.shift.step(name, 'running');
   if (name === 'survey') await survey(scout);
   else if (name === 'classify') await classify(scout);
+  else if (name === 'investigate') await investigate(scout.night, target);
+  else if (name === 'fix') await fix(scout, scout.nightId);
   else if (name !== 'report') {
-    // Explicit handoffs, not claims of having investigated, patched or verified anything.
-    ledger.shift.step(name, 'deferred', `${name} deferred: not implemented in milestone 2`);
+    ledger.shift.step(name, 'deferred', `${name} deferred: not implemented in milestone 3`);
     return 'deferred';
   }
   target.signal.throwIfAborted();
@@ -41,7 +46,7 @@ async function perform(name: Step, scout: Scout) {
   return 'done';
 }
 
-async function workflow(scout: Scout, path: string, nightId: string, checkpoint?: AgentWorkflowCheckpoint) {
+async function workflow(scout: Shift, path: string, nightId: string, checkpoint?: AgentWorkflowCheckpoint) {
   const graph = defineWorkflow({
     name: 'Night Shift', steps: steps.map(name => toolStep(name, tool({
       name, description: `Nightjar ${name}`, inputSchema: { type: 'object' },
@@ -88,7 +93,7 @@ export async function nightShift(root: string, nightId: string, signal: AbortSig
       resumeIndex(checkpoint));
     if (!started && !checkpoint) throw new Error('Missing completed checkpoint');
     print(`Night ${nightId}: ${commitSha}`);
-    const succeeded = await workflow({ ledger, config, target, commitSha }, path, nightId, checkpoint);
+    const succeeded = await workflow({ ledger, config, target, commitSha, night, nightId }, path, nightId, checkpoint);
     if (!succeeded || signal.aborted) throw new Error('Shift interrupted');
     if (started) ledger.shift.finish(true);
     started = false;

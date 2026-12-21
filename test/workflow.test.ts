@@ -1,17 +1,30 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, expect, test, vi } from 'vitest';
+import { LocalSandbox } from '@future-agi/omega-core';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { main } from '../src/cli.ts';
 import { steps } from '../src/state/shift.ts';
 import * as pytest from '../src/tools/pytest.ts';
 import { nightShift } from '../src/workflow/night-shift.ts';
 import { mirror, nightId, query, workspace } from './helpers.ts';
 import { fixture } from './pytest-helpers.ts';
+import { brief, checkout, file } from './repair-helpers.ts';
+import { Sonar } from '../src/tools/sonar.ts';
 
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  vi.stubEnv('GEMINI_API_KEY', 'synthetic-google');
+  vi.stubEnv('SONAR_TOKEN', 'synthetic-web');
+  vi.stubEnv('SONARQUBE_TOKEN', 'synthetic-mcp');
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 function setup() {
-  const config = { ...fixture, surveyIterations: 2, surveyConcurrency: 1, isolationRepeats: 1 };
+  const config = { ...fixture, targetSonarProjectKey: undefined, surveyIterations: 2, surveyConcurrency: 1, isolationRepeats: 1 };
   const root = workspace(config);
   const print = vi.fn();
   const cli = (...args: string[]) => main(args, print, join(root, 'runs'));
@@ -53,8 +66,8 @@ test('Omega snapshots resume a failed classify step without running survey again
   expect(checkpoint().phase).toBe('finished');
   expect(query(root, 'SELECT name FROM steps ORDER BY step_index')).toEqual(steps.map(name => ({ name })));
   expect(query(root, "SELECT name FROM steps WHERE status='deferred' ORDER BY step_index"))
-    .toEqual(steps.slice(2, 6).map(name => ({ name })));
-  expect(query(root, 'SELECT kind FROM flaky_tests')).toEqual([{ kind: 'intrinsic' }]);
+    .toEqual(steps.slice(4, 6).map(name => ({ name })));
+  expect(query(root, 'SELECT kind, status FROM flaky_tests')).toEqual([{ kind: 'intrinsic', status: 'needs-human' }]);
   expect(mirror(root, 'run.log')).toContain('picked up again from step 2 of 7');
   expect(mirror(root, 'run.log')).not.toContain('process stopped');
   expect(await cli('status')).toBe(0);
@@ -72,6 +85,33 @@ test('Omega snapshots resume a failed classify step without running survey again
     .toEqual([1, 2, 3, 4, 5].map(iteration => ({ iteration })));
   expect(await cli('verify-log', `runs/${nightId}/`)).toBe(0);
 }, 15000);
+
+test('a real Omega workflow hands a survey finding to Detective and Fixer without putting model output in its checkpoint', async () => {
+  const { root, git } = checkout();
+  vi.spyOn(pytest, 'runPytest').mockResolvedValueOnce({ results: [pass] })
+    .mockResolvedValueOnce({ results: [{ ...fail, traceback: 'failure trace' }] })
+    .mockResolvedValueOnce({ results: [fail] }).mockResolvedValue({ results: [pass] });
+  vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
+  const model = vi.fn().mockResolvedValue(Response.json({ choices: [{ finish_reason: 'stop',
+    message: { role: 'assistant', content: JSON.stringify(brief) } }] }));
+  vi.stubGlobal('fetch', model);
+  const cli = vi.spyOn(LocalSandbox.prototype, 'run').mockImplementation(async cmd => {
+    const path = join(cmd.cwd!, file);
+    writeFileSync(path, readFileSync(path, 'utf8').replace('state.append(1)', 'state.clear()'));
+    return { stdout: JSON.stringify({ outcome: { status: 'completed' }, session_id: 'fixture-session',
+      configured_model: 'gemini-3.5-flash-lite', provider: 'google', exit_code: 0, exit_classification: 'success' }),
+    exitCode: 0, stderr: '', timedOut: false };
+  });
+  const start = () => main(['start', nightId], vi.fn(), join(root, 'runs'));
+  expect(await start()).toBe(0);
+  expect(await start()).toBe(0);
+  expect(model).toHaveBeenCalledOnce();
+  expect(cli).toHaveBeenCalledOnce();
+  expect(query(root, 'SELECT status FROM flaky_tests')).toEqual([{ status: 'patched' }]);
+  expect(readFileSync(join(root, 'state', `${nightId}.checkpoint.json`), 'utf8'))
+    .not.toMatch(/failure trace|Restore state|synthetic-google|fixture-session/);
+  expect(git('status', '--porcelain')).toBe('');
+}, 15_000);
 
 test('refuses a changed plan and wrong-night checkpoint, never reports a survey with no usable evidence as success', async () => {
   const { root, cli, config, path, checkpoint, print } = setup();
