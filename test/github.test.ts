@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadConfig } from '../src/config.ts';
-import { GitHub } from '../src/tools/github.ts';
+import { GitHub, publishingToken } from '../src/tools/github.ts';
 import { targetFor } from '../src/tools/pytest.ts';
 import { query, workspace, writer } from './helpers.ts';
 
@@ -317,6 +317,30 @@ test('fails closed when a label or push cannot be confirmed, even with auto merg
   await expect(client().conclude(pr, 'ok', true)).rejects.toThrow();
   expect(server.writes.at(-1)!.command).toBe('label create');
   expect(server.rows[0]!.body).toBe('initial');
+});
+
+test('startup prefers GH_TOKEN then GITHUB_TOKEN and never invokes gh when configured', async () => {
+  const { signal } = new AbortController();
+  exec.mockClear();
+  expect(await publishingToken(signal)).toBe(secret);
+  vi.stubEnv('GH_TOKEN', ' ');
+  expect(await publishingToken(signal)).toBe('other-gh-credential');
+  expect(exec).not.toHaveBeenCalled();
+});
+
+test.each(['success', 'failed', 'blank', 'multiline'])('startup uses a single noninteractive gh auth token lookup: %s', async mode => {
+  vi.stubEnv('GH_TOKEN', '');
+  vi.stubEnv('GITHUB_TOKEN', undefined);
+  const output = { success: `${secret}\n`, failed: secret, blank: ' ', multiline: `private\n${secret}` }[mode];
+  exec.mockReset().mockImplementationOnce((_cmd, _args, _opts, callback) => {
+    callback(mode === 'failed' ? new Error('private') : null, output, 'private stderr');
+    return {};
+  });
+  expect(await publishingToken(new AbortController().signal)).toBe(mode === 'success' ? secret : undefined);
+  expect(exec).toHaveBeenCalledOnce();
+  expect(exec).toHaveBeenCalledWith('gh', ['auth', 'token', '--hostname', 'github.com', '--no-refresh'],
+    expect.objectContaining({ timeout: 10_000, env: expect.objectContaining({ GH_PROMPT_DISABLED: '1' }) }), expect.any(Function));
+  expect(exec.mock.calls[0]![2].env).not.toHaveProperty('GEMINI_API_KEY');
 });
 
 test('requires credentials, retries reads with backoff, hides raw errors and honors cancellation', async () => {

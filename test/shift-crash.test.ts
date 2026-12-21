@@ -39,7 +39,7 @@ function project(concurrency: number, targetTestPaths = fixture.targetTestPaths)
 function launch(root: string, ...args: string[]) {
   const child = spawn(process.execPath, [cli, ...args], {
     cwd: root, timeout: 55_000, env: { GEMINI_API_KEY: 'synthetic-must-not-leak',
-      SONAR_TOKEN: 'synthetic-web', SONARQUBE_TOKEN: 'synthetic-mcp' },
+      SONAR_TOKEN: 'synthetic-web', SONARQUBE_TOKEN: 'synthetic-mcp', GH_TOKEN: 'synthetic-publish' },
   });
   const closed = once(child, 'close');
   let output = '';

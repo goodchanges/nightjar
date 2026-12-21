@@ -28,6 +28,25 @@ type Detail = z.infer<typeof pull>;
 const qualified = ['-R', fork];
 const path = '/usr/bin:/bin';
 
+function configuredToken() {
+  return process.env.GH_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim();
+}
+
+/** Startup only. Never refresh (and thereby persist) a credential or expose command diagnostics. */
+export async function publishingToken(signal: AbortSignal): Promise<string | undefined> {
+  const { GH_CONFIG_DIR, XDG_CONFIG_HOME, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS } = process.env;
+  const token = configuredToken() || await new Promise<string>(resolve => {
+    const child = execFile('gh', ['auth', 'token', '--hostname', 'github.com', '--no-refresh'], {
+      cwd: homedir(), signal, timeout: 10_000, killSignal: 'SIGKILL', maxBuffer: 8192, encoding: 'utf8',
+      env: { PATH: path, HOME: homedir(), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0',
+        GH_CONFIG_DIR, XDG_CONFIG_HOME, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS },
+    }, (error, stdout) => resolve(error ? '' : stdout.trim()));
+    child.stdin?.on('error', () => {}).end();
+  }).catch(() => '');
+  signal.throwIfAborted();
+  return token.length >= 8 && !/[\s\0]/.test(token) ? token : undefined;
+}
+
 function requireSafe(ok: unknown): asserts ok {
   if (!ok) throw new Error('GitHub publication refused');
 }
@@ -71,7 +90,7 @@ class Transport {
   }
 
   #env() {
-    const token = process.env.GH_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim();
+    const token = configuredToken();
     requireSafe(token && token.length >= 8);
     return { PATH: path, HOME: this.#home, GH_TOKEN: token, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1',
       GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',

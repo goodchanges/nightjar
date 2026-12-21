@@ -16,6 +16,7 @@ beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', 'synthetic-google');
   vi.stubEnv('SONAR_TOKEN', 'synthetic-web');
   vi.stubEnv('SONARQUBE_TOKEN', 'synthetic-mcp');
+  vi.stubEnv('GH_TOKEN', 'synthetic-publish');
   vi.stubEnv('DISCORD_WEBHOOK_URL', '');
 });
 

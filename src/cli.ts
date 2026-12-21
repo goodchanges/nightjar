@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tirionPathError } from './config.ts';
+import { publishingToken } from './tools/github.ts';
 import { isNightId } from './state/database.ts';
 import { describe, readProgress } from './state/shift.ts';
 import { parseArgs } from 'node:util';
@@ -33,7 +34,15 @@ async function launch(root: string, id: string, print: (message: string) => void
   const stop = () => controller.abort();
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
   for (const signal of signals) process.on(signal, stop);
+  const original = process.env.GH_TOKEN;
   try {
+    const token = await publishingToken(controller.signal);
+    if (!token) {
+      print('Cannot run shift; missing required environment variable: GH_TOKEN or GITHUB_TOKEN');
+      return 1;
+    }
+    // Keep it in memory for the isolated GitHub transport and the literal secret redactor only.
+    process.env.GH_TOKEN = token;
     const { nightShift } = await import('./workflow/night-shift.ts');
     return await nightShift(root, id, controller.signal, print);
   } catch (error) {
@@ -46,6 +55,8 @@ async function launch(root: string, id: string, print: (message: string) => void
     print(error instanceof Error && known.includes(error.message) ? error.message : 'Cannot run shift; check config and state.');
     return 1;
   } finally {
+    if (original === undefined) delete process.env.GH_TOKEN;
+    else process.env.GH_TOKEN = original;
     for (const signal of signals) process.off(signal, stop);
   }
 }
