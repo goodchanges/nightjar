@@ -64,6 +64,31 @@ test('uses the surveyed commit, linked conftests, polluter, three distinct redac
   expect(query(root, 'SELECT status FROM flaky_tests')).toEqual([{ status: 'briefed' }]);
 });
 
+test('a shared polluter and a same-file signature form one durable transitive group and one strict brief', async () => {
+  const { night, target, finding, root } = project();
+  const sibling = 'test_order.py::test_environment[a.b::c]';
+  const other = 'test_classification.py::test_other';
+  night.ledger.scout.record({ ...finding, testId: sibling, polluter: 'test_order.py::test_polluter' });
+  night.ledger.scout.record({ ...finding, testId: other, signatures: ['ValueError'], polluter: 'test_order.py::test_polluter' });
+  night.ledger.scout.record({ ...finding, testId: 'test_classification.py::test_unrelated', polluter: '' });
+  vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
+  send.mockResolvedValueOnce(reply(modelBrief)).mockResolvedValueOnce(reply(modelBrief));
+  await investigate(night, target);
+  const ids = [testId, sibling, other];
+  const payload = JSON.parse(requests()[0].messages.at(-1).content);
+  expect(payload.group.map((row: { testId: string }) => row.testId)).toEqual(ids);
+  expect(payload.group[2].file).toBe('tests/unit/test_classification.py');
+  expect(payload.group[2].source).toContain('test_prepare');
+  await night.stop();
+  const next = resume(root);
+  await investigate(next, target);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(next.ledger.repairs.members(testId).map(row => row.testId)).toEqual(ids);
+  const briefs = next.ledger.repairs.briefs();
+  expect(briefs).toHaveLength(2);
+  expect(JSON.parse(briefs[0]!.brief)).toEqual({ ...brief, testIds: ids });
+});
+
 test('does not invent unavailable issue results or read an unselected path', async () => {
   const { target, finding } = project();
   const sonar = new Sonar('fork', scope);
@@ -303,7 +328,7 @@ test('Flash exhaustion dispatches Lite once; only two spent pools yield budget-r
 test('one delayed pass follows all investigations and retries only pure overloads, once per test', async () => {
   const { night, root, target, finding } = project({ [flash]: 0, [lite]: 20 });
   const ids = [testId, ...['second', 'mixed', 'denied', 'low', 'ready'].map(label => `${testId}[${label}]`)];
-  for (const id of ids.slice(1)) night.ledger.scout.record({ ...finding, testId: id });
+  for (const id of ids.slice(1)) night.ledger.scout.record({ ...finding, testId: id, signatures: [id], polluter: '' });
   vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
   const busy = () => new Response(null, { status: 503 });
   send.mockResolvedValueOnce(busy()).mockResolvedValueOnce(busy())

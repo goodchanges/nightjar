@@ -5,6 +5,7 @@ import { completedModel, detectiveFunded, overloadOnly, settleModel } from './bu
 import type { TirionResult } from '../tools/tirion.ts';
 import { boundedText, localIdentity } from '../log/redact.ts';
 import type { Finding } from './scout.ts';
+import { assignGroups, groupKey } from './groups.ts';
 import type { FixBrief } from '../agents/detective.ts';
 
 type Stored = Pick<Finding, 'testId' | 'kind' | 'runs' | 'failures'> & {
@@ -23,10 +24,18 @@ export class Repairs {
     this.#log = log;
   }
 
-  classified(stage: 'classified' | 'rechecking' = 'classified'): Finding[] {
+  group() { assignGroups(this.#db, this.#log); }
+
+  members(id: string) { return this.#findings(`${groupKey}=?`, localIdentity(id)); }
+
+  classified(stage: 'classified' | 'rechecking' = 'classified') {
+    return this.#findings(`status=? AND test_id=${groupKey}`, stage);
+  }
+
+  #findings(filter: string, value: string): Finding[] {
     const rows = this.#db.prepare<[string], Stored>(`SELECT test_id AS testId, kind, runs, failures,
       failing_seeds AS failingSeeds, polluter, notes FROM flaky_tests
-      WHERE status=? AND kind != 'infra' ORDER BY rowid`).all(stage);
+      WHERE ${filter} AND kind != 'infra' ORDER BY rowid`).all(value);
     return rows.map(({ notes, failingSeeds, polluter, ...row }) => ({
       ...JSON.parse(notes), ...row, failingSeeds: JSON.parse(failingSeeds), ...(polluter && { polluter }),
     }));
@@ -37,7 +46,7 @@ export class Repairs {
     if (!['HTTP 503', 'rate-limited: HTTP 429', 'timeout', 'provider-overloaded', 'attempts-exhausted'].includes(reason)
         || !overloadOnly(this.#db, id, budgets)) return false;
     return this.#log.transaction(emit => {
-      const row = this.#db.prepare(`UPDATE flaky_tests SET status='overloaded' WHERE test_id=? AND status='classified'`)
+      const row = this.#db.prepare(`UPDATE flaky_tests SET status='overloaded' WHERE ${groupKey}=? AND status='classified'`)
         .run(localIdentity(id));
       if (!row.changes) throw new Error('Invalid overload transition');
       emit({ agent: 'detective', step: 'investigate', event: 'note', data: { message: `queued for overload pass (${reason}): ${id}` } });
@@ -47,7 +56,7 @@ export class Repairs {
 
   // A restart during the single shared pause waits only for its remaining duration.
   overloadDelay(budgets: Config['budgets']) {
-    const pending = this.#db.prepare<[], { count: number; due: number | null }>(`SELECT count(*) AS count,
+    const pending = this.#db.prepare<[], { count: number; due: number | null }>(`SELECT count(DISTINCT ${groupKey}) AS count,
       min(json_extract(notes, '$.retryAt')) AS due FROM flaky_tests WHERE status='overloaded'`).get()!;
     if (!pending.count) return;
     if (pending.due !== null) return Math.max(0, pending.due - Date.now());
@@ -77,14 +86,14 @@ export class Repairs {
 
   traces(testId: string, sha: string, selector: string): string[] {
     return this.#db.prepare<[string, string, string], string>(`SELECT traceback FROM test_results JOIN iterations USING(iteration_id)
-      WHERE test_id=? AND commit_sha=? AND test_selector=? AND phase='survey' AND status='done'
+      WHERE test_id=? AND commit_sha=? AND test_selector=? AND phase IN ('survey','patrol') AND status='done'
       AND outcome IN ('failed', 'error') AND traceback IS NOT NULL
       GROUP BY traceback ORDER BY min(iteration) LIMIT 3`).pluck().all(localIdentity(testId), localIdentity(sha), selector);
   }
 
   briefs() {
     return this.#db.prepare<[], { testId: string; brief: string }>(`SELECT test_id AS testId,
-      json_extract(notes, '$.brief') AS brief FROM flaky_tests WHERE status='briefed' ORDER BY rowid`).all();
+      json_extract(notes, '$.brief') AS brief FROM flaky_tests WHERE status='briefed' AND test_id=${groupKey} ORDER BY rowid`).all();
   }
 
   // Fixer changes status but retains the brief. Older nights have only the original model receipt.
@@ -115,7 +124,7 @@ export class Repairs {
   treeReady(branch: string, id: string) {
     this.#log.transaction(emit => {
       this.#db.prepare(`UPDATE side_effects SET status='done' WHERE idempotency_key=?`).run(`worktree:${branch}`);
-      this.#db.prepare(`UPDATE flaky_tests SET fix_branch=? WHERE test_id=?`).run(branch, localIdentity(id));
+      this.#db.prepare(`UPDATE flaky_tests SET fix_branch=? WHERE ${groupKey}=?`).run(branch, localIdentity(id));
       emit({ agent: 'fixer', step: 'fix', event: 'note', data: { message: `worktree ready: ${branch}` } });
     });
   }
@@ -150,11 +159,14 @@ export class Repairs {
     this.#log.transaction(emit => {
       // Keep provenance outside the strict, redacted brief consumed by Fixer.
       const author = decision.status === 'briefed' ? completedModel(this.#db, 'detective', testId) : undefined;
-      const details = decision.status === 'briefed' ? { brief: decision.brief, briefModel: author } : { decisionReason: reason };
+      const testIds = this.members(testId).map(member => member.testId);
+      const details = decision.status === 'briefed'
+        ? { brief: { ...decision.brief, ...(testIds.length > 1 && { testIds }) }, briefModel: author }
+        : { decisionReason: reason };
       const row = this.#db.prepare(`UPDATE flaky_tests SET status=?, fix_branch=coalesce(?, fix_branch),
-        notes=json_patch(notes, ?) WHERE test_id=? AND status=?`)
+        notes=json_patch(notes, ?) WHERE ${groupKey}=? AND status=?`)
         .run(decision.status, branch, JSON.stringify(details), localIdentity(testId), prior);
-      if (!row.changes) throw new Error('Invalid finding transition');
+      if (!row.changes || row.changes !== testIds.length) throw new Error('Invalid finding transition');
       const message = author ? `briefed by ${author}: ${testId}` : [testId, decision.status, reason ?? branch].filter(Boolean).join(': ');
       emit({ agent, step, event: 'note', data: { message } });
     });

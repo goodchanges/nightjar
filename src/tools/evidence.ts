@@ -54,20 +54,21 @@ export function excerpt(text: string, id: string, limit: number) {
 }
 
 export type DetectiveInput = {
+  group?: { testId: string; file: string; failures: number; runs: number; polluter?: string; source?: string }[];
   finding: Finding; test: { file: string; source: string }; fixtures: { file: string; source: string }[];
   polluter?: { file: string; source: string }; tracebacks: string[]; gitLog: string;
   sonar: { file: string; issues: SonarResult<SonarIssue[]> }[];
 };
 
 export async function collectEvidence(
-  target: Target, finding: Finding, traces: string[], sonar: Sonar,
+  target: Target, finding: Finding, traces: string[], sonar: Sonar, members: Finding[] = [finding],
 ): Promise<DetectiveInput> {
   const sha = finding.commitSha;
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw new Error('Invalid survey commit');
   const test = resolveTest(target, finding.testId);
   const polluter = finding.polluter && resolveTest(target, finding.polluter);
-  const tests = [{ file: test, id: finding.testId }];
-  if (polluter && finding.polluter) tests.push({ file: polluter, id: finding.polluter });
+  const ids = new Set(members.flatMap(member => member.polluter ? [member.testId, member.polluter] : [member.testId]));
+  const tests = [...ids].map(id => ({ file: resolveTest(target, id), id }));
   const files = new Set(tests.map(item => item.file));
   const candidates = new Set([...files].flatMap(conftests));
   const run = (args: string[]) => git(target.repo, target.signal, args);
@@ -85,8 +86,13 @@ export async function collectEvidence(
   }
   const selected = fixtures.length ? await selectFixtures(target, sources, tests) : {};
   const gitLog = await run(['log', '-n', '10', '--format=%h %s', sha, '--', ...files]);
+  const group = members.map(({ testId, failures, runs, polluter }) => {
+    const file = resolveTest(target, testId);
+    return { testId, file, failures, runs, ...(polluter && { polluter }),
+      ...(file !== test && { source: excerpt(redact(sources.get(file)!), testId, 2000) }) };
+  });
   return {
-    finding, test: { file: test, source: redact(sources.get(test)!) },
+    ...(group.length > 1 && { group }), finding, test: { file: test, source: redact(sources.get(test)!) },
     fixtures: fixtures.flatMap(file => selected[file] ? [{ file, source: redact(selected[file]) }] : []),
     ...(polluter && { polluter: { file: polluter, source: excerpt(redact(sources.get(polluter)!), finding.polluter!, 8000) } }),
     tracebacks: [...new Set(traces.map(boundedText))].slice(0, 3), gitLog: boundedText(gitLog), sonar: issues,

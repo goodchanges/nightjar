@@ -107,6 +107,26 @@ test('replay between settlement and diff review never repeats a successful Tirio
   expect(findings()).toMatchObject([{ status: 'needs-human', notes: expect.stringContaining('assertions-reduced') }]);
 });
 
+test('one Tirion prompt, budget reservation and worktree cover every group member', async () => {
+  const { night, finding, root, target, commitSha } = project();
+  const { ledger, config } = night;
+  const sibling = 'test_order.py::test_other';
+  ledger.scout.record({ ...finding, testId: sibling });
+  ledger.repairs.group();
+  ledger.repairs.decide('detective', testId, { status: 'briefed', brief });
+  const invoke = vi.spyOn(LocalSandbox.prototype, 'run').mockImplementation(async cmd => {
+    const path = join(cmd.cwd!, file);
+    writeFileSync(path, readFileSync(path, 'utf8').replace('state.append(1)', 'state.clear()'));
+    return execution(0);
+  });
+  await fix({ ledger, config, target, commitSha }, nightId);
+  expect(invoke).toHaveBeenCalledOnce();
+  expect(invoke.mock.calls[0]![0].stdin).toContain(JSON.stringify([testId, sibling]));
+  expect(query(root, `SELECT status, count(DISTINCT fix_branch) AS branches FROM flaky_tests GROUP BY status`))
+    .toEqual([{ status: 'patched', branches: 1 }]);
+  expect(query(root, `SELECT kind FROM side_effects WHERE kind='model'`)).toHaveLength(1);
+});
+
 test('a linked worktree root fails closed, before spending a model request', async () => {
   const { root, repo, invoke, run, findings } = setup();
   symlinkSync(repo, join(root, 'worktrees'));

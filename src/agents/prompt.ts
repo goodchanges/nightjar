@@ -32,6 +32,9 @@ function compact(input: DetectiveInput, available: number) {
   const { finding, test, polluter, fixtures } = input;
   const room = (part: unknown, floor: number) => Math.max(floor, available - size(input) + size(part));
   input.gitLog = fit(input.gitLog, room(input.gitLog, 600), n => input.gitLog.slice(0, n), input.gitLog.length);
+  for (const row of input.group ?? []) {
+    if (row.source) row.source = trimSource(row.source, row.testId, room(row.source, 0));
+  }
   for (const row of input.sonar) {
     if (!row.issues.ok) continue;
     const issues = row.issues.value;
@@ -58,7 +61,7 @@ export function buildPrompt(evidence: DetectiveInput, instructions: string, corr
   if (size(input) > available) compact(input, available);
   const prompt = JSON.stringify(input);
   if (prompt.length > available) return; // Never split an identifier, send malformed JSON or reserve a wasted turn.
-  const fields = ['finding', 'test', 'polluter', 'fixtures', 'tracebacks', 'gitLog', 'sonar'] as const;
+  const fields = ['finding', 'test', 'group', 'polluter', 'fixtures', 'tracebacks', 'gitLog', 'sonar'] as const;
   const parts = fields.map(name => `${name}=${input[name] === undefined ? 0 : size(input[name])}`);
   if (correction) parts.push(`correction=${size(correction)}`);
   const perFixture = input.fixtures.map(({ source }, i) => `fixture${i + 1}=${size(source)}`);

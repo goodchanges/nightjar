@@ -8,7 +8,7 @@ import { attemptLimit } from '../state/budget.ts';
 import { isNightId } from '../state/database.ts';
 import { git } from '../tools/git.ts';
 import { runTirion, tirionResult } from '../tools/tirion.ts';
-import { fixBriefSchema, type FixBrief } from './detective.ts';
+import { validatedBrief, type FixBrief } from './detective.ts';
 import type { Scout } from './scout.ts';
 
 function slug(id: string) {
@@ -24,7 +24,7 @@ export function fixerPrompt(brief: FixBrief, project: string, branch: string, re
     'issueStatuses=["OPEN"]. Introduce no new issues. Do not change issue or hotspot status or scanner settings.',
     'Do not skip, skipif, xfail, mark flaky, retry, rerun, delete tests or loosen assertions. Do not just increase waits.',
     'Touch only the listed files unless needed. If another file is required, stop and explain instead of expanding scope.',
-    'Edit this worktree only. Do not commit, push, or open a PR.',
+    'Apply one repair for all tests in this brief. Edit this worktree only. Do not commit, push, or open a PR.',
     retry ? 'Inspect existing changes before continuing. Preserve completed work; do not repeat edits from the disconnected turn.' : '',
     JSON.stringify(brief),
   ].join('\n');
@@ -111,13 +111,13 @@ export async function fix(scout: Scout, nightId: string) {
   const project = scout.config.targetSonarProjectKey;
   for (const { testId, brief } of repairs.briefs()) {
     scout.target.signal.throwIfAborted();
-    const parsed = fixBriefSchema.safeParse(JSON.parse(brief));
-    if (!parsed.success || parsed.data.testId !== testId || parsed.data.confidence < 0.5) {
+    const parsed = validatedBrief(brief, repairs.members(testId).map(row => row.testId));
+    if (!parsed) {
       repairs.decide('fixer', testId, { status: 'needs-human', reason: 'invalid-brief' });
       continue;
     }
     const result = project && process.env.GEMINI_API_KEY && process.env.SONARQUBE_TOKEN
-      ? await repair(scout, parsed.data, nightId, project) : 'fixer-not-configured';
+      ? await repair(scout, parsed, nightId, project) : 'fixer-not-configured';
     repairs.decide('fixer', testId, typeof result === 'string' ? { status: 'needs-human', reason: result }
       : { status: 'patched', branch: result.branch });
   }
