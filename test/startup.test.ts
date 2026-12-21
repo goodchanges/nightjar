@@ -1,0 +1,72 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, expect, test, vi } from 'vitest';
+import { main } from '../src/cli.ts';
+import { nightId, workspace } from './helpers.ts';
+
+const required = ['GEMINI_API_KEY', 'SONAR_TOKEN', 'SONARQUBE_TOKEN'];
+const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+const dotenv = required.map(key => `${key}="file-only-${key}"`).join('\n');
+
+function start(root: string, env: NodeJS.ProcessEnv) {
+  const run = spawnSync(process.execPath, [cli, 'start', nightId], { cwd: root, env, encoding: 'utf8', timeout: 10_000 });
+  expect(run.status).toBe(1);
+  expect(run.stdout + run.stderr).not.toMatch(/file-only-|exported-|sensitive/);
+  return run.stdout.trim();
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+test.each(required)('missing %s stops the actual CLI before creating any shift state', key => {
+  const root = workspace();
+  const env = Object.fromEntries(required.filter(name => name !== key).map(name => [name, `exported-${name}`]));
+  expect(start(root, env)).toBe(`Cannot run shift; missing required environment variables: ${key}`);
+  expect(existsSync(join(root, 'state'))).toBe(false);
+  expect(existsSync(join(root, 'runs'))).toBe(false);
+});
+
+test('loads the workspace .env before the first shift operation and does not replace pre-set empty variables', () => {
+  const root = workspace({ targetRepoPath: 'missing' });
+  writeFileSync(join(root, '.env'), dotenv);
+  expect(start(root, { GEMINI_API_KEY: '', SONAR_TOKEN: '  ' }))
+    .toBe('Cannot run shift; missing required environment variables: GEMINI_API_KEY, SONAR_TOKEN');
+  expect(existsSync(join(root, 'state'))).toBe(false);
+  // All three values now come from .env, so startup reaches the deliberately missing Git target.
+  expect(start(root, {})).toBe('Cannot read target commit');
+}, 15_000);
+
+test('a partial file and existing exports combine without disclosing or replacing either value', () => {
+  const root = workspace();
+  writeFileSync(join(root, '.env'), 'GEMINI_API_KEY=\nSONAR_TOKEN=file-only-web\n');
+  expect(start(root, { GEMINI_API_KEY: 'exported-google' }))
+    .toBe('Cannot run shift; missing required environment variables: SONARQUBE_TOKEN');
+});
+
+test('absent file lists all missing names only; status needs no credentials', async () => {
+  const root = workspace();
+  for (const name of required) vi.stubEnv(name, undefined);
+  const load = vi.spyOn(process, 'loadEnvFile');
+  const print = vi.fn();
+  expect(await main(['start'], print, join(root, 'runs'))).toBe(1);
+  expect(print).toHaveBeenCalledWith(`Cannot run shift; missing required environment variables: ${required.join(', ')}`);
+  expect(main(['status'], print, join(root, 'runs'))).toBe(2);
+  expect(print).toHaveBeenLastCalledWith('No matching shift in the ledger.');
+  expect(load).not.toHaveBeenCalled();
+});
+
+test('a loader error fails closed without echoing its message', async () => {
+  const root = workspace();
+  const path = join(root, '.env');
+  writeFileSync(path, dotenv);
+  vi.spyOn(process, 'loadEnvFile').mockImplementation(() => { throw new Error('sensitive'); });
+  const print = vi.fn();
+  expect(await main(['start'], print, join(root, 'runs'))).toBe(1);
+  expect(process.loadEnvFile).toHaveBeenCalledWith(path);
+  expect(print.mock.calls).toEqual([['Cannot load .env; check the file and its permissions.']]);
+  expect(existsSync(join(root, 'state'))).toBe(false);
+});

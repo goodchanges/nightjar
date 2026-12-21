@@ -19,6 +19,8 @@ def test_victim():
 def test_environment(label):
     assert label == "a.b::c"
     assert "GEMINI_API_KEY" not in os.environ
+    assert "SONAR_TOKEN" not in os.environ
+    assert "SONARQUBE_TOKEN" not in os.environ
     assert os.environ["PYTHONDONTWRITEBYTECODE"] == "1"
     assert Path.home() != Path(os.environ["TMPDIR"])
     assert not str(Path.home()).startswith("/dev/shm")

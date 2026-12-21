@@ -14,7 +14,8 @@ type Row = { id: number; iteration: number; seed: number; status: string };
 const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 
 function project(concurrency: number, targetTestPaths = fixture.targetTestPaths) {
-  const root = workspace({ ...fixture, targetRepoPath: 'target', targetTestPaths, surveyIterations: concurrency + 1,
+  const root = workspace({ ...fixture, targetSonarProjectKey: undefined, targetRepoPath: 'target',
+    targetTestPaths, surveyIterations: concurrency + 1,
     surveyConcurrency: concurrency, isolationRepeats: 2 });
   const repo = join(root, 'target');
   cpSync(fixture.targetRepoPath, repo, { recursive: true });
@@ -36,7 +37,8 @@ function project(concurrency: number, targetTestPaths = fixture.targetTestPaths)
 
 function launch(root: string, ...args: string[]) {
   const child = spawn(process.execPath, [cli, ...args], {
-    cwd: root, timeout: 55_000, env: { GEMINI_API_KEY: 'synthetic-must-not-leak' },
+    cwd: root, timeout: 55_000, env: { GEMINI_API_KEY: 'synthetic-must-not-leak',
+      SONAR_TOKEN: 'synthetic-web', SONARQUBE_TOKEN: 'synthetic-mcp' },
   });
   const closed = once(child, 'close');
   let output = '';

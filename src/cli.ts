@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isNightId } from './state/database.ts';
 import { describe, readProgress } from './state/shift.ts';
@@ -8,7 +9,25 @@ import { verifyNight, type Expected } from './log/verify.ts';
 const usage = 'Usage: nightjar verify-log (<nightId> | runs/<nightId>[/]) [--expect-count N --expect-hash H]'
   + '\n       nightjar (start | resume | status) [nightId]';
 
+function checkEnvironment(root: string): string | undefined {
+  const path = join(root, '.env');
+  try {
+    // Node fills only absent names. Even a deliberately empty exported variable takes precedence.
+    if (existsSync(path)) process.loadEnvFile(path);
+  } catch {
+    return 'Cannot load .env; check the file and its permissions.';
+  }
+  const required = ['GEMINI_API_KEY', 'SONAR_TOKEN', 'SONARQUBE_TOKEN'];
+  const missing = required.filter(name => !process.env[name]?.trim());
+  if (missing.length) return `Cannot run shift; missing required environment variables: ${missing.join(', ')}`;
+}
+
 async function launch(root: string, id: string, print: (message: string) => void): Promise<number> {
+  const problem = checkEnvironment(root);
+  if (problem) {
+    print(problem);
+    return 1;
+  }
   const controller = new AbortController();
   const stop = () => controller.abort();
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
