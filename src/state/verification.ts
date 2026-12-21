@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { boundedText, localIdentity } from '../log/redact.ts';
+import { boundedText, localIdentity, redact } from '../log/redact.ts';
 import type { RunLog } from '../log/runlog.ts';
 import { complete, type IterationKey, type TestResult } from './iterations.ts';
 import type { Reason } from '../guardrails/diff-policy.ts';
@@ -78,7 +78,7 @@ export class VerificationStore {
   record(id: number, result: { results: TestResult[] } | { infra: string }, output: string) {
     this.#log.transaction(emit => {
       const reason = 'infra' in result ? boundedText(result.infra) : null;
-      this.#db.prepare('INSERT INTO verification_diagnostics VALUES (?, ?, ?)').run(id, boundedText(output), reason);
+      this.#db.prepare('INSERT INTO verification_diagnostics VALUES (?, ?, ?)').run(id, redact(output), reason);
       if ('results' in result) {
         if (!complete(this.#db, id, result.results, { agent: 'verifier' }, emit)) throw new Error('Duplicate verification result');
         return;

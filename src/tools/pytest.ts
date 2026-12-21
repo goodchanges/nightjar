@@ -39,9 +39,18 @@ function pytestReport(target: Target, mode: Mode, run: Execution, dir: string): 
   return outcome;
 }
 
-export function pytestTail(text: string) {
-  return redact(text).trimEnd().replaceAll('\0', '\\0').slice(-outputLimit)
-    .split(/\r\n?|\n|\u2028|\u2029/).slice(-40).join('\n').toWellFormed();
+// Keep all 40 diagnostic lines even when long node IDs make the tail exceed one log field.
+// Redact *before* taking any substring, and bound each line independently.
+export function pytestTail(text: string, lineLimit = 1024) {
+  const clean = redact(text).trimEnd().replaceAll('\0', '\\0').replaceAll(/\r\n?|\u2028|\u2029/g, '\n');
+  const lines: string[] = [];
+  let end = clean.length;
+  while (end > 0 && lines.length < 40) {
+    const start = clean.lastIndexOf('\n', end - 1) + 1;
+    lines.push(clean.slice(Math.max(start, end - lineLimit), end).toWellFormed());
+    end = start - 1;
+  }
+  return lines.reverse().join('\n');
 }
 
 export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000): Promise<PytestResult & { output?: string }> {
@@ -64,7 +73,7 @@ function interpret(run: Execution, prefix: string[]): Polluter {
 
 export function polluterResult(run: Execution, prefix: string[]): Polluter {
   // The supervisor merges the search streams in order. Its own diagnostics go to stderr.
-  const output = pytestTail([run.stdout, run.stderr].filter(Boolean).join('\n'));
+  const output = pytestTail([run.stdout, run.stderr].filter(Boolean).join('\n'), outputLimit).slice(-outputLimit).toWellFormed();
   return { ...interpret(run, prefix), output, exitCode: run.code };
 }
 

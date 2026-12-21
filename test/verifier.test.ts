@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { fix } from '../src/agents/fixer.ts';
 import { verify } from '../src/agents/verifier.ts';
 import { Night } from '../src/night.ts';
+import { pages } from '../src/report/pages.ts';
 import { GitHub } from '../src/tools/github.ts';
 import * as pytest from '../src/tools/pytest.ts';
 import * as sonar from '../src/tools/sonar.ts';
@@ -121,6 +122,11 @@ test('replays every failing seed once in the patch, checks pair, isolated member
   expect(log.indexOf('estimated verification')).toBeLessThan(log.indexOf('diff policy passed'));
   const evidence = JSON.parse(rows()[0]!.notes).verification;
   expect(evidence.odds).toBe(0.5 ** 7);
+  const report = pages(ctx.scout.ledger.report.snapshot(nightId), 'Morning. Coffee. Birds.');
+  for (const page of [report.markdown, report.html]) {
+    expect(page).toContain('0/7 (0%)');
+    expect(page).toContain('0/8 (0%)');
+  }
   expect(gate.mock.calls[0]!.slice(0, 3)).toEqual(['test_fork', 17, evidence.sha]);
   expect(query(root, `SELECT seed FROM iterations WHERE phase='replay' ORDER BY iteration LIMIT 2`)).toEqual(seeds.map(seed => ({ seed })));
 });
@@ -306,7 +312,7 @@ test('a rejected gate repair never updates the remote and keeps the original PR 
 });
 
 const rejected = [pass(prepare), fail(testId), fail(sibling), fail(always)];
-const output = [...Array.from({ length: 60 }, (_, i) => `diagnostic-${i}`), 'token=private', 'synthetic-only'].join('\n');
+const output = [...Array.from({ length: 60 }, (_, i) => `diagnostic-${i} ${'x'.repeat(140)}`), 'token=private', 'synthetic-only'].join('\n');
 
 function feedback(ctx: Awaited<ReturnType<typeof setup>>) {
   const command = ctx.tirion.mock.calls[1]![0];
