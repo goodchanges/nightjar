@@ -257,7 +257,7 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 
 ### Milestone 1 — request limits and replay
 
-`Night` reads `nightjar.config.json` with target paths, fork remote, base branch, timezone and `budgets`. The following is the **budgets object**, not environment variables. `tirionMaxModelRequests` (integer ≥ 2) and `tirionTimeoutSec` (positive integer) are required; their values below are examples. Other entries show defaults. Models are pinned; pool ceilings may be lowered, including to zero, but not raised. The old `maxGeminiRequestsPerNight` key is rejected.
+`Night` reads `nightjar.config.json` with target paths, fork remote, base branch, timezone and `budgets`. The following is the **budgets object**, not environment variables. `tirionTimeoutSec` (positive integer) is required; the value below is an example. `tirionMaxModelRequests` (integer ≥ 2) now defaults to 40. Other entries show defaults; Detective also has a two-attempt hard limit. Models are pinned; pool ceilings may be lowered, including to zero, but not raised. The old `maxGeminiRequestsPerNight` key is rejected.
 
 ```json
 {
@@ -268,7 +268,7 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
   },
   "pools": { "gemini-3.8-flash": 15, "gemini-3.5-flash-lite": 450 },
   "maxAttemptsPerWorkKey": 3,
-  "tirionMaxModelRequests": 2,
+  "tirionMaxModelRequests": 40,
   "tirionTimeoutSec": 1800
 }
 ```
@@ -314,6 +314,23 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 
 - **Verified read-only CI commands:** checked `tirion ci --help`, `tirion ci status --help` and `tirion ci failures --help`. `tirion ci status --json` and `tirion ci failures --json` confirmed GitHub Actions run `50322823025` failed in `SonarQube Cloud / analyze` at `npm run test:coverage`, before the scan. The log showed PID 3034 still running in group 3033 at the immediate post-timeout assertion.
 - **Local verification:** `npm run build`, `npm run lint`, `npm test` and `npm run test:coverage` passed (179 tests in 16 files in each suite). A fake `/proc` reader and clock exercised the ten-second deadline and preservation of a busy workspace. `taskset -c 0 npx vitest run test/pytest.test.ts` passed 20 consecutive times (120 tests, no failures or skips). No new remote analysis was run.
+
+## Milestone 3 — integration contracts
+
+- **Target and Web API.** The read-only `search_my_sonarqube_projects` MCP lookup for `trinity` returned exactly `goodchanges_trinity`. Nightjar's project is different. Rechecked the service contracts and examples recorded in §4: resolve `components[].path` to `key` in the same scope, page `/api/issues/search` with `onComponentOnly=true` and `issueStatuses=OPEN`, and read `/api/qualitygates/project_status` with `projectKey` plus **one** of `branch` or `pullRequest`. Tests use simulated HTTP responses, not a passing gate or a claim about a particular SHA.
+- **Detective.** Checked the installed `@future-agi/omega-core` 1.4.2 `models.d.ts:1737–1787`, `runtime.d.ts:605–615,739–747,1280–1288`, `types.d.ts:1350–1359,1494–1500` and the §1 agent factory. Offline `agent(...).spec` + `OmegaRuntime.run` probes with a custom `fetch` confirmed that the default route streams, `streaming: 'off'` uses a single non-streaming generation, the answer is `content`, and a refused HTTP 429 exposes numeric `error.status`. The initial 45 s limit and retry settings were insufficient in the first live shift; the follow-up below supersedes them.
+- **Fixer.** Checked installed `subagents.d.ts:36–59,70–90,361–385`, `subagents.js:613–620,674–700`, `sandbox.d.ts:219–229,295–311` and `types.d.ts:1225–1235`. `createShellSubagentProfile` + `CommandSubagentRunner.run` + `LocalSandbox` with `mode: 'local'`, `inheritEnv: false` ran offline `printenv` and `cat` probes. Both non-secret Build settings arrived, and an absolute sandbox cwd received the exact task on stdin. The profile timeout is in milliseconds; the CLI has an additional 15 s to report its own timeout. A local sandbox is not host isolation.
+- **Tirion.** Rechecked `tirion --version` (`0.5.0.983+a793bae22837`) and `--help` against §2, including both Build route flags, fail-on-ask, repeatable `--allow-tool`, `--no-subagents` and `--no-memory-auto-save`. Bundled `automate/headless-internals.md` and `automate/headless-details.md` at this revision describe `session_id`, `provider`, `configured_model`, `effective_model`, `outcome.status`, `exit_classification`, `exit_code`, `final_text`, startup failures and reconciliation after exit 75. The `sonarqube_ci` issue-search MCP tool schema accepts `projectKeys`, `branch`, `files` (component keys) and `issueStatuses` including `OPEN`. No MCP or permission settings were changed. Live issue search inside a Fixer turn, a full model-written patch and a passing target PR gate remain unverified.
+
+- **Local execution.** `npm run build && npm run lint && npm test && npm run test:coverage` passed. Both Vitest runs passed 242 tests in 21 files. V8: 96.16% statements, 92.27% branches, 99.05% functions, 98.45% lines; `coverage/lcov.info` was nonempty. The suite used disposable Git worktrees and actual Omega workflow execution with mocked remote responses and Tirion command results, including exit 75 and replay after settlement. Python helpers were exercised but not counted by V8. No official shift was run.
+
+### Milestone 3 — first live shift follow-up
+
+- **Reported Trinity reproduction, not a second live call:** the 84,980-character prompt included two large conftest excerpts. The 219.8 s answer exceeded the original 45 s deadline and enclosed otherwise valid JSON in a Markdown fence. The isolated `-I -S -B` AST selector now consumes Git blobs on stdin, not imports. Size checks count the serialized evidence, correction and Omega's actual system instructions (including the appended schema) against 40,000 characters.
+- **VERIFIED offline — Google supports native structured output in Omega 1.4.2.** Checked installed `models.d.ts:1737–1787`, `types.d.ts:2414–2420`, `framework.d.ts:144–155,1918–1919` and `runtime.d.ts:687–694`. `agent({ output: structuredOutput(fixBriefSchema), ... })` with `createProviderFromModel('google:gemini-3.8-flash', { nativeStructuredOutput: true, ... })` emitted `response_format.type=json_schema` with `strict: true`, seven required properties and `additionalProperties: false` on the injected transport. `OmegaRuntime.run` returned fenced `content` unchanged. Enabling native output explicitly disables format fallback on 400/422. This confirms the local Google adapter's request, not live acceptance by Gemini.
+- **VERIFIED offline — two independent retry layers.** With only provider `retry: false` and `maxModelCalls: 1`, a simulated 503 produced three fetches before a five-second probe deadline. With runtime `modelRetry: false` as well, one grant produced one fetch for 503 and 429, exposing the numeric `status`. `model-call-deadline.js:132–140,174–182` and an abort probe confirmed `totalTimeoutMs` and `TimeoutError`. The new 300,000 ms limit is per grant. Fake clocks cover a 219.8 s fenced success and two full timeouts. The durable reservation limit includes failed and interrupted attempts and honors a lower configured cap.
+- **Startup and shared charging.** Checked Node 22 `process.loadEnvFile(path)` (`@types/node/process.d.ts:1485–1498`) with isolated CLI tests: `.env` fills missing names, does not replace existing exports, and missing credentials stop startup before a ledger is opened. Real SQLite reservations verified 11 × 40 requests for Fixer (including failure and interruption) leave 10 single Reporter grants from 450. Reusing a completed turn costs nothing. No target API key or live model request was needed.
+- **Final local checks.** `npm run build`, `npm run lint`, `npm test` and `npm run test:coverage` passed. Both Vitest runs passed 274 tests in 23 files. V8 TypeScript coverage: 96.39% statements, 92.48% branches, 99.12% functions and 98.53% lines. The Python helpers ran in tests but are not included in the V8 percentages. No new live shift or remote quality gate analysis was run.
 
 ## Repository checks (preflight)
 
