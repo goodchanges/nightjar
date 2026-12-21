@@ -104,8 +104,9 @@ test('invalid JSON and wrong testId are rejected and charged on both routes with
   expect(await run()).toEqual({ status: 'needs-human', reason: 'attempts-exhausted' });
   expect(models()).toEqual([flash, flash, lite]);
   const log = mirror(root, 'run.log');
-  expect(log).toContain('attempt 1 failed: invalid-brief: invalid JSON');
-  expect(log).toContain('attempt 2 failed: invalid-brief: wrong testId');
+  expect(log).toContain(`${flash} attempt 1 failed: invalid-brief: invalid JSON`);
+  expect(log).toContain(`${flash} attempt 2 failed: invalid-brief: wrong testId`);
+  expect(log).toContain(`${lite} attempt 3 failed: invalid-brief: wrong testId`);
   expect(log).not.toMatch(/private-response|private-test/);
 });
 

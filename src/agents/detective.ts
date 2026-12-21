@@ -5,7 +5,7 @@ import {
 } from '@future-agi/omega-core';
 import { z } from 'zod';
 import { flash, lite } from '../config.ts';
-import { attemptLimit, ProviderOverload, type Grant } from '../state/budget.ts';
+import { attemptLimit, ProviderOverload, type Grant, type ModelOutcome } from '../state/budget.ts';
 import { buildPrompt } from './prompt.ts';
 import type { Night } from '../night.ts';
 import { collectEvidence, safeFile, type DetectiveInput } from '../tools/evidence.ts';
@@ -115,8 +115,22 @@ function failure(error: unknown, attempt: number): Failure {
   return { reason: 'detective-unavailable' };
 }
 
-function assess(result: unknown, id: string): Decision {
-  const parsed = fixBriefSchema.safeParse(result);
+function failedAttempt(error: unknown, grant: Grant | undefined, night: Night, note: (message: string) => void): Failure {
+  if (!grant) throw error; // Never retry a ledger error as a provider failure.
+  const { model, attempt } = grant;
+  const problem = failure(error, attempt);
+  const overload = error instanceof ProviderOverload ? ' (provider overloaded)' : '';
+  note(`${model} attempt ${attempt} failed: ${problem.reason}${overload}`);
+  if (problem.delay === undefined || model === lite || attempt >= attemptLimit('detective', night.config.budgets)) {
+    return { reason: problem.reason };
+  }
+  note(`backing off ${Math.round(problem.delay)} ms before attempt ${attempt + 1}`);
+  return problem;
+}
+
+function assess(outcome: ModelOutcome, id: string): Decision {
+  if (outcome.status !== 'done') return { status: 'needs-human', reason: outcome.status };
+  const parsed = fixBriefSchema.safeParse(outcome.result);
   if (!parsed.success || parsed.data.testId !== id) return { status: 'needs-human', reason: 'invalid-brief' };
   if (parsed.data.confidence < 0.5) return { status: 'needs-human', reason: 'low-confidence' };
   return { status: 'briefed', brief: parsed.data };
@@ -131,29 +145,19 @@ export async function diagnose(night: Night, input: DetectiveInput, signal: Abor
     // Both routes have the same instructions, including Omega's appended schema.
     const prepared = buildPrompt(input, detectives[flash].instructions, correction);
     if (!prepared) return { status: 'needs-human', reason: 'evidence-too-large' };
-    let attempt = 0;
-    let fallback = false;
+    let dispatched: Grant | undefined;
     try {
-      const result = await night.runStep(id, 'detective', async grant => {
-        const { prompt, sizes } = prepared;
-        note(sizes);
-        attempt = grant.attempt;
-        fallback = grant.model === lite;
-        return generate(grant.model, prompt, id, signal);
+      const outcome = await night.runStep(id, 'detective', grant => {
+        note(prepared.sizes);
+        dispatched = grant;
+        return generate(grant.model, prepared.prompt, id, signal);
       });
-      if (result.status !== 'done') return { status: 'needs-human', reason: result.status };
-      return assess(result.result, id);
+      return assess(outcome, id);
     } catch (error) {
       signal.throwIfAborted();
-      if (!attempt) throw error;
-      const problem = failure(error, attempt);
-      const overload = error instanceof ProviderOverload ? ' (provider overloaded)' : '';
-      note(`attempt ${attempt} failed: ${problem.reason}${overload}`);
-      if (problem.delay === undefined || fallback || attempt >= attemptLimit('detective', night.config.budgets)) {
-        return { status: 'needs-human', reason: problem.reason };
-      }
+      const problem = failedAttempt(error, dispatched, night, note);
+      if (problem.delay === undefined) return { status: 'needs-human', reason: problem.reason };
       correction = problem.correction;
-      note(`backing off ${Math.round(problem.delay)} ms before attempt ${attempt + 1}`);
       await sleep(problem.delay, undefined, { signal });
     }
   }
