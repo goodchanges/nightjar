@@ -59,6 +59,19 @@ test.each(['', '../escape', 'nightjar.lock', 'a/b'])('refuses unsafe night ID %s
   expect(() => new Ledger(workspace(), id, config.timezone)).toThrow('Invalid night ID');
 });
 
+test('resumes pending operations, redacts their results and never overwrites completed evidence', () => {
+  const root = workspace();
+  const first = writer(root);
+  expect(first.effects.start('pr:nightjar/fix', 'pr')).toBe(true);
+  first.close();
+  const { effects } = writer(root);
+  expect(effects.start('pr:nightjar/fix', 'pr')).toBe(false);
+  expect(effects.get('pr:nightjar/fix')).toBeUndefined();
+  effects.finish('pr:nightjar/fix', { number: 1, detail: 'token=private' });
+  expect(effects.get('pr:nightjar/fix')).toEqual({ number: 1, detail: '[REDACTED]' });
+  expect(() => effects.finish('pr:nightjar/fix', null)).toThrow('No pending');
+});
+
 test('preserves unsigned 32-bit seeds and reuses the stored value across reopen', () => {
   const root = workspace();
   const input = { ...key, iteration: 4 };

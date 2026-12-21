@@ -8,6 +8,7 @@ import {
 } from './budget.ts';
 import { openState } from './database.ts';
 import { Repairs } from './repairs.ts';
+import { Effects } from './effects.ts';
 import { ScoutStore } from './scout.ts';
 import { ShiftStore } from './shift.ts';
 import { begin, complete, type Iteration, type IterationAgent, type IterationKey, type TestResult } from './iterations.ts';
@@ -18,6 +19,7 @@ export type WitnessSlot = number | 'end';
 export class Ledger {
   readonly scout: ScoutStore;
   readonly repairs: Repairs;
+  readonly effects: Effects;
   readonly shift: ShiftStore;
   readonly #db: Database.Database;
   readonly #lock: Database.Database;
@@ -33,6 +35,7 @@ export class Ledger {
       this.#log = new RunLog(db, join(root, 'runs', nightId), timezone);
       this.scout = new ScoutStore(db, this.#log, nightId);
       this.repairs = new Repairs(db, this.#log);
+      this.effects = new Effects(db);
       this.shift = new ShiftStore(db, this.#log, nightId);
       this.interruptModels();
     } catch (error) {
