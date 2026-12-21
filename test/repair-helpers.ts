@@ -18,8 +18,8 @@ export const brief: FixBrief = {
 export const budgets = { ...config.budgets, tirionMaxModelRequests: 40,
   pools: { 'gemini-3.8-flash': 3, 'gemini-3.5-flash-lite': 120 } };
 
-export function checkout() {
-  const root = workspace({ ...fixture, targetRepoPath: 'target', budgets, surveyIterations: 2, surveyConcurrency: 1,
+export function checkout(pools = budgets.pools) {
+  const root = workspace({ ...fixture, targetRepoPath: 'target', budgets: { ...budgets, pools }, surveyIterations: 2, surveyConcurrency: 1,
     targetSonarProjectKey: 'test_fork', targetTestPaths: ['unit/test_order.py', 'unit/test_classification.py'] });
   const repo = join(root, 'target');
   cpSync(fixture.targetRepoPath, repo, { recursive: true });
@@ -33,8 +33,8 @@ export function checkout() {
   return { root, repo, git, commitSha, python: fixture.targetPython };
 }
 
-export function project() {
-  const { root, repo, git, commitSha } = checkout();
+export function project(pools = budgets.pools) {
+  const { root, repo, git, commitSha } = checkout(pools);
   const night = new Night(root, nightId);
   onTestFinished(() => night.stop());
   const target = targetFor(root, night.config, new AbortController().signal, () => {});

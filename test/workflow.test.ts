@@ -8,7 +8,7 @@ import * as pytest from '../src/tools/pytest.ts';
 import { nightShift } from '../src/workflow/night-shift.ts';
 import { mirror, nightId, query, workspace } from './helpers.ts';
 import { fixture } from './pytest-helpers.ts';
-import { brief, checkout, file } from './repair-helpers.ts';
+import { brief, budgets, checkout, file } from './repair-helpers.ts';
 import { Sonar } from '../src/tools/sonar.ts';
 
 beforeEach(() => {
@@ -86,8 +86,10 @@ test('Omega snapshots resume a failed classify step without running survey again
   expect(await cli('verify-log', `runs/${nightId}/`)).toBe(0);
 }, 15000);
 
-test('a real Omega workflow hands a survey finding to Detective and Fixer without putting model output in its checkpoint', async () => {
-  const { root, git } = checkout();
+test.each([
+  ['gemini-3.8-flash', 3], ['gemini-3.5-flash-lite', 0],
+] as const)('Omega hands a %s brief to Fixer and reports its author without checkpointing model output', async (author, cap) => {
+  const { root, git } = checkout({ ...budgets.pools, 'gemini-3.8-flash': cap });
   vi.spyOn(pytest, 'runPytest').mockResolvedValueOnce({ results: [pass] })
     .mockResolvedValueOnce({ results: [{ ...fail, traceback: 'failure trace' }] })
     .mockResolvedValueOnce({ results: [fail] }).mockResolvedValue({ results: [pass] });
@@ -102,12 +104,22 @@ test('a real Omega workflow hands a survey finding to Detective and Fixer withou
       configured_model: 'gemini-3.5-flash-lite', provider: 'google', exit_code: 0, exit_classification: 'success' }),
     exitCode: 0, stderr: '', timedOut: false };
   });
-  const start = () => main(['start', nightId], vi.fn(), join(root, 'runs'));
+  const print = vi.fn();
+  const start = () => main(['start', nightId], print, join(root, 'runs'));
   expect(await start()).toBe(0);
   expect(await start()).toBe(0);
   expect(model).toHaveBeenCalledOnce();
+  expect(JSON.parse(model.mock.calls[0]![1].body).model).toBe(author);
   expect(cli).toHaveBeenCalledOnce();
-  expect(query(root, 'SELECT status FROM flaky_tests')).toEqual([{ status: 'patched' }]);
+  expect(query(root, `SELECT status, json_extract(notes, '$.briefModel') AS author FROM flaky_tests`))
+    .toEqual([{ status: 'patched', author }]);
+  expect(mirror(root, 'run.log')).toContain(`briefed by ${author}: ${brief.testId}`);
+  const reports = print.mock.calls.map(([message]) => message).filter(message => message.includes('## Detective briefs'));
+  expect(reports).toHaveLength(2);
+  for (const report of reports) {
+    expect(report).toContain(`\`${brief.testId}\` — \`${author}\``);
+    expect(report).not.toMatch(/failure trace|Restore state|synthetic-google|fixture-session/);
+  }
   expect(readFileSync(join(root, 'state', `${nightId}.checkpoint.json`), 'utf8'))
     .not.toMatch(/failure trace|Restore state|synthetic-google|fixture-session/);
   expect(git('status', '--porcelain')).toBe('');

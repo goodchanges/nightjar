@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 import type { RunLog } from '../log/runlog.ts';
-import { settleModel } from './budget.ts';
+import { completedModel, settleModel } from './budget.ts';
 import type { TirionResult } from '../tools/tirion.ts';
 import { boundedText, localIdentity } from '../log/redact.ts';
 import type { Finding } from './scout.ts';
@@ -41,6 +41,13 @@ export class Repairs {
   briefs() {
     return this.#db.prepare<[], { testId: string; brief: string }>(`SELECT test_id AS testId,
       json_extract(notes, '$.brief') AS brief FROM flaky_tests WHERE status='briefed' ORDER BY rowid`).all();
+  }
+
+  // Fixer changes status but retains the brief. Older nights have only the original model receipt.
+  briefAuthors() {
+    const rows = this.#db.prepare<[], { testId: string; model: string | null }>(`SELECT test_id AS testId,
+      json_extract(notes, '$.briefModel') AS model FROM flaky_tests WHERE json_type(notes, '$.brief')='object' ORDER BY rowid`).all();
+    return rows.map(({ testId, model }) => ({ testId, model: model ?? completedModel(this.#db, 'detective', testId) ?? 'unknown' }));
   }
 
   claimTree(branch: string): 'new' | 'pending' | 'done' | 'failed' {
@@ -91,14 +98,15 @@ export class Repairs {
     const prior = agent === 'detective' ? 'classified' : 'briefed';
     const branch = decision.status === 'patched' ? decision.branch : null;
     const reason = decision.status === 'needs-human' ? boundedText(decision.reason) : null;
-    // Briefs have already passed the model ledger's recursive redaction and schema validation.
-    const details = decision.status === 'briefed' ? { brief: decision.brief } : { decisionReason: reason };
     this.#log.transaction(emit => {
+      // Keep provenance outside the strict, redacted brief consumed by Fixer.
+      const author = decision.status === 'briefed' ? completedModel(this.#db, 'detective', testId) : undefined;
+      const details = decision.status === 'briefed' ? { brief: decision.brief, briefModel: author } : { decisionReason: reason };
       const row = this.#db.prepare(`UPDATE flaky_tests SET status=?, fix_branch=coalesce(?, fix_branch),
         notes=json_patch(notes, ?) WHERE test_id=? AND status=?`)
         .run(decision.status, branch, JSON.stringify(details), localIdentity(testId), prior);
       if (!row.changes) throw new Error('Invalid finding transition');
-      const message = [testId, decision.status, reason ?? branch].filter(Boolean).join(': ');
+      const message = author ? `briefed by ${author}: ${testId}` : [testId, decision.status, reason ?? branch].filter(Boolean).join(': ');
       emit({ agent, step, event: 'note', data: { message } });
     });
   }

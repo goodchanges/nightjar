@@ -81,15 +81,16 @@ export class Night {
     try {
       background = this.#endWitness(Boolean(print));
       const head = this.ledger.head;
+      const report = () => morningReport(this.ledger.head, this.ledger.repairs.briefAuthors());
       // Attach cleanup before printing: even a throwing printer must not strand a live writer.
       if (background) {
         background.then(() => {
-          if (this.ledger.head.lastSeq !== head.lastSeq) print?.(morningReport(this.ledger.head));
+          if (this.ledger.head.lastSeq !== head.lastSeq) print?.(report());
         }).finally(() => this.ledger.close()).catch(() => {
           console.error('Nightjar could not finalize the background witness report.');
         });
       }
-      print?.(morningReport(head));
+      print?.(report());
     } finally {
       if (!background) this.ledger.close();
     }

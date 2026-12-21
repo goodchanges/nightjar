@@ -7,7 +7,7 @@ import { collectEvidence, type DetectiveInput } from '../src/tools/evidence.ts';
 import { Sonar } from '../src/tools/sonar.ts';
 import { Night } from '../src/night.ts';
 import { mirror, nightId, query } from './helpers.ts';
-import { brief, file, project, testId } from './repair-helpers.ts';
+import { brief, budgets, file, project, testId } from './repair-helpers.ts';
 
 vi.mock('node:timers/promises', { spy: true });
 const send = vi.fn<typeof fetch>();
@@ -83,8 +83,8 @@ test.each([0.499, 0])('low confidence %s persists needs-human without retrying',
   expect(mirror(root, 'run.log')).toContain('low-confidence');
 });
 
-function setup() {
-  const { night, finding, target, root } = project();
+function setup(pools = budgets.pools) {
+  const { night, finding, target, root } = project(pools);
   const input: DetectiveInput = { finding, test: { file, source: 'def test_victim(): pass' },
     fixtures: [], tracebacks: [], gitLog: '', sonar: [] };
   return { run: () => diagnose(night, input, target.signal), root, input, night };
@@ -158,7 +158,12 @@ test('two 503s back off with jitter, then one strict Flash Lite brief replays on
   expect(fallback.messages).toEqual(first.messages);
   await night.stop();
   const next = resume(root);
-  expect(await diagnose(next, input, new AbortController().signal)).toEqual(decision);
+  const replay = await diagnose(next, input, new AbortController().signal);
+  expect(replay).toEqual(decision);
+  next.ledger.repairs.decide('detective', testId, replay);
+  expect(next.ledger.repairs.briefAuthors()).toEqual([{ testId, model: lite }]);
+  expect(JSON.parse(next.ledger.repairs.briefs()[0]!.brief)).toEqual(brief);
+  expect(mirror(root, 'run.log')).toContain(`briefed by ${lite}: ${testId}`);
   expect(send).toHaveBeenCalledTimes(3);
   expect(query(root, `SELECT status, json_extract(result_json, '$.model') AS model,
     json_extract(result_json, '$.maxModelRequests') AS cost FROM side_effects WHERE kind='model' ORDER BY rowid`))
@@ -167,6 +172,10 @@ test('two 503s back off with jitter, then one strict Flash Lite brief replays on
   expect(query(root, `SELECT json_extract(data_json, '$.model') AS model FROM events WHERE event='budget.reused'`))
     .toEqual([{ model: lite }]);
   expect(mirror(root, 'run.log')).toContain('HTTP 503 (provider overloaded)');
+  next.ledger.repairs.decide('fixer', testId, { status: 'needs-human', reason: 'fixer-not-configured' });
+  const print = vi.fn();
+  next.finish(print);
+  expect(print).toHaveBeenCalledWith(expect.stringContaining(`\`${testId}\` — \`${lite}\``));
 });
 
 test('consecutive Flash overloads across tests open the circuit for 15 minutes, including a restart', async () => {
@@ -251,14 +260,11 @@ test('an open circuit with Lite exhausted is overload, not a false exhaustion of
 });
 
 test('Flash exhaustion dispatches Lite once; only two spent pools yield budget-reached on restart', async () => {
-  const { run, night, root, input } = setup();
-  night.config.budgets.pools[flash] = 1;
-  night.config.budgets.pools[lite] = 1;
+  const { run, night, root, input } = setup({ [flash]: 1, [lite]: 1 });
   send.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(reply(brief));
   expect(await run()).toMatchObject({ status: 'briefed' });
   await night.stop();
   const next = resume(root);
-  next.config.budgets.pools = night.config.budgets.pools;
   input.finding.testId = 'other';
   expect(await diagnose(next, input, new AbortController().signal)).toEqual({ status: 'needs-human', reason: 'budget-reached' });
   expect(models()).toEqual([flash, lite]);

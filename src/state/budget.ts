@@ -35,6 +35,12 @@ function prefix(role: ModelStep, workKey: string): string {
   return `model:${role}:${sha256(workKey)}:`;
 }
 
+/** Read the winning grant, not the current route: a crash may separate settlement from handoff. */
+export function completedModel(db: Database.Database, role: ModelStep, workKey: string) {
+  return db.prepare<[string], Grant['model']>(`SELECT json_extract(result_json, '$.model') FROM side_effects
+    WHERE kind='model' AND status='done' AND idempotency_key GLOB ?`).pluck().get(`${prefix(role, workKey)}*`);
+}
+
 function safeResult(value: ModelResult): ModelResult {
   if (typeof value === 'string') return redact(value);
   if (Array.isArray(value)) return value.map(safeResult);
