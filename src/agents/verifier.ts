@@ -12,7 +12,7 @@ import { newIssues, pollGate } from '../tools/sonar.ts';
 import { validatedBrief, type FixBrief } from './detective.ts';
 import { dispatch, treeFor, turnKey, type Tree } from './fixer.ts';
 import type { Scout } from './scout.ts';
-import { initialEvidence, trials } from './trials.ts';
+import { estimateMs, initialEvidence, trials } from './trials.ts';
 
 type Group = { scout: Scout; tree: Tree; brief: FixBrief; members: Finding[]; project: string; scope: string };
 type Gate = { passed: boolean; status: string };
@@ -41,23 +41,23 @@ async function verifyRound(group: Group, round: number, parent: string) {
   const saved = ledger.effects.get<Evidence>(key);
   if (saved) return saved;
   ledger.effects.start(key, 'verification');
+  note(scout, `${tree.branch}: estimated verification ${estimateMs(scout, members)} ms from survey and solo timings`);
   const proof = initialEvidence(members);
   const session = ledger.repairs.lastRun(turnKey(tree.branch, round))?.sessionId;
   if (session) proof.session = session;
   const policy = { name: 'diff policy', passed: false, runs: 1, seeds: [] };
   proof.stages.push(policy);
+  const start = Date.now();
   const commit = await checkedCommit(scout, tree, brief, parent, round);
+  policy.passed = Boolean(commit.sha);
+  ledger.verification.timing(tree.branch, policy, start);
   if (!commit.sha) proof.reason = commit.reason!;
   else {
-    policy.passed = true;
     proof.sha = commit.sha;
-    await trials(scout, tree.cwd, commit.sha, members, proof);
+    await trials(scout, tree, commit.sha, members, proof);
     await assertClean(scout, tree, commit.sha);
   }
   target.signal.throwIfAborted();
-  for (const stage of proof.stages) {
-    note(scout, `${tree.branch}: ${stage.name} ${stage.passed ? 'passed' : 'rejected'} (${stage.runs})`);
-  }
   ledger.effects.finish(key, proof);
   return proof;
 }

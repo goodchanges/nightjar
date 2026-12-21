@@ -64,7 +64,7 @@ function relevant({ event, data, agent }: LogEvent): boolean {
     case 'budget.done': case 'budget.reused': case 'shift.started': case 'shift.ended': return false;
     case 'note': {
       const message = String(data.message);
-      if (agent === 'verifier' && /(?: passed \(\d+\)| gate OK)$/.test(message)) return false;
+      if (agent === 'verifier' && (message.includes(': estimated verification ') || /(?: passed \(\d+\)(?: in \d+ ms)?| gate OK)$/.test(message))) return false;
       return !routine(message);
     }
     default: return true;

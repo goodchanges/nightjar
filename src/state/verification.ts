@@ -33,12 +33,32 @@ export class VerificationStore {
         AND outcome IN ('failed','error') ORDER BY iteration_id, position`).all(commit, selector);
   }
 
-  previous(key: IterationKey): Trial {
+  timings(commit: string, selector: string, members: Finding[]) {
+    const ids = JSON.stringify(members.map(row => localIdentity(row.testId)));
+    const duration = `(julianday(finished_at) - julianday(started_at)) * 86400000`;
+    const times = this.#db.prepare<[string, string, string], { suite: number | null; solo: number | null }>(`
+      SELECT avg(${duration}) FILTER (WHERE phase IN ('survey','patrol') AND test_selector=?) AS suite,
+        avg(${duration}) FILTER (WHERE phase='solo' AND test_selector IN (SELECT value FROM json_each(?))) AS solo
+      FROM iterations WHERE commit_sha=? AND status='done'`).get(selector, ids, commit)!;
+    const test = this.#db.prepare<[string, string, string], number | null>(`SELECT avg(duration_ms)
+      FROM test_results JOIN iterations USING(iteration_id) WHERE phase IN ('survey','patrol')
+      AND status='done' AND commit_sha=? AND test_selector=? AND test_id IN (SELECT value FROM json_each(?))`)
+      .pluck().get(commit, selector, ids);
+    return { suite: times.suite ?? 0, solo: times.solo ?? test ?? 0, test: test ?? 0 };
+  }
+
+  timing(branch: string, stage: Stage, start: number) {
+    const ms = Math.max(0, Date.now() - start);
+    const message = `${branch}: ${stage.name} ${stage.passed ? 'passed' : 'rejected'} (${stage.runs}) in ${ms} ms`;
+    this.#log.transaction(emit => emit({ agent: 'verifier', step: 'verify', event: 'note', data: { message } }));
+  }
+
+  previous(key: IterationKey): Trial | undefined {
     const row = this.#db.prepare<[string, string, string, number], { id: number; seed: number; status: string }>(`
       SELECT iteration_id AS id, seed, status FROM iterations
       WHERE phase=? AND commit_sha=? AND test_selector=? AND iteration=?`)
       .get(key.phase, key.commitSha, localIdentity(key.testSelector), key.iteration);
-    if (!row || row.status === 'running') throw new Error('Missing verification receipt');
+    if (!row || row.status === 'running') return;
     const results = this.#db.prepare<[number], Selection>(`SELECT test_id AS testId, outcome FROM test_results
       WHERE iteration_id=? ORDER BY position`).all(row.id);
     return { results, seed: row.seed, ...(row.status !== 'done' && { infra: 'incomplete verification run' }) };

@@ -35,6 +35,7 @@ async function setup(options: { single?: boolean; real?: boolean } = {}) {
   onTestFinished(() => night.stop());
   const { ledger, config } = night;
   config.verifyRepeats = 2;
+  config.verifyFreshRuns = 2;
   config.verifyShuffledSuites = 2;
   if (options.real) config.targetTestPaths = ['unit/test_order.py'];
   const controller = new AbortController();
@@ -82,7 +83,10 @@ async function setup(options: { single?: boolean; real?: boolean } = {}) {
   const run = vi.spyOn(pytest, 'runPytest');
   if (!options.real) run.mockImplementation(async (_, mode) => {
     if ('pair' in mode) return { results: mode.pair.map(pass) };
-    if ('count' in mode) return { results: mode.count === 1 ? [pass(mode.testId)] : [pass(`${testId}[1-2]`), pass(`${testId}[2-2]`)] };
+    if ('count' in mode) {
+      const prefix = mode.testId.endsWith(']') ? `${mode.testId.slice(0, -1)}-` : `${mode.testId}[`;
+      return { results: mode.count === 1 ? [pass(mode.testId)] : [pass(`${prefix}1-2]`), pass(`${prefix}2-2]`)] };
+    }
     return { results };
   });
   const rows = () => query(root, `SELECT status, gate_status, pr_url, notes FROM flaky_tests ORDER BY rowid`) as
@@ -98,14 +102,14 @@ test('replays every failing seed once in the patch, checks pair, isolated member
   await ctx.verify();
   expect(rows(), mirror(root, 'run.log')).toMatchObject(Array(2).fill({ status: 'ready-for-human', gate_status: 'OK', pr_url: pull.url }));
   const modes = run.mock.calls.map(([, mode]) => mode);
-  expect(modes.slice(0, 6)).toEqual([{ seed: seeds[0] }, { seed: seeds[1] }, { pair: [prepare, testId] },
-    { testId, count: 2 }, { testId: sibling, count: 1 }, { testId: sibling, count: 1 }]);
+  expect(modes.slice(0, 7)).toEqual([{ seed: seeds[0] }, { seed: seeds[1] }, { pair: [prepare, testId] },
+    { testId, count: 2 }, { testId: sibling, count: 2 }, { testId: sibling, count: 1 }, { testId: sibling, count: 1 }]);
   expect(new Set(modes.filter(mode => 'seed' in mode).map(mode => mode.seed)).size).toBe(4);
   expect(run.mock.calls.every(([target]) => target.repo === cwd && target.cwd === join(cwd, 'tests'))).toBe(true);
   expect(publish).toHaveBeenCalledOnce();
   expect(conclude).toHaveBeenCalledWith(pull, expect.stringContaining('gate: `OK`'), true);
   const body = publish.mock.calls[0]![0];
-  for (const expected of [testId, sibling, ...seeds.map(String), '2/4', '0/7', '0/6', '0.007813', 'session-1',
+  for (const expected of [testId, sibling, ...seeds.map(String), '2/4', '0/7', '0/8', '0.007813', 'session-1',
     'diff policy: passed', 'replay: passed', 'isolate: passed', 'shuffled: passed', brief.hypothesis, always]) expect(body).toContain(expected);
   expect(body).toContain(`\`${prepare}\` → \`${testId}\``);
   const evidence = JSON.parse(rows()[0]!.notes).verification;
@@ -145,8 +149,8 @@ test.each([
   [4, [pass(testId)], 'incomplete isolation'],
   [4, [pass('unrelated'), pass('other')], 'wrong isolated test'],
   [6, [fail(sibling)], `isolation failed: ${sibling}`],
-  [7, results.filter(row => row.testId !== sibling), `not run: ${sibling}`],
-  [8, [...results, fail('unrelated')], 'new failure: unrelated'],
+  [8, results.filter(row => row.testId !== sibling), `not run: ${sibling}`],
+  [9, [...results, fail('unrelated')], 'new failure: unrelated'],
 ] as const)('rejects at invocation %i: %s', async (at, failures, reason) => {
   const ctx = await setup();
   const original = ctx.run.getMockImplementation()!;
@@ -202,7 +206,7 @@ test('repairs redacted new issues on the same branch and repeats every check on 
   expect(cmd.cwd).toBe(ctx.cwd);
   expect(cmd.stdin).toContain('python:test');
   expect(cmd.stdin).not.toContain('private');
-  expect(ctx.run).toHaveBeenCalledTimes(16);
+  expect(ctx.run).toHaveBeenCalledTimes(18);
   expect(ctx.publish).toHaveBeenCalledTimes(2);
   expect(ctx.publish.mock.calls[1]![0]).toContain('session-2');
   expect(ctx.conclude.mock.calls.map(args => args[2])).toEqual([false, true]);
@@ -264,7 +268,7 @@ test.each([true, false])('a late sibling reuses the branch, checking previous fu
   expect(ctx.tirion).toHaveBeenCalledOnce();
   expect(ctx.rows(), mirror(ctx.root, 'run.log')).toMatchObject(Array(2).fill({ status: passes ? 'ready-for-human' : 'rejected', pr_url: pull.url }));
   expect(ctx.conclude).toHaveBeenLastCalledWith(pull, expect.stringContaining(sibling), passes);
-  expect(ctx.run).toHaveBeenCalledTimes(passes ? 8 : 6);
+  expect(ctx.run).toHaveBeenCalledTimes(passes ? 9 : 6);
   expect(ctx.publish).toHaveBeenCalledTimes(passes ? 2 : 1);
 }, 15_000);
 
@@ -305,7 +309,7 @@ test('an interruption between trials reuses every committed result and retries o
   await expect(ctx.verify()).rejects.toThrow(/abort/i);
   await reopen(ctx);
   await ctx.verify();
-  expect(ctx.run).toHaveBeenCalledTimes(9);
+  expect(ctx.run).toHaveBeenCalledTimes(10);
   expect(ctx.run.mock.calls[1]![1]).toEqual(ctx.run.mock.calls[2]![1]);
   expect(ctx.rows()[0]!.status).toBe('ready-for-human');
   expect(ctx.tirion).toHaveBeenCalledOnce();
@@ -323,7 +327,7 @@ test('resuming a gate poll after rework never revisits an older PR head or resta
   expect(ctx.gate.mock.calls[2]![2]).toBe(ctx.gate.mock.calls[1]![2]);
   expect(ctx.gate.mock.calls[2]![5]).toBeLessThan(ctx.gate.mock.calls[1]![5]!);
   expect(ctx.tirion).toHaveBeenCalledTimes(2);
-  expect(ctx.run).toHaveBeenCalledTimes(16);
+  expect(ctx.run).toHaveBeenCalledTimes(18);
   expect(ctx.conclude.mock.calls.map(args => args[2])).toEqual([false, true]);
   expect(ctx.rows()[0]!.status).toBe('ready-for-human');
 }, 15_000);
