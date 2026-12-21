@@ -1,21 +1,24 @@
 import type Database from 'better-sqlite3';
 import { boundedText, localIdentity } from '../log/redact.ts';
 import type { RunLog } from '../log/runlog.ts';
-import type { IterationKey, TestResult } from './iterations.ts';
+import { complete, type IterationKey, type TestResult } from './iterations.ts';
+import type { Reason } from '../guardrails/diff-policy.ts';
 import { groupKey } from './groups.ts';
 import type { Finding } from './scout.ts';
 
 export type Stage = { name: string; passed: boolean; runs: number; seeds: number[] };
 export type Counts = { testId: string; passes: number; failures: number; odds: number };
+export type Rejection = { stage: string; failingTestIds: string[]; reason: string; seed?: number; output?: string; reasons?: Reason[] };
 export type Evidence = {
   stages: Stage[]; counts: Counts[]; baseline: string[]; reason?: string; sha?: string; session?: string;
+  rejection?: Rejection;
 };
 export type Resolution = {
   status: 'rejected' | 'needs-human' | 'ready-for-human' | 'merged'; reason: string;
   url?: string; gate?: string; round?: number;
 };
 type Selection = Pick<TestResult, 'testId' | 'outcome'>;
-export type Trial = { seed: number; results: Selection[]; infra?: string };
+export type Trial = { seed: number; results: Selection[]; infra?: string; output?: string };
 
 export class VerificationStore {
   readonly #db: Database.Database;
@@ -24,6 +27,9 @@ export class VerificationStore {
   constructor(db: Database.Database, log: RunLog) {
     this.#db = db;
     this.#log = log;
+    db.exec(`CREATE TABLE IF NOT EXISTS verification_diagnostics (
+      iteration_id INTEGER PRIMARY KEY REFERENCES iterations(iteration_id), output TEXT NOT NULL, infra TEXT
+    )`);
   }
 
   baseline(commit: string, selector: string) {
@@ -61,17 +67,26 @@ export class VerificationStore {
     if (!row || row.status === 'running') return;
     const results = this.#db.prepare<[number], Selection>(`SELECT test_id AS testId, outcome FROM test_results
       WHERE iteration_id=? ORDER BY position`).all(row.id);
-    return { results, seed: row.seed, ...(row.status !== 'done' && { infra: 'incomplete verification run' }) };
+    const diagnostic = this.#db.prepare<[number], { output: string; infra: string | null }>(
+      'SELECT output, infra FROM verification_diagnostics WHERE iteration_id=?').get(row.id);
+    return { results, seed: row.seed, output: diagnostic?.output ?? '',
+      ...(row.status !== 'done' && { infra: diagnostic?.infra ?? 'incomplete verification run' }) };
   }
 
-  // Unlike survey infrastructure, a broken verification report is a terminal rejection, not a retry.
-  infra(id: number, reason: string) {
+  // Commit diagnostics with their job, never after it: even a kill before stage assessment must preserve feedback.
+  record(id: number, result: { results: TestResult[] } | { infra: string }, output: string) {
     this.#log.transaction(emit => {
+      const reason = 'infra' in result ? boundedText(result.infra) : null;
+      this.#db.prepare('INSERT INTO verification_diagnostics VALUES (?, ?, ?)').run(id, boundedText(output), reason);
+      if ('results' in result) {
+        if (!complete(this.#db, id, result.results, { agent: 'verifier' }, emit)) throw new Error('Duplicate verification result');
+        return;
+      }
       const row = this.#db.prepare<[string, number], { phase: string; iteration: number; seed: number }>(`
         UPDATE iterations SET status='infra', finished_at=? WHERE iteration_id=? AND status='running'
         RETURNING phase, iteration, seed`).get(new Date().toISOString(), id)!;
       emit({ agent: 'verifier', step: row.phase, event: 'iteration.infra',
-        data: { id, iteration: row.iteration, seed: row.seed, reason } });
+        data: { id, iteration: row.iteration, seed: row.seed, reason: reason! } });
     });
   }
 

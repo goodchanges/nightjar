@@ -6,7 +6,7 @@ import { outputLimit, redact } from '../log/redact.ts';
 import { withProcess, type Execution, type ProcessContext, type PytestJob } from './process.ts';
 import { machineError, reconcile, type PytestResult } from './reportlog.ts';
 
-export type Target = ProcessContext & { repo: string; selector: string };
+export type Target = ProcessContext & { repo: string; selector: string; verification?: boolean };
 export type Mode = PytestJob;
 export type Polluter = ({ polluter: string } | { reason: string } | { infra: string }) & { output?: string; exitCode?: number | null };
 
@@ -28,18 +28,26 @@ function report(dir: string, file: string): string {
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
 }
 
-export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000): Promise<PytestResult> {
+function pytestReport(target: Target, mode: Mode, run: Execution, dir: string): PytestResult {
+  if (run.code === 64) return { infra: 'supervisor refused an invalid pytest request' };
+  const outcome = reconcile(target, run, report(dir, 'junit.xml'), report(dir, 'report.jsonl'));
+  if ('infra' in outcome) return outcome;
+  if ('pair' in mode && (outcome.results.length !== 2 || mode.pair.some((id, i) => outcome.results[i]?.testId !== id))) {
+    return { infra: 'wrong direct pair selection or order' };
+  }
+  if ('count' in mode && outcome.results.length !== mode.count) return { infra: 'incomplete isolation repeat count' };
+  return outcome;
+}
+
+export function pytestTail(text: string) {
+  return redact(text).trimEnd().replaceAll('\0', '\\0').slice(-outputLimit)
+    .split(/\r\n?|\n|\u2028|\u2029/).slice(-40).join('\n').toWellFormed();
+}
+
+export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000): Promise<PytestResult & { output?: string }> {
   return withProcess(target, timeoutMs, mode, (run, dir) => {
-    if (run.code === 64) return { infra: 'supervisor refused an invalid pytest request' };
-    const outcome = reconcile(target, run, report(dir, 'junit.xml'), report(dir, 'report.jsonl'));
-    if ('infra' in outcome) return outcome;
-    if ('pair' in mode && (outcome.results.length !== 2 || mode.pair.some((id, i) => outcome.results[i]?.testId !== id))) {
-      return { infra: 'wrong direct pair selection or order' };
-    }
-    if ('count' in mode && outcome.results.length !== mode.count) {
-      return { infra: 'incomplete isolation repeat count' };
-    }
-    return outcome;
+    const outcome = pytestReport(target, mode, run, dir);
+    return target.verification ? { ...outcome, output: pytestTail(`${run.stdout}\n${run.stderr}`) } : outcome;
   });
 }
 
@@ -56,8 +64,7 @@ function interpret(run: Execution, prefix: string[]): Polluter {
 
 export function polluterResult(run: Execution, prefix: string[]): Polluter {
   // The supervisor merges the search streams in order. Its own diagnostics go to stderr.
-  const text = redact([run.stdout, run.stderr].filter(Boolean).join('\n')).trimEnd();
-  const output = text.replaceAll('\0', '\\0').slice(-outputLimit).split(/\r?\n/).slice(-40).join('\n').toWellFormed();
+  const output = pytestTail([run.stdout, run.stderr].filter(Boolean).join('\n'));
   return { ...interpret(run, prefix), output, exitCode: run.code };
 }
 

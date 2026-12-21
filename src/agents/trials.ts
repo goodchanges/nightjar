@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import type { IterationKey } from '../state/iterations.ts';
 import type { Finding } from '../state/scout.ts';
 import type { Evidence, Stage, Trial } from '../state/verification.ts';
-import { runPytest, type Mode } from '../tools/pytest.ts';
+import { pytestTail, runPytest, type Mode } from '../tools/pytest.ts';
 import type { Scout } from './scout.ts';
 
 export function initialEvidence(members: Finding[]): Evidence {
@@ -19,12 +19,10 @@ async function execute(scout: Scout, key: IterationKey, mode?: Mode): Promise<Tr
   if (!work) throw new Error('Duplicate verification job');
   const result = await runPytest(target, mode ?? { seed: work.seed }).catch(() => ({ infra: 'pytest process failed' }));
   target.signal.throwIfAborted();
-  if ('infra' in result) {
-    ledger.verification.infra(work.id, result.infra);
-    return { seed: work.seed, results: [], infra: result.infra };
-  }
-  ledger.completeIteration(work.id, result.results, { agent: 'verifier' });
-  return { seed: work.seed, results: result.results };
+  const output = pytestTail('output' in result ? result.output ?? '' : '');
+  ledger.verification.record(work.id, result, output);
+  return 'infra' in result ? { seed: work.seed, results: [], infra: result.infra, output }
+    : { seed: work.seed, results: result.results, output };
 }
 
 function repeatedId(id: string, index: number, count: number) {
@@ -137,6 +135,17 @@ async function drain(scout: Scout, pending: Pending[], proof: Evidence, record: 
   if (error) throw error.reason;
 }
 
+function failingIds({ results }: Trial, { mode }: Job, baseline: Set<string>, evidence: Evidence) {
+  if (mode && 'count' in mode) return [mode.testId];
+  const expected = mode && 'pair' in mode ? [...mode.pair] : evidence.counts.map(row => row.testId);
+  const outcomes = new Map(results.map(row => [row.testId, row.outcome]));
+  const failed = new Set(expected.filter(id => outcomes.get(id) !== 'passed'));
+  for (const { testId, outcome } of results) {
+    if ((outcome === 'failed' || outcome === 'error') && !baseline.has(testId)) failed.add(testId);
+  }
+  return failed.size ? [...failed] : expected;
+}
+
 function stageRunner(scout: Scout, branch: string, baseline: Set<string>, evidence: Evidence) {
   return async (name: string, jobs: Iterable<Job>) => {
     const start = Date.now();
@@ -149,7 +158,11 @@ function stageRunner(scout: Scout, branch: string, baseline: Set<string>, eviden
       if (!mode || 'seed' in mode) seeds.set(job.iteration, trial.seed);
       entry.runs += mode && 'count' in mode ? mode.count : 1;
       const failure = assess(trial, job, baseline, evidence);
-      if (failure) evidence.reason ??= `${name}: ${failure}`;
+      if (failure && !evidence.reason) {
+        evidence.reason = `${name}: ${failure}`;
+        evidence.rejection = { stage: name, reason: failure, seed: trial.seed, output: trial.output ?? '',
+          failingTestIds: failingIds(trial, job, baseline, evidence) };
+      }
     }
     // An earlier worker may have committed a rejection while a lower-numbered job was in flight.
     // Rebuild the entire committed tally before deciding whether to launch anything.
@@ -198,7 +211,7 @@ export async function trials(base: Scout, tree: { cwd: string; branch: string },
     return;
   }
   const scout = { ...base, commitSha: sha, target: { ...target, repo: cwd, cwd: join(cwd, config.targetWorkdir),
-    maxCount: config.verifyRepeats } };
+    maxCount: config.verifyRepeats, verification: true } };
   const stage = stageRunner(scout, branch, baseline, evidence);
   await stage('replay', replays(base, members, orders));
   if (!evidence.reason) await stage('isolate', isolation(members, config));
