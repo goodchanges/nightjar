@@ -75,6 +75,12 @@ export function openState(root: string, nightId: string) {
     if (!db.prepare("SELECT 1 FROM pragma_table_info('test_results') WHERE name = 'position'").get()) {
       db.exec('ALTER TABLE test_results ADD COLUMN position INTEGER');
     }
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('test_results') WHERE name = 'traceback'").get()) {
+      db.exec('ALTER TABLE test_results ADD COLUMN traceback TEXT');
+    }
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('iterations') WHERE name = 'infra_attempts'").get()) {
+      db.exec('ALTER TABLE iterations ADD COLUMN infra_attempts INTEGER NOT NULL DEFAULT 0');
+    }
     return { db, lock };
   } catch (error) {
     db?.close();

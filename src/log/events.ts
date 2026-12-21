@@ -14,7 +14,7 @@ const fields = {
   }),
   'iteration.started': iteration,
   'iteration.retried': iteration,
-  'iteration.infra': iteration.extend({ reason: text }),
+  'iteration.infra': iteration.extend({ reason: text, attempt: z.int().positive().exactOptional() }),
   'shift.started': z.object({}),
   'shift.ended': z.object({}),
   'shift.shutdown': z.object({}),
@@ -117,7 +117,8 @@ function message({ event, data }: LogEvent): string {
     case 'shift.started': return 'shift started';
     case 'shift.ended': return 'shift ended';
     case 'shift.shutdown': return 'clean shutdown';
-    case 'iteration.infra': return `${name} infra, seed ${data.seed}: ${data.reason}`;
+    case 'iteration.infra': return `${name} infra, seed ${data.seed}: ${data.reason}`
+      + (data.attempt ? ` (attempt ${data.attempt}/3)` : '');
     case 'iteration.done': return iterationDone(name, data);
     case 'budget.reserved': return `reserved ${data.requests} ${data.model} requests for ${data.workKey}, attempt ${data.attempt}`;
     case 'budget.interrupted': return `interrupted ${data.workKey}, attempt ${data.attempt} remains charged`;

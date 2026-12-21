@@ -5,6 +5,7 @@ import { findPolluter, runPytest, targetFor } from '../src/tools/pytest.ts';
 import { mirror, query, workspace, writer } from './helpers.ts';
 import { fixture } from './pytest-helpers.ts';
 
+vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn(async () => {}) }));
 vi.mock('../src/tools/git.ts', () => ({ commitOf: vi.fn() }));
 vi.mock('../src/tools/pytest.ts', { spy: true });
 afterEach(() => vi.resetAllMocks());
@@ -21,27 +22,51 @@ function setup() {
 const pass = (testId: string) => ({ testId, outcome: 'passed' as const, durationMs: 10 });
 const fail = (testId: string, errorSignature = 'ValueError') => ({ ...pass(testId), outcome: 'failed' as const, errorSignature });
 
-test('bounded survey skips committed work, keeps infra terminal and excludes it from all results', async () => {
+test('bounded survey retries infrastructure with the original seed and counts recovered work just once', async () => {
   const scout = setup();
   let active = 0;
   let peak = 0;
   vi.mocked(runPytest).mockImplementation(async () => {
+    const firstAttempt = vi.mocked(runPytest).mock.calls.length === 1;
     active++;
     peak = Math.max(active, peak);
     await new Promise(resolve => setImmediate(resolve));
     active--;
-    return { results: [pass('item')] };
-  }).mockResolvedValueOnce({ infra: 'MemoryError' });
+    return firstAttempt ? { infra: 'MemoryError' } : { results: [pass('item')] };
+  });
   await survey(scout);
   await survey(scout);
   expect(peak).toBe(2);
-  expect(runPytest).toHaveBeenCalledTimes(5);
-  expect(query(scout.root, 'SELECT * FROM test_results')).toHaveLength(4);
-  expect(query(scout.root, "SELECT * FROM iterations WHERE status='infra'")).toHaveLength(1);
+  expect(runPytest).toHaveBeenCalledTimes(6);
+  const modes = vi.mocked(runPytest).mock.calls.map(([, mode]) => mode);
+  expect(modes.filter(mode => JSON.stringify(mode) === JSON.stringify(modes[0]))).toHaveLength(2);
+  expect(query(scout.root, 'SELECT * FROM test_results')).toHaveLength(5);
+  expect(query(scout.root, "SELECT * FROM iterations WHERE status='infra'")).toHaveLength(0);
   expect(mirror(scout.root, 'run.log')).toMatch(/infra.*MemoryError/);
   const changed = targetFor(scout.root, { ...scout.config, targetTestPaths: ['other.py'] }, scout.target.signal, vi.fn());
   expect(changed.selector).not.toBe(scout.target.selector);
   expect([...scout.ledger.scout.samples('abc', changed.selector)]).toHaveLength(0);
+});
+
+test('the infra cap survives interruption, keeps every attempt, and reports only usable iterations', async () => {
+  const scout = setup();
+  const { root, target, commitSha } = scout;
+  scout.config.surveyIterations = 1;
+  scout.ledger.shift.start({ commitSha, planned: 1, fingerprint: 'survey', selector: target.selector }, 1);
+  vi.mocked(runPytest).mockResolvedValueOnce({ infra: 'disk' }).mockRejectedValueOnce(new Error('interrupted'))
+    .mockResolvedValue({ infra: 'memory' });
+  await expect(survey(scout)).rejects.toThrow('interrupted');
+  scout.ledger.close();
+  scout.ledger = writer(root);
+  await survey(scout);
+  await survey(scout);
+  expect(runPytest).toHaveBeenCalledTimes(4);
+  const modes = vi.mocked(runPytest).mock.calls.map(([, mode]) => mode);
+  expect(modes).toEqual(Array(4).fill(modes[0]));
+  expect(scout.ledger.shift.progress()).toMatchObject({ done: 0, infra: 1, pending: 0, planned: 1 });
+  expect(query(root, `SELECT json_extract(data_json,'$.attempt') AS n FROM events WHERE event='iteration.infra'`))
+    .toEqual([{ n: 1 }, { n: 2 }, { n: 3 }]);
+  expect(query(root, 'SELECT * FROM test_results')).toEqual([]);
 });
 
 test('a changed commit stops all workers and cannot be committed as the old commit', async () => {
@@ -78,7 +103,7 @@ test('same-commit mixed outcomes alone qualify; isolation, infra, signatures and
   vi.mocked(findPolluter).mockImplementation(async (_, id) => id === 'b' ? { polluter: 'before' } : { reason: 'timeout' });
   await classify(scout);
   await classify(scout);
-  expect(runPytest).toHaveBeenCalledTimes(25); // 24 unfinished solos, one new repeat
+  expect(runPytest).toHaveBeenCalledTimes(35); // 24 unfinished solos, ten infra retries, one new repeat
   expect(vi.mocked(runPytest).mock.calls.filter(([, mode]) => 'count' in mode && mode.count === 2)
     .map(([, mode]) => mode)).toEqual([{ testId: 'd', count: 2 }]);
   expect(findPolluter).toHaveBeenCalledTimes(2);
@@ -91,9 +116,9 @@ test('same-commit mixed outcomes alone qualify; isolation, infra, signatures and
     { test_id: 'e', kind: 'infra' },
   ]);
   expect(JSON.parse(findings[1]!.notes)).toMatchObject({ signatures: ['ValueError'], commitSha: 'abc', ...wilson(1, 2),
-    evidence: ['self-polluting: leaks state into its own reruns'] });
+    evidence: ['self-polluting: leaks state into its own reruns', `search seed ${first.seed}: confirmed`] });
   expect(mirror(root, 'run.log')).toContain('no polluter found: timeout');
-});
+}, 15_000);
 
 test.each(['solo', 'repeat', 'skipped', 'missing repeat'])('infrastructure wins over %s results', async scenario => {
   const scout = setup();
@@ -131,6 +156,27 @@ function surveyed(ids: string[]) {
   }
   return scout;
 }
+
+test.each([true, false])('search retries just one different failing order and preserves both tails (found=%s)', async found => {
+  const scout = surveyed([first]);
+  const { ledger, target, commitSha, root } = scout;
+  for (const iteration of [3, 4]) {
+    const work = ledger.beginIteration({ phase: 'survey', testSelector: target.selector, commitSha, iteration }, 'scout')!;
+    ledger.completeIteration(work.id, [pass(`other${iteration}`), fail(first)], { agent: 'scout' });
+  }
+  vi.mocked(runPytest).mockImplementation(async (_, mode) => ({
+    results: 'count' in mode && mode.count === 1 ? [pass(first)] : [pass('first'), pass('second')],
+  }));
+  vi.mocked(findPolluter).mockResolvedValueOnce({ reason: 'no confirmed candidate', output: 'first tail token=private' })
+    .mockResolvedValueOnce(found ? { polluter: 'other3', output: 'found' } : { reason: 'timeout', output: 'stopped' });
+  await classify(scout);
+  expect(vi.mocked(findPolluter).mock.calls.map(([, , order]) => order)).toEqual([[polluter, first], ['other3', first]]);
+  const [row] = query(root, 'SELECT polluter, notes FROM flaky_tests') as { polluter: string | null; notes: string }[];
+  expect(row!.polluter).toBe(found ? 'other3' : null);
+  expect(row!.notes).not.toContain('private');
+  expect(JSON.parse(row!.notes).evidence).toEqual([expect.stringContaining('no confirmed candidate'),
+    'first tail [REDACTED]', expect.stringContaining('seed'), found ? 'found' : 'stopped']);
+});
 
 test('a polluter process group that failed to exit is infra, not evidence of order dependence', async () => {
   const scout = surveyed([first]);

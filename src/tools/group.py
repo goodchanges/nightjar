@@ -164,8 +164,8 @@ def launch(job):
            'PYTHONDONTWRITEBYTECODE': '1'}
     if job.order:
         # The adapter reads and revalidates the same private request, never CLI arguments.
-        return subprocess.Popen([sys.executable, str(Path(__file__).with_name('pollution.py'))],
-                                stdin=subprocess.DEVNULL, env=env)
+        return subprocess.Popen([sys.executable, '-u', str(Path(__file__).with_name('pollution.py'))],
+                                stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT, env=env)
     return subprocess.Popen([sys.executable, '-m', 'pytest', *job.flags,
                              f'--junitxml={job.workspace / "junit.xml"}',
                              f'--report-log={job.workspace / "report.jsonl"}', '--', *job.files],

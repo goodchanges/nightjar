@@ -22,8 +22,10 @@ test('keeps reportlog IDs verbatim and combines durations, errors and skips from
     <testcase><error type="OSError">File "/fork/src/a.py", line 58, in start</error></testcase>
     <testcase><skipped message="skip"/></testcase></testsuite>`;
   expect(parseJUnit(multiple, loc)).toEqual([
-    { durationMs: 100, outcome: 'failed', errorSignature: 'AssertionError @ tests/unit/test.py' },
-    { durationMs: 0, outcome: 'error', errorSignature: 'OSError @ src/a.py::start' },
+    { durationMs: 100, outcome: 'failed', errorSignature: 'AssertionError @ tests/unit/test.py',
+      traceback: 'expected > 0\nunit/test.py:23: AssertionError' },
+    { durationMs: 0, outcome: 'error', errorSignature: 'OSError @ src/a.py::start',
+      traceback: 'OSError\n\nFile "/fork/src/a.py", line 58, in start' },
     { durationMs: 0, outcome: 'skipped' },
   ]);
 });

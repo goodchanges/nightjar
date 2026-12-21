@@ -13,7 +13,7 @@ export type Iteration = { id: number; seed: number };
 export type IterationAgent = 'scout' | 'verifier';
 const resultSchema = z.object({
   testId: z.string().min(1), outcome: z.enum(['passed', 'failed', 'error', 'skipped']),
-  durationMs: z.number().nonnegative(), errorSignature: z.string().optional(),
+  durationMs: z.number().nonnegative(), errorSignature: z.string().optional(), traceback: z.string().optional(),
 });
 export type TestResult = z.infer<typeof resultSchema>;
 
@@ -79,13 +79,14 @@ export function complete(
   if (row.status !== 'running') return false;
 
   const insert = db.prepare(`INSERT INTO test_results
-    (iteration_id, test_id, outcome, duration_ms, error_signature, position) VALUES (?, ?, ?, ?, ?, ?)`);
+    (iteration_id, test_id, outcome, duration_ms, error_signature, position, traceback) VALUES (?, ?, ?, ?, ?, ?, ?)`);
   const counts = { passed: 0, failed: 0, error: 0, skipped: 0 };
   for (const [position, input] of results.entries()) {
     const result = resultSchema.parse(input);
     counts[result.outcome]++;
     insert.run(id, localIdentity(result.testId), result.outcome, result.durationMs,
-      result.errorSignature === undefined ? null : boundedText(result.errorSignature), position);
+      result.errorSignature === undefined ? null : boundedText(result.errorSignature), position,
+      result.traceback ? boundedText(result.traceback) : null);
   }
   db.prepare(`UPDATE iterations SET status = 'done', finished_at = ?, junit_path = ?
               WHERE iteration_id = ?`)

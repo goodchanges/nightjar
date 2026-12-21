@@ -24,14 +24,23 @@ export class ScoutStore {
   }
 
   infra(id: number, reason: string) {
-    this.#log.transaction(emit => {
-      const row = this.#db.prepare<[string, number], { phase: string; selector: string; iteration: number; seed: number }>(`
-        UPDATE iterations SET status = 'infra', finished_at = ? WHERE iteration_id = ? AND status = 'running'
-        RETURNING phase, test_selector AS selector, iteration, seed`).get(new Date().toISOString(), id);
+    return this.#log.transaction(emit => {
+      const row = this.#db.prepare<[string, number], {
+        phase: string; selector: string; iteration: number; seed: number; attempt: number;
+      }>(`UPDATE iterations SET infra_attempts = infra_attempts + 1,
+        status = CASE WHEN infra_attempts >= 2 THEN 'infra' ELSE 'running' END,
+        finished_at = CASE WHEN infra_attempts >= 2 THEN ? END
+        WHERE iteration_id = ? AND status = 'running'
+        RETURNING phase, test_selector AS selector, iteration, seed, infra_attempts AS attempt`)
+        .get(new Date().toISOString(), id);
       if (!row) return;
-      const { phase, selector, iteration, seed } = row;
-      emit({ agent: 'scout', step: phase, event: 'iteration.infra',
-        data: { id, iteration, seed, reason, ...iterationLabel(phase, selector, iteration) } });
+      const { phase, selector, iteration, seed, attempt } = row;
+      const data = { id, iteration, seed, ...iterationLabel(phase, selector, iteration) };
+      emit({ agent: 'scout', step: phase, event: 'iteration.infra', data: { ...data, reason, attempt } });
+      if (attempt >= 3) return;
+      emit({ agent: 'scout', step: phase, event: 'iteration.started',
+        data: { ...data, label: `${data.label ?? `iteration ${iteration}`} attempt ${attempt + 1}/3` } });
+      return attempt;
     });
   }
 
@@ -58,7 +67,7 @@ export class ScoutStore {
   classifications(): Map<string, string | null> {
     const rows = this.#db.prepare<[string], { testId: string; polluter: string | null }>(`
       SELECT test_id AS testId, polluter FROM flaky_tests
-      WHERE night_id = ? AND status = 'classified' ORDER BY rowid`).all(this.#nightId);
+      WHERE night_id = ? ORDER BY rowid`).all(this.#nightId);
     return new Map(rows.map(row => [row.testId, row.polluter]));
   }
 
@@ -69,7 +78,9 @@ export class ScoutStore {
         (night_id, test_id, kind, runs, failures, failing_seeds, polluter, status, notes)
         VALUES (?, ?, ?, ?, ?, ?, ?, 'classified', ?)`).run(this.#nightId, localIdentity(testId), kind,
         runs, failures, JSON.stringify(failingSeeds), polluter ? localIdentity(polluter) : null,
-        JSON.stringify({ ...evidence, commitSha: localIdentity(evidence.commitSha), signatures: evidence.signatures.map(boundedText) }));
+        JSON.stringify({ ...evidence, reason: evidence.reason && boundedText(evidence.reason),
+          evidence: evidence.evidence?.map(boundedText), commitSha: localIdentity(evidence.commitSha),
+          signatures: evidence.signatures.map(boundedText) }));
       const why = [polluter && `polluter ${polluter}`, finding.reason, ...(finding.evidence ?? [])].filter(Boolean).join('; ');
       const message = `${testId}: ${kind}, ${failures}/${runs} failures, Wilson 95% `
         + `[${finding.lower95.toFixed(4)}, ${finding.upper95.toFixed(4)}]${why ? `; ${why}` : ''}`;

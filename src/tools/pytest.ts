@@ -2,12 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expandPath, type LoadedConfig } from '../config.ts';
 import { canonicalJson, sha256 } from '../log/hash.ts';
+import { outputLimit, redact } from '../log/redact.ts';
 import { withProcess, type Execution, type ProcessContext, type PytestJob } from './process.ts';
 import { machineError, reconcile, type PytestResult } from './reportlog.ts';
 
 export type Target = ProcessContext & { repo: string; selector: string };
 export type Mode = PytestJob;
-export type Polluter = { polluter: string } | { reason: string } | { infra: string };
+export type Polluter = ({ polluter: string } | { reason: string } | { infra: string }) & { output?: string; exitCode?: number | null };
 
 export function targetFor(
   root: string, config: LoadedConfig, signal: AbortSignal, log: (message: string) => void,
@@ -42,7 +43,8 @@ export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000)
   });
 }
 
-export function polluterResult(run: Execution, prefix: string[]): Polluter {
+function interpret(run: Execution, prefix: string[]): Polluter {
+  if (run.code === 64) return { reason: 'supervisor refused an invalid polluter request' };
   if (run.timedOut) return { reason: 'timeout' };
   const problem = machineError(run.stdout) ?? machineError(run.stderr);
   if (problem) return { reason: problem };
@@ -52,13 +54,19 @@ export function polluterResult(run: Execution, prefix: string[]): Polluter {
   return { polluter: id };
 }
 
+export function polluterResult(run: Execution, prefix: string[]): Polluter {
+  // The supervisor merges the search streams in order. Its own diagnostics go to stderr.
+  const text = redact([run.stdout, run.stderr].filter(Boolean).join('\n')).trimEnd();
+  const output = text.replaceAll('\0', '\\0').slice(-outputLimit).split(/\r?\n/).slice(-40).join('\n').toWellFormed();
+  return { ...interpret(run, prefix), output, exitCode: run.code };
+}
+
 export async function findPolluter(
   target: Target, victim: string, order: string[], timeoutMs = 1_800_000,
 ): Promise<Polluter> {
   const prefix = order.slice(0, order.indexOf(victim) + 1);
   if (prefix.length < 2) return { reason: 'no preceding tests' };
   return withProcess(target, timeoutMs, { victim, order: prefix }, run => {
-    if (run.code === 64) return { reason: 'supervisor refused an invalid polluter request' };
     for (const reason of ['free disk', 'available memory']) {
       if (run.stdout.includes(`nightjar: waiting for ${reason}`)) target.log(`polluter search waited for ${reason}`);
     }

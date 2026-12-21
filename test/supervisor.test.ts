@@ -24,7 +24,10 @@ test('refuses unselected files, option-like node IDs and invalid counts before s
     expect(result).toMatchObject({ code: 64, stderr: expect.stringContaining('invalid seed or repeat count') });
   }
   expect(await runPytest(context, { pair: [outside, victim] })).toHaveProperty('infra');
-  expect(await findPolluter(context, victim, [outside, victim])).toEqual({ reason: 'supervisor refused an invalid polluter request' });
+  expect(await findPolluter(context, victim, [outside, victim])).toEqual({
+    reason: 'supervisor refused an invalid polluter request', exitCode: 64,
+    output: 'Nightjar refused request: node ID must match one configured file',
+  });
 }, 20_000);
 
 test('only the configured pytest flags and values are allowed, including mandatory empty addopts', async () => {

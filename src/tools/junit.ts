@@ -1,5 +1,6 @@
 import { relative, resolve } from 'node:path';
 import sax from 'sax';
+import { boundedText } from '../log/redact.ts';
 import type { TestResult } from '../state/iterations.ts';
 
 export type Location = { repo: string; cwd: string };
@@ -83,6 +84,7 @@ export function parseJUnit(xml: string, location: Location): Case[] {
     if (!current) return;
     if (trace !== undefined && (name === 'failure' || name === 'error')) {
       current.errorSignature = signature(trace, location);
+      current.traceback = boundedText(trace.trim());
       trace = undefined;
     }
     if (name === 'testcase') {

@@ -44,7 +44,7 @@ test('database settings, constraints and dedicated writer journal', () => {
     expect(lock.pragma('journal_mode', { simple: true })).toBe('delete');
     expect(lock.pragma('busy_timeout', { simple: true })).toBe(0);
     expect(lock.inTransaction).toBe(true);
-    expect(() => db.prepare('INSERT INTO test_results VALUES (1, ?, ?, 0, NULL, 0)')
+    expect(() => db.prepare('INSERT INTO test_results VALUES (1, ?, ?, 0, NULL, 0, NULL)')
       .run('orphan', 'passed')).toThrow(/FOREIGN KEY/);
     expect(db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name").pluck().all())
       .toEqual(['events', 'flaky_tests', 'iterations', 'shift_plan', 'side_effects', 'steps', 'test_results']);
@@ -97,7 +97,8 @@ test('classification events identify the test through retry, completion and infr
   const repeat = ledger.beginIteration({ ...solo, phase: 'isolation', iteration: 1 }, 'scout')!;
   ledger.scout.infra(repeat.id, 'timeout');
   const lines = mirror(root, 'run.log').trim().split('\n');
-  expect(lines).toHaveLength(5);
+  expect(lines).toHaveLength(6);
+  expect(lines[5]).toContain('attempt 2/3 started');
   for (const line of lines) expect(line).toContain('of unit/a.py::test_one[[REDACTED]');
   expect(lines[1]).toContain('restarted');
   expect(lines[2]).toContain('solo run 3/5 of unit/a.py::test_one[[REDACTED]: failed');

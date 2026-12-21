@@ -29,9 +29,9 @@ test('serial seeded survey overrides xdist, isolates exact cases and bisects onl
       results: [{ outcome: 'passed' }, { outcome: 'passed' }],
     });
   }
-  expect(await findPolluter(context, victim, order)).toEqual({ polluter });
+  expect(await findPolluter(context, victim, order)).toEqual({ polluter, output: expect.stringContaining(polluter), exitCode: 0 });
   expect(await findPolluter(context, victim, [victim])).toHaveProperty('reason');
-  expect(await findPolluter(context, victim, order, 1)).toEqual({ reason: 'timeout' });
+  expect(await findPolluter(context, victim, order, 1)).toMatchObject({ reason: 'timeout' });
   expect(await runPytest({ ...context, files: ['missing.py'] }, { seed: 17 })).toHaveProperty('infra');
   expect(await runPytest({ ...context, python: '/missing/python' }, { seed: 17 })).toHaveProperty('infra');
   expect(await recoverRuns(context.root)).toBe(0);
@@ -51,6 +51,18 @@ test('direct pairs run just the requested IDs in order with fresh state, includi
   expect(await runPytest(context, { pair: [polluter, 'test_order.py::test_deselected'] }))
     .toEqual({ infra: 'wrong direct pair selection or order' });
 }, 30_000);
+
+test('polluter evidence keeps the redacted tail even for a failed or verbose search', () => {
+  const run = { code: 1, timedOut: false, stderr: 'Authorization: Bearer private\nlast\n',
+    stdout: Array.from({ length: 60 }, (_, i) => `line ${i}`).join('\r\n') };
+  const result = polluterResult(run, [polluter, victim]);
+  expect(result).toMatchObject({ reason: 'no confirmed candidate' });
+  expect(result.output?.split('\n')).toHaveLength(40);
+  expect(result.output).toMatch(/^line 22\n[\s\S]*line 59\n\[REDACTED\]\nlast$/);
+  const long = polluterResult({ ...run, stdout: 'a'.repeat(8000) }, []);
+  expect(long.output).toHaveLength(4096);
+  expect(long.output?.endsWith('[REDACTED]\nlast')).toBe(true);
+});
 
 test('only a confirmed predecessor can be a polluter', () => {
   const stdout = `-> the polluting test is: ${polluter}\n`;

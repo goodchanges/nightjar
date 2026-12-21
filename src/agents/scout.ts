@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { LoadedConfig } from '../config.ts';
 import { pairRuns, soloRuns, type IterationKey } from '../state/iterations.ts';
 import type { Ledger } from '../state/ledger.ts';
@@ -8,7 +9,7 @@ import { findPolluter, runPytest, type Mode, type Target } from '../tools/pytest
 export type Scout = { ledger: Ledger; config: LoadedConfig; target: Target; commitSha: string };
 
 type Suspect = {
-  testId: string; passes: number; failingSeeds: number[]; signatures: Set<string>; firstFailure?: number;
+  testId: string; passes: number; failingSeeds: number[]; signatures: Set<string>; orders: Map<number, number>;
 };
 
 export function wilson(failures: number, runs: number) {
@@ -26,10 +27,12 @@ export function wilson(failures: number, runs: number) {
 function suspects(samples: Iterable<Sample>) {
   const tests = new Map<string, Suspect>();
   for (const { id, testId, outcome, seed, errorSignature } of samples) {
-    const row: Suspect = tests.get(testId) ?? { testId, passes: 0, failingSeeds: [], signatures: new Set() };
+    const row: Suspect = tests.get(testId) ?? {
+      testId, passes: 0, failingSeeds: [], signatures: new Set(), orders: new Map(),
+    };
     if (outcome === 'passed') row.passes++;
     else {
-      row.firstFailure ??= id;
+      if (row.orders.size < 2 && !row.orders.has(seed)) row.orders.set(seed, id);
       row.failingSeeds.push(seed);
       if (errorSignature) row.signatures.add(errorSignature);
     }
@@ -47,12 +50,20 @@ async function iteration(scout: Scout, key: IterationKey, mode?: Mode) {
   target.signal.throwIfAborted();
   const work = ledger.beginIteration(key, 'scout');
   if (!work) return;
-  await checkCommit(scout);
-  const result = await runPytest(target, mode ?? { seed: work.seed });
-  await checkCommit(scout);
-  target.signal.throwIfAborted();
-  if ('infra' in result) ledger.scout.infra(work.id, result.infra);
-  else ledger.completeIteration(work.id, result.results, { agent: 'scout' });
+  for (;;) {
+    await checkCommit(scout);
+    // Each launch goes through withProcess's disk and memory wait, including retries.
+    const result = await runPytest(target, mode ?? { seed: work.seed });
+    await checkCommit(scout);
+    target.signal.throwIfAborted();
+    if (!('infra' in result)) {
+      ledger.completeIteration(work.id, result.results, { agent: 'scout' });
+      return;
+    }
+    const retry = ledger.scout.infra(work.id, result.infra);
+    if (!retry) return;
+    await sleep(100 * 2 ** (retry - 1), undefined, { signal: target.signal });
+  }
 }
 
 async function inParallel<T>(scout: Scout, jobs: Iterable<T>, run: (context: Scout, job: T) => Promise<void>) {
@@ -163,13 +174,19 @@ async function search(scout: Scout, { victim, evidence }: Pending, candidate?: s
     const confirmed = await confirmPair(scout, candidate, victim.testId);
     if (confirmed) return { ...confirmed, evidence };
   }
-  const order = scout.ledger.scout.order(victim.firstFailure!);
-  scout.target.log(`polluter search for ${victim.testId}`);
-  const result = await findPolluter(scout.target, victim.testId, order);
-  await checkCommit(scout);
-  if ('infra' in result) return { kind: 'infra', reason: result.infra, evidence };
-  return 'polluter' in result ? { kind: 'order-dependent', polluter: result.polluter, evidence }
-    : { kind: 'order-dependent', reason: `no polluter found: ${result.reason}`, evidence };
+  let reason = 'no failing order';
+  for (const [seed, id] of victim.orders) {
+    scout.target.log(`polluter search for ${victim.testId}, seed ${seed}`);
+    const result = await findPolluter(scout.target, victim.testId, scout.ledger.scout.order(id));
+    await checkCommit(scout);
+    if ('infra' in result) return { kind: 'infra', reason: result.infra, evidence };
+    const exit = result.exitCode === undefined ? '' : `, exit ${result.exitCode ?? 'unknown'}`;
+    evidence.push(`search seed ${seed}${exit}: ${'reason' in result ? result.reason : 'confirmed'}`);
+    if (result.output) evidence.push(result.output);
+    if ('polluter' in result) return { kind: 'order-dependent', polluter: result.polluter, evidence };
+    reason = result.reason;
+  }
+  return { kind: 'order-dependent', reason: `no polluter found: ${reason}`, evidence };
 }
 
 function record({ ledger, commitSha }: Scout, row: Suspect, diagnosis: Diagnosis) {
