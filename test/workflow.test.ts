@@ -9,12 +9,14 @@ import { nightShift } from '../src/workflow/night-shift.ts';
 import { mirror, nightId, query, workspace } from './helpers.ts';
 import { fixture } from './pytest-helpers.ts';
 import { brief, budgets, checkout, file, modelBrief } from './repair-helpers.ts';
-import { Sonar } from '../src/tools/sonar.ts';
+import * as sonar from '../src/tools/sonar.ts';
+import { GitHub } from '../src/tools/github.ts';
 
 beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', 'synthetic-google');
   vi.stubEnv('SONAR_TOKEN', 'synthetic-web');
   vi.stubEnv('SONARQUBE_TOKEN', 'synthetic-mcp');
+  vi.stubEnv('DISCORD_WEBHOOK_URL', '');
 });
 
 afterEach(() => {
@@ -24,7 +26,8 @@ afterEach(() => {
 });
 
 function setup() {
-  const config = { ...fixture, targetSonarProjectKey: undefined, surveyIterations: 2, surveyConcurrency: 1, isolationRepeats: 1 };
+  const config = { ...fixture, targetSonarProjectKey: undefined, surveyIterations: 2, surveyConcurrency: 1, isolationRepeats: 1,
+    budgets: { ...fixture.budgets, pools: { 'gemini-3.8-flash': 0, 'gemini-3.5-flash-lite': 0 } } };
   const root = workspace(config);
   const print = vi.fn();
   const cli = (...args: string[]) => main(args, print, join(root, 'runs'));
@@ -65,8 +68,9 @@ test('Omega snapshots resume a failed classify step without running survey again
   expect(await cli('start')).toBe(0);
   expect(checkpoint().phase).toBe('finished');
   expect(query(root, 'SELECT name FROM steps ORDER BY step_index')).toEqual(steps.map(name => ({ name })));
-  expect(query(root, "SELECT name FROM steps WHERE status='deferred' ORDER BY step_index"))
-    .toEqual(steps.slice(4, 6).map(name => ({ name })));
+  expect(query(root, "SELECT name FROM steps WHERE status!='done'")).toEqual([]);
+  expect(mirror(root, 'morning-report.md')).toContain('picked up again from step 2 of 7');
+  expect(mirror(root, 'morning-report.html')).toContain('detective-not-configured');
   expect(query(root, 'SELECT kind, status FROM flaky_tests')).toEqual([{ kind: 'intrinsic', status: 'needs-human' }]);
   expect(mirror(root, 'run.log')).toContain('picked up again from step 2 of 7');
   expect(mirror(root, 'run.log')).not.toContain('process stopped');
@@ -92,10 +96,18 @@ test.each([
   const { root, git } = checkout({ ...budgets.pools, 'gemini-3.8-flash': cap });
   vi.spyOn(pytest, 'runPytest').mockResolvedValueOnce({ results: [pass] })
     .mockResolvedValueOnce({ results: [{ ...fail, traceback: 'failure trace' }] })
-    .mockResolvedValueOnce({ results: [fail] }).mockResolvedValue({ results: [pass] });
-  vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
-  const model = vi.fn().mockResolvedValue(Response.json({ choices: [{ finish_reason: 'stop',
-    message: { role: 'assistant', content: JSON.stringify(modelBrief) } }] }));
+    .mockResolvedValueOnce({ results: [fail] }).mockImplementation(async (_, mode) => {
+      if (!('count' in mode) || mode.count === 1) return { results: [pass] };
+      return { results: Array.from({ length: mode.count }, (_, i) => ({ ...pass, testId: `${mode.testId}[${i + 1}-${mode.count}]` })) };
+    });
+  vi.spyOn(sonar.Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
+  const published = { number: 31, url: 'https://github.com/goodchanges/trinity/pull/31' };
+  const publish = vi.spyOn(GitHub.prototype, 'publish').mockResolvedValue(published);
+  const conclude = vi.spyOn(GitHub.prototype, 'conclude').mockResolvedValue();
+  vi.spyOn(sonar, 'pollGate').mockResolvedValue({ passed: true, status: 'OK' });
+  const greeting = 'Good morning. Coffee has taken wing. Mind the feathers.';
+  const response = (content: string) => Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }] });
+  const model = vi.fn().mockResolvedValueOnce(response(JSON.stringify(modelBrief))).mockResolvedValueOnce(response(greeting));
   vi.stubGlobal('fetch', model);
   const cli = vi.spyOn(LocalSandbox.prototype, 'run').mockImplementation(async cmd => {
     const path = join(cmd.cwd!, file);
@@ -108,11 +120,17 @@ test.each([
   const start = () => main(['start', nightId], print, join(root, 'runs'));
   expect(await start()).toBe(0);
   expect(await start()).toBe(0);
-  expect(model).toHaveBeenCalledOnce();
+  expect(model).toHaveBeenCalledTimes(2); // one brief, one greeting, no redispatch on restart
+  expect(publish).toHaveBeenCalledOnce();
+  expect(conclude).toHaveBeenCalledWith(published, expect.stringContaining('0/221'), true);
+  for (const name of ['morning-report.md', 'morning-report.html']) {
+    const page = mirror(root, name);
+    for (const detail of [greeting, author, 'ready-for-human', published.url, '0/221']) expect(page).toContain(detail);
+  }
   expect(JSON.parse(model.mock.calls[0]![1].body).model).toBe(author);
   expect(cli).toHaveBeenCalledOnce();
   expect(query(root, `SELECT status, json_extract(notes, '$.briefModel') AS author FROM flaky_tests`))
-    .toEqual([{ status: 'patched', author }]);
+    .toEqual([{ status: 'ready-for-human', author }]);
   expect(mirror(root, 'run.log')).toContain(`briefed by ${author}: ${brief.testId}`);
   const reports = print.mock.calls.map(([message]) => message).filter(message => message.includes('## Detective briefs'));
   expect(reports).toHaveLength(2);

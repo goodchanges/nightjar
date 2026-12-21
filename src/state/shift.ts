@@ -82,13 +82,13 @@ export class ShiftStore {
     return true;
   }
 
-  step(name: Step, status: 'running' | 'done' | 'deferred', detail?: string) {
+  step(name: Step, status: 'running' | 'done') {
     const now = new Date().toISOString();
     this.#log.transaction(emit => {
       this.#db.prepare(`INSERT INTO steps VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(night_id, step_index) DO UPDATE SET status=excluded.status, finished_at=excluded.finished_at`)
         .run(this.#nightId, steps.indexOf(name) + 1, name, status, now, status === 'running' ? null : now);
-      const message = detail ?? `${name} ${status}`;
+      const message = `${name} ${status}`;
       emit({ agent: 'nightjar', step: name, event: 'note', data: { message } });
     });
   }

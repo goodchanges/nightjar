@@ -16,6 +16,7 @@ const cli = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
 function project(concurrency: number, targetTestPaths = fixture.targetTestPaths) {
   const root = workspace({ ...fixture, targetSonarProjectKey: undefined, targetRepoPath: 'target',
     targetTestPaths, surveyIterations: concurrency + 1,
+    budgets: { ...fixture.budgets, pools: { 'gemini-3.8-flash': 0, 'gemini-3.5-flash-lite': 0 } },
     surveyConcurrency: concurrency, isolationRepeats: 2 });
   const repo = join(root, 'target');
   cpSync(fixture.targetRepoPath, repo, { recursive: true });

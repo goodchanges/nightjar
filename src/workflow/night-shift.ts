@@ -6,7 +6,10 @@ import {
 } from '@future-agi/omega-core';
 import { investigate } from '../agents/detective.ts';
 import { fix } from '../agents/fixer.ts';
+import { renderReport, report } from '../agents/reporter.ts';
 import { classify, survey, type Scout } from '../agents/scout.ts';
+import { verify } from '../agents/verifier.ts';
+import { patrol } from './patrol.ts';
 import { canonicalJson, sha256 } from '../log/hash.ts';
 import { Night } from '../night.ts';
 import { describe, steps, type Step } from '../state/shift.ts';
@@ -37,10 +40,9 @@ async function perform(name: Step, scout: Shift) {
   else if (name === 'classify') await classify(scout);
   else if (name === 'investigate') await investigate(scout.night, target);
   else if (name === 'fix') await fix(scout, scout.nightId);
-  else if (name !== 'report') {
-    ledger.shift.step(name, 'deferred', `${name} deferred: not implemented in milestone 3`);
-    return 'deferred';
-  }
+  else if (name === 'verify') await verify(scout, scout.nightId);
+  else if (name === 'patrol') await patrol(scout);
+  else await report(scout.night, scout.nightId, target.signal);
   target.signal.throwIfAborted();
   ledger.shift.step(name, 'done');
   return 'done';
@@ -88,7 +90,9 @@ export async function nightShift(root: string, nightId: string, signal: AbortSig
       throw error;
     });
     const fingerprint = sha256(canonicalJson([commitSha, target.repo, target.python, target.selector,
-      config.surveyIterations, config.isolationRepeats]));
+      config.surveyIterations, config.isolationRepeats, config.verifyRepeats, config.verifyShuffledSuites,
+      config.shiftEnd, config.timezone, config.maxGateRounds, config.autoMerge, config.forkRemote,
+      config.baseBranch, config.targetSonarProjectKey ?? null]));
     started = ledger.shift.start({ commitSha, selector: target.selector, planned: config.surveyIterations, fingerprint },
       resumeIndex(checkpoint));
     if (!started && !checkpoint) throw new Error('Missing completed checkpoint');
@@ -99,7 +103,10 @@ export async function nightShift(root: string, nightId: string, signal: AbortSig
     started = false;
     const progress = ledger.shift.progress();
     print(describe(progress));
-    night.finish(print);
+    night.finish(summary => {
+      renderReport(night, nightId); // Include shift.ended and any final witness failure in the files.
+      print(summary);
+    });
     return progress.done ? 0 : 1;
   } catch (error) {
     if (started) {

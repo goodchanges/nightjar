@@ -13,6 +13,7 @@ test('loads shift defaults and keeps explicitly lowered pool caps', () => {
     verifyShuffledSuites: 20, shiftEnd: '07:00', maxGateRounds: 2, autoMerge: false, discordWitness: false,
   });
   expect(configSchema.parse({ ...config, autoMerge: true, shiftEnd: '23:59' }).autoMerge).toBe(true);
+  expect(configSchema.parse({ ...config, shiftEnd: null }).shiftEnd).toBeNull();
 });
 
 test('expands the default Tirion location and resolves explicit paths relative to the config', () => {
