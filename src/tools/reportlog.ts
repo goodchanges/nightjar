@@ -88,12 +88,17 @@ function outcomeCounts(summary: string): Record<string, number> {
   return totals;
 }
 
+export function pytestSummary(output: string) {
+  const line = output.trimEnd().split('\n').at(-1)!;
+  return hasDuration(line) ? line : '';
+}
+
 function completeOutput(output: string, cases: Case[], errors: number): boolean {
   const collected = /^collected (\d+) items?([^\n]*)/m.exec(output);
   if (!collected) return false;
   if (Number(collected[1]) - deselectedCount(collected[2]!) + errors !== cases.length) return false;
-  const summary = output.trimEnd().split('\n').at(-1)!;
-  if (!hasDuration(summary)) return false;
+  const summary = pytestSummary(output);
+  if (!summary) return false;
   const totals = outcomeCounts(summary);
   const counts = { passed: 0, failed: 0, error: 0, skipped: 0 };
   for (const row of cases) counts[row.outcome]++;

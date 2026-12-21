@@ -16,7 +16,8 @@ const prepare = 'test_order.py::test_polluter';
 const sibling = 'test_order.py::test_environment[a.b::c]';
 const always = 'other.py::test_server';
 const pass = (id: string) => ({ testId: id, outcome: 'passed' as const, durationMs: 1 });
-const fail = (id: string) => ({ ...pass(id), outcome: 'failed' as const, errorSignature: 'AssertionError' });
+const fail = (id: string) => ({ ...pass(id), outcome: 'failed' as const, errorSignature: 'AssertionError',
+  traceback: `Assertion failure in ${id}\ntoken=private\nsynthetic-only` });
 const results = [pass(prepare), pass(testId), pass(sibling), fail(always)];
 const pull = { number: 17, url: 'https://github.com/goodchanges/trinity/pull/17' };
 const issue = { key: 'rule-1', rule: 'python:test', message: 'fix this token=private', component: file, issueStatus: 'OPEN' as const };
@@ -312,7 +313,7 @@ test('a rejected gate repair never updates the remote and keeps the original PR 
 });
 
 const rejected = [pass(prepare), fail(testId), fail(sibling), fail(always)];
-const output = [...Array.from({ length: 60 }, (_, i) => `diagnostic-${i} ${'x'.repeat(140)}`), 'token=private', 'synthetic-only'].join('\n');
+const summary = '== failed in 2s ==';
 
 function feedback(ctx: Awaited<ReturnType<typeof setup>>) {
   const command = ctx.tirion.mock.calls[1]![0];
@@ -326,11 +327,11 @@ test.each([
   [1, 'replay', rejected, [testId, sibling]],
   [6, 'isolate', [fail(sibling)], [sibling]],
   [8, 'shuffled', [...results, fail('regression')], ['regression']],
-] as const)('repairs invocation %i (%s) with just its redacted tail and rechecks everything on a new commit', async (at, stage, failures, ids) => {
+] as const)('repairs invocation %i (%s) with only its redacted failure traces and rechecks everything on a new commit', async (at, stage, failures, ids) => {
   const ctx = await setup();
   const original = ctx.run.getMockImplementation()!;
   ctx.run.mockImplementation((target, mode) => ctx.run.mock.calls.length === at
-    ? Promise.resolve({ results: [...failures], output }) : original(target, mode));
+    ? Promise.resolve({ results: [...failures], summary }) : original(target, mode));
   const repair = ctx.tirion.getMockImplementation()!;
   ctx.tirion.mockImplementationOnce(async cmd => {
     const grants = query(ctx.root, `SELECT status, json_extract(result_json, '$.maxModelRequests') AS requests
@@ -350,7 +351,7 @@ test.each([
   const detail = feedback(ctx);
   const mode = ctx.run.mock.calls[at - 1]![1];
   expect(detail).toMatchObject({ stage, failingTestIds: ids, seed: 'seed' in mode ? mode.seed : expect.any(Number) });
-  expect(detail.output.split('\n')).toEqual([...output.split('\n').slice(-40, -2), '[REDACTED]', '[REDACTED]']);
+  expect(detail.output).toBe([...ids.map(id => `${id} — failed\nAssertion failure in ${id}\n[REDACTED]\n[REDACTED]`), summary].join('\n'));
   expect(ctx.run).toHaveBeenCalledTimes(at + 9);
   expect(ctx.run.mock.calls[at]![1]).toEqual({ seed: ctx.seeds[0] });
   expect(log + JSON.stringify(query(ctx.root, 'SELECT * FROM verification_diagnostics'))).not.toMatch(/diagnostic-21|private|synthetic-only/);
@@ -376,7 +377,7 @@ test('an initial Fixer diff rejection gets its machine-readable reasons before a
 test.each([0, 1, 2])('an unchanged failing scenario stays rejected after exactly %i funded repairs', async limit => {
   const ctx = await setup();
   ctx.scout.config.maxVerifyRepairRounds = limit;
-  ctx.run.mockResolvedValue({ results: rejected, output });
+  ctx.run.mockResolvedValue({ results: rejected, summary });
   await ctx.verify();
   await ctx.verify();
   expect(ctx.tirion).toHaveBeenCalledTimes(limit + 1);
@@ -388,7 +389,7 @@ test.each([0, 1, 2])('an unchanged failing scenario stays rejected after exactly
 test('an unfunded verify repair never invokes Tirion or publishes a failing group', async () => {
   const ctx = await setup();
   ctx.scout.config.budgets.pools['gemini-3.5-flash-lite'] = 79;
-  ctx.run.mockResolvedValueOnce({ infra: 'missing report', output });
+  ctx.run.mockResolvedValueOnce({ results: rejected, summary });
   await ctx.verify();
   expect(ctx.tirion).toHaveBeenCalledOnce();
   expect(ctx.publish).not.toHaveBeenCalled();
@@ -401,12 +402,12 @@ test('gate feedback and verify feedback have independent limits, turn receipts a
   ctx.gate.mockResolvedValueOnce({ status: 'ERROR', passed: false });
   const original = ctx.run.getMockImplementation()!;
   ctx.run.mockImplementation((target, mode) => ctx.run.mock.calls.length === 10
-    ? Promise.resolve({ results: rejected, output }) : original(target, mode));
+    ? Promise.resolve({ results: rejected, summary }) : original(target, mode));
   await ctx.verify();
   expect(ctx.rows()[0]!.status, mirror(ctx.root, 'run.log')).toBe('ready-for-human');
   expect(ctx.tirion).toHaveBeenCalledTimes(3);
   expect(ctx.tirion.mock.calls[1]![0].stdin).toContain('python:test');
-  expect(ctx.tirion.mock.calls[2]![0].stdin).toContain('diagnostic-59');
+  expect(ctx.tirion.mock.calls[2]![0].stdin).toContain('Assertion failure in ' + testId);
   expect(ctx.publish).toHaveBeenCalledTimes(2);
   const shas = ctx.gate.mock.calls.map(args => args[2]);
   expect(ctx.git('rev-parse', `${shas[1]}^^`)).toBe(shas[0]);
@@ -423,7 +424,7 @@ async function reopen(ctx: Awaited<ReturnType<typeof setup>>) {
 
 test.each(['failed job', 'Tirion receipt', 'cursor'])('restart after the %s neither loses feedback nor repeats a completed verify turn', async cut => {
   const ctx = await setup();
-  ctx.run.mockResolvedValueOnce({ results: rejected, output });
+  ctx.run.mockResolvedValueOnce({ results: rejected, summary });
   const store = ctx.scout.ledger.verification;
   if (cut === 'failed job') {
     const timing = store.timing.bind(store);
@@ -445,7 +446,7 @@ test.each(['failed job', 'Tirion receipt', 'cursor'])('restart after the %s neit
   expect(ctx.rows()[0]!.status, mirror(ctx.root, 'run.log')).toBe('ready-for-human');
   expect(ctx.run).toHaveBeenCalledTimes(10);
   expect(ctx.tirion).toHaveBeenCalledTimes(2);
-  expect(feedback(ctx)).toMatchObject({ stage: 'replay', seed: ctx.seeds[0], output: expect.stringContaining('diagnostic-59') });
+  expect(feedback(ctx)).toMatchObject({ stage: 'replay', seed: ctx.seeds[0], output: expect.stringContaining('Assertion failure in ' + testId) });
   expect(ctx.publish).toHaveBeenCalledOnce();
   expect(mirror(ctx.root, 'run.log').match(/verify repair round 1/g)).toHaveLength(1);
   expect(query(ctx.root, `SELECT status FROM side_effects WHERE kind='tirion'`)).toEqual([{ status: 'done' }, { status: 'done' }]);

@@ -4,7 +4,8 @@ import { expandPath, type LoadedConfig } from '../config.ts';
 import { canonicalJson, sha256 } from '../log/hash.ts';
 import { outputLimit, redact } from '../log/redact.ts';
 import { withProcess, type Execution, type ProcessContext, type PytestJob } from './process.ts';
-import { machineError, reconcile, type PytestResult } from './reportlog.ts';
+import { machineError, pytestSummary, reconcile, type PytestResult } from './reportlog.ts';
+import { failed, failureReports, type Run } from './diagnostics.ts';
 
 export type Target = ProcessContext & { repo: string; selector: string; verification?: boolean };
 export type Mode = PytestJob;
@@ -28,9 +29,9 @@ function report(dir: string, file: string): string {
   return existsSync(path) ? readFileSync(path, 'utf8') : '';
 }
 
-function pytestReport(target: Target, mode: Mode, run: Execution, dir: string): PytestResult {
+function pytestReport(target: Target, mode: Mode, run: Execution, dir: string, log: string): PytestResult {
   if (run.code === 64) return { infra: 'supervisor refused an invalid pytest request' };
-  const outcome = reconcile(target, run, report(dir, 'junit.xml'), report(dir, 'report.jsonl'));
+  const outcome = reconcile(target, run, report(dir, 'junit.xml'), log);
   if ('infra' in outcome) return outcome;
   if ('pair' in mode && (outcome.results.length !== 2 || mode.pair.some((id, i) => outcome.results[i]?.testId !== id))) {
     return { infra: 'wrong direct pair selection or order' };
@@ -39,9 +40,8 @@ function pytestReport(target: Target, mode: Mode, run: Execution, dir: string): 
   return outcome;
 }
 
-// Keep all 40 diagnostic lines even when long node IDs make the tail exceed one log field.
-// Redact *before* taking any substring, and bound each line independently.
-export function pytestTail(text: string, lineLimit = 1024) {
+// Polluter search is a separate command without a machine-readable failure report.
+function pytestTail(text: string, lineLimit: number) {
   const clean = redact(text).trimEnd().replaceAll('\0', '\\0').replaceAll(/\r\n?|\u2028|\u2029/g, '\n');
   const lines: string[] = [];
   let end = clean.length;
@@ -53,10 +53,12 @@ export function pytestTail(text: string, lineLimit = 1024) {
   return lines.reverse().join('\n');
 }
 
-export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000): Promise<PytestResult & { output?: string }> {
+export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000): Promise<Run> {
   return withProcess(target, timeoutMs, mode, (run, dir) => {
-    const outcome = pytestReport(target, mode, run, dir);
-    return target.verification ? { ...outcome, output: pytestTail(`${run.stdout}\n${run.stderr}`) } : outcome;
+    const log = report(dir, 'report.jsonl');
+    const outcome = pytestReport(target, mode, run, dir, log);
+    if (!target.verification || ('results' in outcome && !outcome.results.some(failed))) return outcome;
+    return { ...outcome, summary: pytestSummary(run.stdout), reports: failureReports(log) };
   });
 }
 

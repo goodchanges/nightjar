@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
-import { boundedText, localIdentity, redact } from '../log/redact.ts';
+import { boundedText, localIdentity } from '../log/redact.ts';
+import type { Diagnostic } from '../tools/diagnostics.ts';
 import type { RunLog } from '../log/runlog.ts';
 import { complete, type IterationKey, type TestResult } from './iterations.ts';
 import type { Reason } from '../guardrails/diff-policy.ts';
@@ -19,7 +20,7 @@ export type Resolution = {
   url?: string; gate?: string;
 };
 type Selection = Pick<TestResult, 'testId' | 'outcome'>;
-export type Trial = { seed: number; results: Selection[]; infra?: string; output?: string };
+export type Trial = { id: number; seed: number; results: Selection[]; infra?: string; diagnostic?: Diagnostic };
 
 export class VerificationStore {
   readonly #db: Database.Database;
@@ -70,17 +71,20 @@ export class VerificationStore {
       WHERE iteration_id=? ORDER BY position`).all(row.id);
     const diagnostic = this.#db.prepare<[number], { output: string; infra: string | null }>(
       'SELECT output, infra FROM verification_diagnostics WHERE iteration_id=?').get(row.id);
-    return { results, seed: row.seed, output: diagnostic?.output ?? '',
+    return { id: row.id, results, seed: row.seed,
+      ...(diagnostic?.output.startsWith('{') && { diagnostic: JSON.parse(diagnostic.output) }),
       ...(row.status !== 'done' && { infra: diagnostic?.infra ?? 'incomplete verification run' }) };
   }
 
   // Commit diagnostics with their job, never after it: even a kill before stage assessment must preserve feedback.
-  record(id: number, result: { results: TestResult[] } | { infra: string }, output: string) {
+  record(id: number, result: { results: TestResult[] } | { infra: string }, diagnostic?: Diagnostic) {
     this.#log.transaction(emit => {
       const reason = 'infra' in result ? boundedText(result.infra) : null;
-      this.#db.prepare('INSERT INTO verification_diagnostics VALUES (?, ?, ?)').run(id, redact(output), reason);
+      if (diagnostic) this.#db.prepare('INSERT INTO verification_diagnostics VALUES (?, ?, ?)').run(id, JSON.stringify(diagnostic), reason);
       if ('results' in result) {
-        if (!complete(this.#db, id, result.results, { agent: 'verifier' }, emit)) throw new Error('Duplicate verification result');
+        // Keep every outcome for replay but never duplicate 199 copies of the same traceback.
+        const rows = result.results.map(({ testId, outcome, durationMs, errorSignature }) => ({ testId, outcome, durationMs, errorSignature }));
+        if (!complete(this.#db, id, rows, { agent: 'verifier' }, emit)) throw new Error('Duplicate verification result');
         return;
       }
       const row = this.#db.prepare<[string, number], { phase: string; iteration: number; seed: number }>(`

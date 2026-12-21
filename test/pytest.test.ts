@@ -53,8 +53,8 @@ test('a failed collector remains identifiable only alongside a complete suite an
 test('direct pairs run just the requested IDs in order with fresh state, including parametrized IDs', async () => {
   const context = target();
   const pair = await runPytest({ ...context, verification: true }, { pair: [polluter, victim] });
-  expect(pair.output).toContain('failed');
-  expect(pair.output!.split('\n').length).toBeLessThanOrEqual(40);
+  expect(pair.summary).toContain('failed');
+  expect(pair.reports).toMatchObject([{ testId: victim, outcome: 'failed', traceback: expect.stringContaining('assert not state') }]);
   expect(pair).toMatchObject({ results: [
     { testId: polluter, outcome: 'passed' }, { testId: victim, outcome: 'failed' },
   ] });

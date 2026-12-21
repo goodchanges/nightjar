@@ -2,7 +2,9 @@ import { join } from 'node:path';
 import type { IterationKey } from '../state/iterations.ts';
 import type { Finding } from '../state/scout.ts';
 import type { Evidence, Stage, Trial } from '../state/verification.ts';
-import { pytestTail, runPytest, type Mode } from '../tools/pytest.ts';
+import { runPytest, type Mode } from '../tools/pytest.ts';
+import { diagnose, diagnosticText } from '../tools/diagnostics.ts';
+import { boundedText } from '../log/redact.ts';
 import type { Scout } from './scout.ts';
 
 export function initialEvidence(members: Finding[]): Evidence {
@@ -12,17 +14,17 @@ export function initialEvidence(members: Finding[]): Evidence {
 
 type Job = { iteration: number; mode?: Mode; order?: string[] };
 
-async function execute(scout: Scout, key: IterationKey, mode?: Mode): Promise<Trial> {
+async function execute(scout: Scout, key: IterationKey, priority: (id: string) => number, mode?: Mode): Promise<Trial> {
   const { ledger, target } = scout;
   target.signal.throwIfAborted();
   const work = ledger.beginIteration(key, 'verifier');
   if (!work) throw new Error('Duplicate verification job');
   const result = await runPytest(target, mode ?? { seed: work.seed }).catch(() => ({ infra: 'pytest process failed' }));
   target.signal.throwIfAborted();
-  const output = pytestTail('output' in result ? result.output ?? '' : '');
-  ledger.verification.record(work.id, result, output);
-  return 'infra' in result ? { seed: work.seed, results: [], infra: result.infra, output }
-    : { seed: work.seed, results: result.results, output };
+  const diagnostic = diagnose(result, mode, priority);
+  ledger.verification.record(work.id, result, diagnostic);
+  const trial = { ...work, ...(diagnostic && { diagnostic }) };
+  return 'infra' in result ? { ...trial, results: [], infra: result.infra } : { ...trial, results: result.results };
 }
 
 function repeatedId(id: string, index: number, count: number) {
@@ -116,7 +118,8 @@ function jobKey(scout: Scout, phase: string, { iteration, mode }: Job): Iteratio
 type Pending = { job: Job; key: IterationKey };
 
 /** Workers share one cursor. Stop taking work on rejection, but settle every started process. */
-async function drain(scout: Scout, pending: Pending[], proof: Evidence, record: (job: Job, trial: Trial) => void) {
+async function drain(scout: Scout, pending: Pending[], proof: Evidence, priority: (id: string) => number,
+  record: (job: Job, trial: Trial) => void) {
   const queue = pending.values();
   let stopped = false;
   async function worker() {
@@ -125,7 +128,7 @@ async function drain(scout: Scout, pending: Pending[], proof: Evidence, record: 
         const next = queue.next();
         if (next.done) break;
         const { job, key } = next.value;
-        record(job, await execute(scout, key, job.mode));
+        record(job, await execute(scout, key, priority, job.mode));
       }
     } finally { stopped = true; }
   }
@@ -160,8 +163,10 @@ function stageRunner(scout: Scout, branch: string, baseline: Set<string>, eviden
       const failure = assess(trial, job, baseline, evidence);
       if (failure && !evidence.reason) {
         evidence.reason = `${name}: ${failure}`;
-        evidence.rejection = { stage: name, reason: failure, seed: trial.seed, output: trial.output ?? '',
-          failingTestIds: failingIds(trial, job, baseline, evidence) };
+        const failingTestIds = failingIds(trial, job, baseline, evidence);
+        const allowed = mode && 'count' in mode ? undefined : new Set(failingTestIds.map(boundedText));
+        const output = trial.diagnostic ? diagnosticText(trial.diagnostic, allowed) : '';
+        evidence.rejection = { stage: name, reason: failure, seed: trial.seed, output, failingTestIds };
       }
     }
     // An earlier worker may have committed a rejection while a lower-numbered job was in flight.
@@ -172,7 +177,9 @@ function stageRunner(scout: Scout, branch: string, baseline: Set<string>, eviden
       if (saved) record(job, saved);
       else pending.push({ job, key });
     }
-    await drain(scout, pending, evidence, record);
+    const ids = new Set(evidence.counts.map(row => row.testId));
+    const priority = (id: string) => ids.has(id) ? 0 : baseline.has(id) ? 2 : 1;
+    await drain(scout, pending, evidence, priority, record);
     entry.seeds = [...seeds.keys()].sort((a, b) => a - b).map(index => seeds.get(index)!);
     entry.passed = !evidence.reason;
     scout.ledger.verification.timing(branch, entry, start);

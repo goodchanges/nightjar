@@ -68,6 +68,7 @@ test('eight isolated victims get 200 repeats plus 20 fresh processes each, under
     GROUP BY phase ORDER BY phase`)).toEqual([{ phase: 'isolate', jobs: 168 }, { phase: 'replay', jobs: 1 }, { phase: 'shuffled', jobs: 20 }]);
   expect(await check()).toEqual(proof);
   expect(run).toHaveBeenCalledTimes(189);
+  expect(query(root, 'SELECT * FROM verification_diagnostics')).toEqual([]);
 }, 20_000);
 
 test('first rejection stops admission; slower in-flight jobs still commit and no work restarts on recovery', async () => {
