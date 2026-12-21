@@ -207,7 +207,16 @@ export class GitHub {
       if (remote === this.#sha) return true;
       requireSafe(remote === before?.headRefOid);
       return undefined;
-    }, () => io.push(this.#cwd, `${this.#sha}:${ref}`));
+    }, async () => {
+      await this.#fork(io);
+      await io.push(this.#cwd, `${this.#sha}:${ref}`);
+    });
+  }
+
+  async #write(io: Transport, args: string[], input?: string) {
+    // A lookup, push or retry may have taken seconds. Recheck both identities at the write boundary.
+    await this.#fork(io);
+    return io.write(args, input);
   }
 
   async #open(io: Transport, body: string, before?: Detail) {
@@ -219,7 +228,7 @@ export class GitHub {
       }
       requireSafe(row && row.headRefOid === this.#sha && row.state === 'OPEN' && (!before || same(row, before)));
       return { number: row.number, url: row.url };
-    }, () => io.write(['pr', 'create', '--base', 'main', '--head', this.#branch,
+    }, () => this.#write(io, ['pr', 'create', '--base', 'main', '--head', this.#branch,
       '--title', `Nightjar: ${this.#branch.slice('nightjar/'.length)}`, '--body-file', '-'], body));
   }
 
@@ -241,7 +250,7 @@ export class GitHub {
       return this.#ensure('publish', this.#sha, async () => {
         const row = await this.#current(io, pr);
         return text(row.body) === evidence ? pr : undefined;
-      }, () => io.write(['pr', 'edit', String(pr.number), '--body-file', '-'], evidence));
+      }, () => this.#write(io, ['pr', 'edit', String(pr.number), '--body-file', '-'], evidence));
     });
   }
 
@@ -254,7 +263,7 @@ export class GitHub {
     await this.#ensure('label', name, async () => {
       const rows = labels.parse(await io.read(['label', 'list', ...qualified, '--limit', '1000', '--json', 'name']));
       return rows.some(row => row.name === name) || undefined;
-    }, () => io.write(['label', 'create', name]));
+    }, () => this.#write(io, ['label', 'create', name]));
   }
 
   conclude(pr: Pull, body: string, ready: boolean): Promise<void> {
@@ -277,13 +286,13 @@ export class GitHub {
       }, async () => {
         const row = await this.#current(io, pr);
         const remove = row.labels.some(l => l.name === opposite) ? ['--remove-label', opposite] : [];
-        await io.write(['pr', 'edit', String(pr.number), '--body-file', '-', '--add-label', label, ...remove], evidence);
+        await this.#write(io, ['pr', 'edit', String(pr.number), '--body-file', '-', '--add-label', label, ...remove], evidence);
       });
       if (merge) await this.#ensure('merge', id, async () => {
         const row = await this.#current(io, pr, true);
         requireSafe(correct(row));
         return row.state === 'MERGED' || undefined;
-      }, () => io.write(['pr', 'merge', String(pr.number), '--merge', '--match-head-commit', this.#sha]));
+      }, () => this.#write(io, ['pr', 'merge', String(pr.number), '--merge', '--match-head-commit', this.#sha]));
     });
   }
 }

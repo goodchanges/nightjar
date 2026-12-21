@@ -182,6 +182,13 @@ test.each([
   expect(server.writes).toEqual([]);
 });
 
+test.each(['ls-remote', 'push'])('a remote changed after %s blocks the very next write', async stop => {
+  const { client, server } = setup();
+  server.after = command => { if (command === stop) server.push = upstream; };
+  await expect(client().publish('evidence')).rejects.toThrow(/unsafe/);
+  expect(server.writes.map(call => call.command)).toEqual(stop === 'push' ? ['push'] : []);
+});
+
 test('rejects invalid refs, config, unexpected remote heads and ambiguous matches without any writes', async () => {
   const { client, server, config } = setup();
   for (const bad of ['main', branch + ':dev', branch + '..', branch + '.lock']) {
