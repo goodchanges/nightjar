@@ -3,7 +3,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { boundedText, redact } from '../log/redact.ts';
-import type { Finding } from '../state/scout.ts';
+import { selfPollutionMarker, type Finding } from '../state/scout.ts';
 import { git } from './git.ts';
 import type { Target } from './pytest.ts';
 import { lookupReason, type Sonar, type SonarIssue, type SonarResult } from './sonar.ts';
@@ -54,6 +54,7 @@ export function excerpt(text: string, id: string, limit: number) {
 }
 
 export type DetectiveInput = {
+  selfPollution?: string;
   group?: { testId: string; file: string; failures: number; runs: number; polluter?: string; source?: string }[];
   finding: Finding; test: { file: string; source: string }; fixtures: { file: string; source: string }[];
   polluter?: { file: string; source: string }; tracebacks: string[]; gitLog: string;
@@ -91,7 +92,11 @@ export async function collectEvidence(
     return { testId, file, failures, runs, ...(polluter && { polluter }),
       ...(file !== test && { source: excerpt(redact(sources.get(file)!), testId, 2000) }) };
   });
+  const leaking = members.filter(row => row.evidence?.[0] === selfPollutionMarker);
+  const victims = leaking.map(row => row.testId).join(', ');
+  const selfPollution = `Self-pollution in ${victims}: the first fresh run passes but later in-process repeats fail, so look for state to reset in setup or teardown, not just an earlier polluter.`;
   return {
+    ...(leaking.length && { selfPollution }),
     ...(group.length > 1 && { group }), finding, test: { file: test, source: redact(sources.get(test)!) },
     fixtures: fixtures.flatMap(file => selected[file] ? [{ file, source: redact(selected[file]) }] : []),
     ...(polluter && { polluter: { file: polluter, source: excerpt(redact(sources.get(polluter)!), finding.polluter!, 8000) } }),

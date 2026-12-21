@@ -55,6 +55,7 @@ test('uses the surveyed commit, linked conftests, polluter, three distinct redac
   expect(log).not.toMatch(/avoid races|Restore token|def test_prepare|synthetic-gemini-credential/);
   const evidence = body.messages.at(-1).content;
   expect(JSON.parse(evidence).fixtures).toEqual([]); // This conftest contains only a hook, not a fixture.
+  expect(JSON.parse(evidence)).not.toHaveProperty('selfPollution');
   expect(evidence).not.toContain('def pytest_sessionstart(');
   for (const fragment of ['test_victim', 'def test_prepare(', 'Introduce fixture',
     'avoid races', '"tracebacks":["a [REDACTED]","b","c"]']) expect(evidence).toContain(fragment);
@@ -68,7 +69,8 @@ test('a shared polluter and a same-file signature form one durable transitive gr
   const { night, target, finding, root } = project();
   const sibling = 'test_order.py::test_environment[a.b::c]';
   const other = 'test_classification.py::test_other';
-  night.ledger.scout.record({ ...finding, testId: sibling, polluter: 'test_order.py::test_polluter' });
+  night.ledger.scout.record({ ...finding, testId: sibling, polluter: 'test_order.py::test_polluter',
+    evidence: ['self-polluting: leaks state into its own reruns', 'unrelated search output'] });
   night.ledger.scout.record({ ...finding, testId: other, signatures: ['ValueError'], polluter: 'test_order.py::test_polluter' });
   night.ledger.scout.record({ ...finding, testId: 'test_classification.py::test_unrelated', polluter: '' });
   vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
@@ -79,6 +81,8 @@ test('a shared polluter and a same-file signature form one durable transitive gr
   expect(payload.group.map((row: { testId: string }) => row.testId)).toEqual(ids);
   expect(payload.group[2].file).toBe('tests/unit/test_classification.py');
   expect(payload.group[2].source).toContain('test_prepare');
+  expect(payload.selfPollution).toBe(`Self-pollution in ${sibling}: the first fresh run passes but later in-process repeats fail, so look for state to reset in setup or teardown, not just an earlier polluter.`);
+  expect(payload.selfPollution).not.toContain('unrelated search output');
   await night.stop();
   const next = resume(root);
   await investigate(next, target);

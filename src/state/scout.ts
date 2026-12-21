@@ -12,6 +12,8 @@ export const baseSample = `(phase IN ('survey','patrol') OR (phase='base-check' 
 export type Sample = {
   id: number; testId: string; seed: number; outcome: TestResult['outcome']; errorSignature: string | null;
 };
+export const selfPollutionMarker = 'self-polluting: leaks state into its own reruns';
+
 export type Finding = {
   testId: string; commitSha: string; runs: number; failures: number; failingSeeds: number[];
   kind: 'intrinsic' | 'order-dependent' | 'infra'; polluter?: string; reason?: string; evidence?: string[];

@@ -2,7 +2,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { LoadedConfig } from '../config.ts';
 import { pairRuns, soloRuns, type IterationKey } from '../state/iterations.ts';
 import type { Ledger } from '../state/ledger.ts';
-import type { Finding, Sample } from '../state/scout.ts';
+import { selfPollutionMarker, type Finding, type Sample } from '../state/scout.ts';
 import { commitOf } from '../tools/git.ts';
 import { findPolluter, runPytest, type Mode, type Target } from '../tools/pytest.ts';
 
@@ -155,7 +155,7 @@ async function repeat(scout: Scout, victim: Suspect): Promise<Diagnosis | Pendin
     return { kind: 'infra', reason: 'inconclusive isolation' };
   }
   const leaks = repeats[0]?.outcome === 'passed' && repeats.slice(1).some(failed);
-  return { victim, evidence: leaks ? ['self-polluting: leaks state into its own reruns'] : [] };
+  return { victim, evidence: leaks ? [selfPollutionMarker] : [] };
 }
 
 async function confirmPair(scout: Scout, polluter: string, victim: string): Promise<Diagnosis | undefined> {
