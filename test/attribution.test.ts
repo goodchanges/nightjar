@@ -167,6 +167,55 @@ test.each([
   expect(proof.comparisons).toEqual([]);
 });
 
+test('a member failure does not hide a discovery or a regression on the very same seed', async () => {
+  const { check, run, seed } = setup();
+  run.mockResolvedValueOnce({ results: [fail(testId), fail(other), fail(third)] })
+    .mockResolvedValueOnce({ results: flaky }).mockResolvedValueOnce({ results: [pass(testId), pass(other), fail(third)] });
+  const proof = await check();
+  expect(proof.reason).toBe(`replay: failed: ${testId}`);
+  expect(proof.comparisons).toEqual([{ testId: other, seed, decision: 'pre-existing' }, { testId: third, seed, decision: 'regression' }]);
+  expect(proof.rejection?.failingTestIds).toEqual([testId, third]);
+  expect(proof.rejection?.output).toContain(`failed assertion ${testId}`);
+  expect(proof.rejection?.output).toContain(`failed assertion ${third}`);
+  expect(proof.rejection?.output).not.toContain(other);
+  expect(proof.counts).toMatchObject([{ passes: 1, failures: 1 }]);
+  expect(await check()).toEqual(proof);
+  expect(run).toHaveBeenCalledTimes(3);
+});
+
+test('three newly proven bystanders cannot crowd a regression out of the repair traces', async () => {
+  const { check, run } = setup();
+  const noisy = [pass(testId), fail('a'), fail('b'), fail('c')];
+  const broken = [...noisy, fail(third)];
+  run.mockResolvedValueOnce({ results: clean }).mockResolvedValueOnce({ results: [pass(testId)] })
+    .mockResolvedValueOnce({ results: broken }).mockResolvedValueOnce({ results: [...noisy, pass(third)] })
+    .mockResolvedValueOnce({ results: broken });
+  const proof = await check();
+  expect(proof.reason).toBe(`shuffled: new failure: ${third}`);
+  expect(proof.rejection?.failingTestIds).toEqual([third]);
+  expect(proof.rejection?.output).toContain(`failed assertion ${third}`);
+  expect(proof.rejection?.output).not.toMatch(/failed assertion [abc]/);
+  expect(await check()).toEqual(proof);
+  expect(run).toHaveBeenCalledTimes(5);
+});
+
+test('recovery respects a faster later seed that already proved a bystander on base', async () => {
+  const { check, run, scout, restart } = setup();
+  scout.config.surveyConcurrency = 2;
+  scout.config.verifyShuffledSuites = 3;
+  const slow = Promise.withResolvers<void>();
+  run.mockResolvedValueOnce({ results: clean }).mockResolvedValueOnce({ results: [pass(testId)] })
+    .mockImplementationOnce(async () => { await slow.promise; return { results: flaky }; })
+    .mockResolvedValueOnce({ results: flaky }).mockResolvedValueOnce({ results: flaky })
+    .mockImplementationOnce(async () => { slow.resolve(); return { results: clean }; });
+  const proof = await check();
+  expect(proof.reason).toBeUndefined();
+  expect(proof.comparisons).toEqual([{ testId: other, seed: proof.stages.at(-1)!.seeds[1], decision: 'pre-existing' }]);
+  await restart();
+  expect(await check()).toEqual(proof);
+  expect(run).toHaveBeenCalledTimes(6);
+});
+
 test('a bystander first failing on confirmation gets its own attribution, not speculative repair', async () => {
   const { check, run } = setup();
   run.mockResolvedValueOnce({ results: flaky }).mockResolvedValueOnce({ results: [fail(testId), pass(other), fail(third)] })

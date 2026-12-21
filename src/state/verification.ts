@@ -49,7 +49,9 @@ export class VerificationStore {
     const key = `comparison:${source}`;
     const saved = this.#db.prepare<[string], string>('SELECT result_json FROM side_effects WHERE idempotency_key=?').pluck().get(key);
     if (saved) return JSON.parse(saved) as string[];
-    if (candidates.length) this.#db.prepare(`INSERT INTO side_effects VALUES (?, 'comparison', 'done', ?, ?)`)
+    // An empty list can mean a faster parallel job already proved these bystanders on base.
+    // On recovery we visit jobs in index order, not necessarily the order they finished.
+    this.#db.prepare(`INSERT INTO side_effects VALUES (?, 'comparison', 'done', ?, ?)`)
       .run(key, JSON.stringify(candidates.map(localIdentity)), new Date().toISOString());
     return candidates;
   }

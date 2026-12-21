@@ -40,10 +40,12 @@ async function checkBase(ctx: Context, source: Trial, mode: Mode, ids: string[])
     scout => execute(scout, key, id => ids.includes(id) ? 0 : 1, mode));
 }
 
-async function confirm(ctx: Context, source: Trial, mode: Mode) {
+async function confirm(ctx: Context, source: Trial, mode: Mode, pending: string[]) {
   const { patch, priority } = ctx;
   const key = comparisonKey(patch, 'patch-confirm', source, mode);
-  return patch.ledger.verification.previous(key) ?? execute(patch, key, priority, mode);
+  // The first three traces on the original run may all have turned out to be pre-existing.
+  const rank = (id: string) => pending.includes(id) ? 0 : priority(id) + 1;
+  return patch.ledger.verification.previous(key) ?? execute(patch, key, rank, mode);
 }
 
 function invalid(trial: Trial, order: string[], ids: string[], baseline: Set<string>) {
@@ -74,7 +76,7 @@ export async function compare(ctx: Context, source: Trial, mode: Mode | undefine
   const pending = ids.filter(id => original.get(id)?.outcome === 'passed');
   for (const id of ids) if (failed(original.get(id)!)) record(id, 'pre-existing');
   if (!pending.length) return { decisions };
-  const confirmation = await confirm(ctx, source, selection);
+  const confirmation = await confirm(ctx, source, selection, pending);
   const issue = invalid(confirmation, order, pending, ctx.baseline);
   if (issue) return { decisions, problem: `patch confirmation: ${issue}` };
   const again = new Map(confirmation.results.map(row => [row.testId, row]));

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { IterationKey } from '../state/iterations.ts';
 import type { Finding } from '../state/scout.ts';
-import type { Evidence, Stage, Trial } from '../state/verification.ts';
+import type { Attribution, Evidence, Rejection, Stage, Trial } from '../state/verification.ts';
 import type { Mode } from '../tools/pytest.ts';
 import { diagnosticText, failed } from '../tools/diagnostics.ts';
 import { compare, execute, sameOrder, type Context } from './attribution.ts';
@@ -59,6 +59,7 @@ function reject(evidence: Evidence, stage: Stage, trial: Trial, reason: string, 
   const allowed = repeat ? undefined : new Set(ids.map(boundedText));
   const output = trial.diagnostic ? diagnosticText(trial.diagnostic, allowed) : '';
   evidence.rejection = { stage: stage.name, reason, seed: trial.seed, output, failingTestIds: ids };
+  return evidence.rejection;
 }
 
 function checkMembers(trial: Trial, mode: Mode | undefined, evidence: Evidence, stage: Stage) {
@@ -67,16 +68,16 @@ function checkMembers(trial: Trial, mode: Mode | undefined, evidence: Evidence, 
   if (!reason) return;
   const ids = new Set(evidence.counts.map(row => row.testId));
   const victims = trial.results.filter(row => ids.has(row.testId) && failed(row)).map(row => row.testId);
-  reject(evidence, stage, trial, reason, victims);
-  return reason;
+  return reject(evidence, stage, trial, reason, victims);
 }
 
 function bystanders(ctx: Context, trial: Trial, evidence: Evidence) {
+  const others = trial.results.filter(row => failed(row) && ctx.priority(row.testId) !== 0);
+  if (!others.length) return [];
   const unknown: string[] = [];
-  for (const row of trial.results) {
-    if (!failed(row)) continue;
-    if (!ctx.baseline.has(row.testId)) unknown.push(row.testId);
-    else if (!evidence.baseline.includes(row.testId)) evidence.baseline.push(row.testId);
+  for (const { testId } of others) {
+    if (!ctx.baseline.has(testId)) unknown.push(testId);
+    else if (!evidence.baseline.includes(testId)) evidence.baseline.push(testId);
   }
   return ctx.base.ledger.verification.subjects(trial.id, unknown);
 }
@@ -90,27 +91,42 @@ async function assess(ctx: Context, trial: Trial, job: Job, evidence: Evidence, 
     return;
   }
   if (order && !sameOrder(trial, order)) return reject(evidence, stage, trial, 'replay selection or order changed');
-  if (checkMembers(trial, mode, evidence, stage)) return;
-  const unknown = bystanders(ctx, trial, evidence);
-  const collector = unknown.find(id => id.startsWith('collection:'));
-  if (collector) return reject(evidence, stage, trial, `new failure: ${collector}`);
-  if (unknown.length) await adjudicate(ctx, trial, job, evidence, stage, unknown);
+  await assessSuite(ctx, trial, mode, evidence, stage);
 }
 
-async function adjudicate(ctx: Context, trial: Trial, { mode }: Job, evidence: Evidence, stage: Stage, ids: string[]) {
-  const { decisions, problem, confirmation } = await compare(ctx, trial, mode, ids);
+function noteComparisons(ctx: Context, evidence: Evidence, decisions: Attribution[]) {
   evidence.comparisons.push(...decisions);
   for (const { testId, decision } of decisions) {
     if (decision !== 'pre-existing') continue;
     ctx.baseline.add(testId);
     if (!evidence.baseline.includes(testId)) evidence.baseline.push(testId);
   }
+}
+
+function includeRegressions(rejection: Rejection, trial: Trial, confirmed: string[]) {
+  rejection.failingTestIds.push(...confirmed);
+  if (trial.diagnostic) rejection.output = diagnosticText(trial.diagnostic, new Set(rejection.failingTestIds.map(boundedText)));
+}
+
+async function assessSuite(ctx: Context, trial: Trial, mode: Mode | undefined, evidence: Evidence, stage: Stage) {
+  // A member failure stops admission immediately, but it doesn't explain unrelated failures in this run.
+  const initial = checkMembers(trial, mode, evidence, stage);
+  const unknown = bystanders(ctx, trial, evidence);
+  if (!unknown.length) return;
+  const collector = unknown.find(id => id.startsWith('collection:'));
+  if (collector) return reject(evidence, stage, trial, `new failure: ${collector}`);
+  const { decisions, problem, confirmation } = await compare(ctx, trial, mode, unknown);
+  noteComparisons(ctx, evidence, decisions);
   if (problem) return reject(evidence, stage, trial, problem);
   if (!confirmation) return;
   stage.runs++;
-  if (checkMembers(confirmation, mode, evidence, stage)) return;
+  const later = checkMembers(confirmation, mode, evidence, stage);
   const confirmed = decisions.filter(row => row.decision === 'regression').map(row => row.testId);
-  if (confirmed.length) reject(evidence, stage, trial, `new failure: ${confirmed[0]}`, confirmed);
+  if (!confirmed.length) return;
+  if (initial) return includeRegressions(initial, trial, confirmed);
+  if (later) return includeRegressions(later, confirmation, confirmed);
+  const captured = trial.diagnostic?.failures.some(row => confirmed.some(id => boundedText(id) === row.testId));
+  reject(evidence, stage, captured ? trial : confirmation, `new failure: ${confirmed[0]}`, confirmed);
 }
 
 function needsFresh(member: Finding) {
