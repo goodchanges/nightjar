@@ -6,7 +6,8 @@ import { localIdentity, redact } from '../log/redact.ts';
 
 type Budgets = Config['budgets'];
 type Emit = (event: EventInput) => void;
-export type ModelStep = keyof Budgets['models'];
+// A fallback is another attempt on the same work key, never an independent role.
+export type ModelStep = Exclude<keyof Budgets['models'], 'detectiveFallback'>;
 // Enforce at reservation time, including failed and interrupted turns from earlier processes.
 export function attemptLimit(role: ModelStep, budgets: Budgets) {
   return role === 'detective' ? Math.min(2, budgets.maxAttemptsPerWorkKey) : budgets.maxAttemptsPerWorkKey;

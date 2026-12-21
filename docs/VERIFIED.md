@@ -257,12 +257,13 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 
 ### Milestone 1 — request limits and replay
 
-`Night` reads `nightjar.config.json` with target paths, fork remote, base branch, timezone and `budgets`. The following is the **budgets object**, not environment variables. `tirionTimeoutSec` (positive integer) is required; the value below is an example. `tirionMaxModelRequests` (integer ≥ 2) now defaults to 40. Other entries show defaults; Detective also has a two-attempt hard limit. Models are pinned; pool ceilings may be lowered, including to zero, but not raised. The old `maxGeminiRequestsPerNight` key is rejected.
+`Night` reads `nightjar.config.json` with target paths, fork remote, base branch, timezone and `budgets`. The following is the **budgets object**, not environment variables. `tirionTimeoutSec` (positive integer) is required; the value below is an example. `tirionMaxModelRequests` (integer ≥ 2) now defaults to 40. Other entries show defaults; Detective's two-attempt hard limit applies to Flash, with one additional Flash Lite attempt within `maxAttemptsPerWorkKey`. Models are pinned; pool ceilings may be lowered, including to zero, but not raised. The old `maxGeminiRequestsPerNight` key is rejected.
 
 ```json
 {
   "models": {
     "detective": "gemini-3.8-flash",
+    "detectiveFallback": "gemini-3.5-flash-lite",
     "fixer": "gemini-3.5-flash-lite",
     "reporter": "gemini-3.5-flash-lite"
   },
@@ -332,6 +333,12 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 - **Startup and shared charging.** Checked Node 22 `process.loadEnvFile(path)` (`@types/node/process.d.ts:1485–1498`) with isolated CLI tests: `.env` fills missing names, does not replace existing exports, and missing credentials stop startup before a ledger is opened. Real SQLite reservations verified 11 × 40 requests for Fixer (including failure and interruption) leave 10 single Reporter grants from 450. Reusing a completed turn costs nothing. No target API key or live model request was needed.
 - **Final local checks.** `npm run build`, `npm run lint`, `npm test` and `npm run test:coverage` passed. Both Vitest runs passed 274 tests in 23 files. V8 TypeScript coverage: 96.39% statements, 92.48% branches, 99.12% functions and 98.53% lines. The Python helpers ran in tests but are not included in the V8 percentages. No new live shift or remote quality gate analysis was run.
 
+### Milestone 3 — second live shift follow-up
+
+- **Reported Trinity run:** Flash returned HTTP 503 and consumed all three configured Flash requests. A separate plain Flash Lite request succeeded. This does not establish live acceptance of a structured brief.
+- **VERIFIED offline — both Google routes use the same schema.** Checked installed `@future-agi/omega-core` 1.4.2 `dist/models.d.ts:1737–1787,1808–1815`, `framework.d.ts:144–155,1918–1919`, `types.d.ts:2414–2420` and `runtime.d.ts:687–694,739–747,1280–1288`. `createProviderFromModel` takes a `vendor:model` string; `nativeStructuredOutput: true` forces the Google Chat Completions format without a schema-less retry. A local `OmegaRuntime.run` probe with `structuredOutput(fixBriefSchema)`, `totalTimeoutMs: 300000`, both retries off and injected `fetch` captured one POST per route (`google:gemini-3.8-flash`, `google:gemini-3.5-flash-lite`). The two `response_format` objects were identical: `json_schema`, `strict: true`, seven required fields, `additionalProperties: false`.
+- **VERIFIED offline — retry hints.** `dist/model-provider-http-error.d.ts:21–25,61–65` and `.js:119–146` expose `status` and optional `retryAfterMs` from response headers. On both routes a simulated 429 with `Retry-After: 7` surfaced `retryAfterMs: 7000`. No live request was sent.
+
 ## Repository checks (preflight)
 
 **npm test: N/A until Prompt 1 scaffold**
@@ -358,15 +365,16 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 
 ### Model decision
 
-Pin each role to its listed model. **No runtime fallback** to another model or provider.
+Pin each role to its listed model. Only Detective may switch, and only to its pinned Flash Lite fallback on the same provider.
 
 | Role | Model | Pinned route | RPM | TPM | RPD |
 |---|---|---|---:|---:|---:|
 | Fixer (Tirion) | Gemini 3.5 Flash Lite | `gemini-night` → `google` / `gemini-3.5-flash-lite` | 15 | 250K | 500 |
 | Detective (Omega) | Gemini 3.8 Flash | `google:gemini-3.8-flash` | 5 | 250K | 20 |
+| Detective fallback (Omega) | Gemini 3.5 Flash Lite | `google:gemini-3.5-flash-lite` | 15 | 250K | 500 |
 | Reporter (Omega) | Gemini 3.5 Flash Lite | `google:gemini-3.5-flash-lite` | 15 | 250K | 500 |
 
-Daily request limits reset at **midnight Pacific (1:30 PM IST during the December shift)**. RPM and TPM are per-minute limits. These are planning limits, not measurements from the single-request checks. Nightjar's separate nightly ceilings are **15** for Detective's Flash pool and **450 total** for the Flash Lite pool shared by Fixer and Reporter, not 450 per role.
+Daily request limits reset at **midnight Pacific (1:30 PM IST during the December shift)**. RPM and TPM are per-minute limits. These are planning limits, not measurements from the single-request checks. Nightjar's separate nightly ceilings are **15** for Detective's Flash pool and **450 total** for the Flash Lite pool shared by Detective fallback, Fixer and Reporter, not 450 per role.
 
 ## Appendix: installed Omega export inventory
 

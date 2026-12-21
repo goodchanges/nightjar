@@ -25,7 +25,10 @@ test('pins each role, defaults to three attempts and caps each model pool once',
   const budgets = { tirionMaxModelRequests: 2, tirionTimeoutSec: 1800 };
   expect(configSchema.parse({ ...config, budgets }).budgets).toEqual({
     ...budgets, maxAttemptsPerWorkKey: 3,
-    models: { detective: 'gemini-3.8-flash', fixer: 'gemini-3.5-flash-lite', reporter: 'gemini-3.5-flash-lite' },
+    models: {
+      detective: 'gemini-3.8-flash', detectiveFallback: 'gemini-3.5-flash-lite',
+      fixer: 'gemini-3.5-flash-lite', reporter: 'gemini-3.5-flash-lite',
+    },
     pools: { 'gemini-3.8-flash': 15, 'gemini-3.5-flash-lite': 450 },
   });
 });
@@ -49,6 +52,8 @@ test.each([
   { budgets: { ...config.budgets, pools: { 'gemini-3.8-flash': -1 } } },
   { budgets: { ...config.budgets, models: { ...config.budgets.models, reporter: 'gemini-3.8-flash' } } },
   { budgets: { ...config.budgets, models: { ...config.budgets.models, detective: 'fallback' } } },
+  { budgets: { ...config.budgets, models: { detectiveFallback: 'gemini-3.8-flash' } } },
+  { budgets: { ...config.budgets, models: { detectiveFallback: false } } },
   { budgets: { ...config.budgets, maxUsd: 1 } }, { budgets: undefined },
 ])('rejects invalid config %j', override => {
   expect(configSchema.safeParse({ ...config, ...override }).success).toBe(false);

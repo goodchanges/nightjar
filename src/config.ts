@@ -42,6 +42,7 @@ export const configSchema = z.strictObject({
   budgets: z.strictObject({
     models: z.strictObject({
       detective: z.literal(flash).default(flash),
+      detectiveFallback: z.literal(lite).default(lite),
       fixer: z.literal(lite).default(lite),
       reporter: z.literal(lite).default(lite),
     }).prefault({}),

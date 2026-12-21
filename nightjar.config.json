@@ -12,6 +12,7 @@
   "baseBranch": "main",
   "timezone": "Asia/Kolkata",
   "budgets": {
+    "models": { "detectiveFallback": "gemini-3.5-flash-lite" },
     "tirionMaxModelRequests": 40,
     "tirionTimeoutSec": 1800
   }

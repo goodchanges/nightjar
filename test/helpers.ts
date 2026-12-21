@@ -13,7 +13,10 @@ export const config = {
   targetPython: '../venv/bin/python', targetPytestArgs: [], forkRemote: 'origin',
   baseBranch: 'main', timezone: 'Asia/Kolkata',
   budgets: {
-    models: { detective: 'gemini-3.8-flash', fixer: 'gemini-3.5-flash-lite', reporter: 'gemini-3.5-flash-lite' },
+    models: {
+      detective: 'gemini-3.8-flash', detectiveFallback: 'gemini-3.5-flash-lite',
+      fixer: 'gemini-3.5-flash-lite', reporter: 'gemini-3.5-flash-lite',
+    },
     pools: { 'gemini-3.8-flash': 1, 'gemini-3.5-flash-lite': 3 },
     maxAttemptsPerWorkKey: 3, tirionMaxModelRequests: 2, tirionTimeoutSec: 1800,
   } as const,
