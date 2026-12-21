@@ -1,0 +1,328 @@
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { loadConfig } from '../src/config.ts';
+import { GitHub } from '../src/tools/github.ts';
+import { targetFor } from '../src/tools/pytest.ts';
+import { query, workspace, writer } from './helpers.ts';
+
+const exec = vi.hoisted(() => vi.fn());
+vi.mock('node:child_process', () => ({ execFile: exec }));
+vi.mock('node:timers/promises', () => ({ setTimeout: vi.fn() }));
+
+const fork = 'goodchanges/trinity';
+const web = `https://github.com/${fork}`;
+const upstream = 'https://github.com/Abilityai/trinity.git\n';
+const branch = 'nightjar/fix-test-night-1';
+const ref = `refs/heads/${branch}`;
+const sha = 'a'.repeat(40);
+const next = 'b'.repeat(40);
+const pr = { number: 17, url: `${web}/pull/17` };
+const secret = 'synthetic-gh-credential';
+const initial = { ...pr, headRefName: branch, headRefOid: sha, baseRefName: 'main', isCrossRepository: false,
+  headRepositoryOwner: { login: 'goodchanges' }, state: 'OPEN', body: 'initial', labels: [] as { name: string }[] };
+type Call = { args: string[]; input?: string; command: string };
+type Options = { env: NodeJS.ProcessEnv; cwd: string; timeout: number; signal: AbortSignal };
+const flag = (args: string[], name: string) => args[args.indexOf(name) + 1]!;
+const updates = ['push', 'pr create', 'pr edit', 'label create', 'pr merge'];
+
+// A stateful destination, independent of the ledger. It can lose a response *after* accepting a write.
+class Server {
+  repo = { nameWithOwner: fork, url: web, isFork: true, owner: { login: 'goodchanges' },
+    parent: { owner: { login: 'Abilityai' }, name: 'trinity' }, defaultBranchRef: { name: 'main' } };
+  fetch = `${web}.git\n`;
+  push = 'git@github.com:goodchanges/trinity.git\n';
+  head = '';
+  rows: (typeof initial)[] = [];
+  labels: { name: string }[] = [];
+  writes: Call[] = [];
+  fail = '';
+  lose = false;
+  after: (command: string) => void = () => {};
+
+  read({ args, command }: Call) {
+    switch (command) {
+      case 'remote': return args.includes('--push') ? this.push : this.fetch;
+      case 'repo view': return JSON.stringify(this.repo);
+      case 'ls-remote': return this.head ? `${this.head}\t${ref}\n` : '';
+      case 'pr list': return JSON.stringify(this.rows);
+      case 'label list': return JSON.stringify(this.labels);
+      case 'rev-parse': return '/fixture/.git/objects\n';
+      case 'init': return '';
+      default: throw new Error(`Unexpected fake transport call: ${command}`);
+    }
+  }
+
+  write({ args, command, input }: Call) {
+    const row = this.rows[0]!;
+    switch (command) {
+      case 'push':
+        this.head = args.at(-1)!.slice(0, 40);
+        if (row) row.headRefOid = this.head;
+        break;
+      case 'pr create': this.rows.push({ ...initial, headRefOid: this.head, body: input! }); break;
+      case 'label create': this.labels.push({ name: args[2]! }); break;
+      case 'pr edit':
+        row.body = input!;
+        if (args.includes('--remove-label')) row.labels = row.labels.filter(l => l.name !== flag(args, '--remove-label'));
+        if (args.includes('--add-label')) row.labels = [...row.labels, { name: flag(args, '--add-label') }];
+        break;
+      case 'pr merge': row.state = 'MERGED'; break;
+    }
+  }
+
+  transport(program: string, args: string[], _options: Options, callback: (error: Error | null, output: string) => void) {
+    const command = program === 'gh' ? args.slice(0, 2).join(' ') : args.includes('push') ? 'push' : args[0]!;
+    const end = (input?: string) => {
+      const call = { args, command, ...(input && { input }) };
+      const write = updates.includes(command);
+      if (write) this.writes.push(call);
+      if (command === this.fail) return callback(new Error(secret), secret);
+      if (write) this.write(call);
+      const output = write ? '' : this.read(call);
+      this.after(command);
+      callback(write && this.lose ? new Error(secret) : null, output);
+    };
+    return { stdin: { on: () => ({ end }) } };
+  }
+}
+
+function setup(autoMerge = false) {
+  const root = workspace({ autoMerge, forkRemote: 'fork', targetSonarProjectKey: 'goodchanges_trinity' });
+  const config = loadConfig(join(root, 'nightjar.config.json'));
+  const controller = new AbortController();
+  const target = targetFor(root, config, controller.signal, () => {});
+  // Rejected endpoints should not even need a database. Where effects are reached use real SQLite.
+  let ledger: ReturnType<typeof writer> | undefined;
+  const scout = { get ledger() { return ledger ??= writer(root); }, config, target, commitSha: '0'.repeat(40) };
+  const server = new Server();
+  exec.mockImplementation(server.transport.bind(server));
+  const client = (oid = sha, name = branch) => new GitHub(scout, '/fixture', name, oid);
+  return { root, server, client, controller, config };
+}
+
+beforeEach(() => {
+  vi.stubEnv('GH_TOKEN', secret);
+  vi.stubEnv('GITHUB_TOKEN', 'other-gh-credential');
+  vi.stubEnv('GEMINI_API_KEY', 'model-credential');
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.clearAllMocks();
+});
+
+test('isolates every credentialed call, pins both remotes and submits only the verified ref and safe evidence', async () => {
+  const { client, root, server } = setup();
+  expect(await client().publish(`evidence: ${secret} model-credential`)).toEqual(pr);
+  const [push, create] = server.writes;
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create']);
+  expect(push!.args.slice(-5)).toEqual(['push', '--no-follow-tags', '--recurse-submodules=no',
+    `${web}.git`, `${sha}:${ref}`]);
+  expect(push!.args.join(' ')).not.toMatch(/--force|\+/);
+  expect(create!.args).toEqual(expect.arrayContaining(['--head', branch, '--base', 'main', '--body-file', '-']));
+  expect(create!.input).toBe('evidence: [REDACTED] [REDACTED]');
+  expect(JSON.stringify(query(root, 'SELECT * FROM side_effects'))).not.toContain(secret);
+  const calls = exec.mock.calls as [string, string[], Options][];
+  expect(calls.slice(0, 3).map(c => c[1])).toEqual([
+    ['remote', 'get-url', '--all', 'fork'], ['remote', 'get-url', '--push', '--all', 'fork'],
+    ['repo', 'view', fork, '--json', expect.stringContaining('parent')],
+  ]);
+  for (const [program, args, { env, cwd, timeout, signal }] of calls) {
+    expect(timeout).toBe(30_000);
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(args.join(' ')).not.toContain(secret);
+    expect(env.GIT_TERMINAL_PROMPT).toBe('0');
+    expect(env.GEMINI_API_KEY).toBeUndefined();
+    if (cwd === '/fixture') {
+      expect(env.GH_TOKEN).toBeUndefined();
+      continue;
+    }
+    expect(env).toMatchObject({ GH_PROMPT_DISABLED: '1', GH_HOST: 'github.com', GH_TOKEN: secret,
+      GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'https' });
+    if (program === 'gh' && args[0] !== 'repo') expect(flag(args, '-R')).toBe(fork);
+    if (args.includes('push')) expect(env.GIT_OBJECT_DIRECTORY).toBe('/fixture/.git/objects');
+    if (args[0] === 'pr' && args[1] === 'list') {
+      expect(flag(args, '--head')).toBe(branch);
+      expect(flag(args, '--state')).toBe('all');
+      expect(args).not.toContain('--base');
+    }
+  }
+});
+
+test.each([
+  { fetch: upstream }, { push: upstream }, { push: `${web}.git\n${upstream}` },
+  { push: 'https://github.com@git.example/goodchanges/trinity\n' }, { push: `${web}/../trinity\n` },
+  { fetch: 'https://github.com.evil.example/goodchanges/trinity\n' }, { fetch: `${web}.git\n${upstream}` },
+])('rejects unsafe or multiple destinations before authentication: %o', async urls => {
+  const { client, server } = setup();
+  Object.assign(server, urls);
+  await expect(client().publish('x')).rejects.toThrow(/unsafe/);
+  expect(exec.mock.calls.every(([program]) => program === 'git')).toBe(true);
+});
+
+test.each([
+  { nameWithOwner: 'Abilityai/trinity' }, { isFork: false }, { parent: null }, { owner: { login: 'other' } },
+  { url: 'https://example.com/goodchanges/trinity' }, { defaultBranchRef: { name: 'master' } },
+  { parent: { name: 'other', owner: { login: 'Abilityai' } } },
+])('rejects an unverified fork: %o', async mismatch => {
+  const { client, server } = setup();
+  Object.assign(server.repo, mismatch);
+  await expect(client().publish('x')).rejects.toThrow(/unsafe/);
+  expect(server.writes).toEqual([]);
+});
+
+test.each([
+  { state: 'CLOSED' }, { state: 'MERGED' }, { baseRefName: 'dev' }, { headRefOid: next },
+  { headRepositoryOwner: { login: 'other' } }, { isCrossRepository: true }, { headRefName: 'other' },
+  { url: 'https://github.com/Abilityai/trinity/pull/17' },
+])('rejects mismatched PR even before the push: %o', async mismatch => {
+  const { client, server } = setup();
+  server.rows.push({ ...initial, ...mismatch });
+  await expect(client().publish('x')).rejects.toThrow(/unsafe/);
+  expect(server.writes).toEqual([]);
+});
+
+test('rejects invalid refs, config, unexpected remote heads and ambiguous matches without any writes', async () => {
+  const { client, server, config } = setup();
+  for (const bad of ['main', branch + ':dev', branch + '..', branch + '.lock']) {
+    await expect(client(sha, bad).publish('x')).rejects.toThrow();
+  }
+  await expect(client(`+${sha}`).publish('x')).rejects.toThrow();
+  config.baseBranch = 'dev';
+  await expect(client().publish('x')).rejects.toThrow();
+  expect(exec).not.toHaveBeenCalled();
+  config.baseBranch = 'main';
+  config.targetSonarProjectKey = 'goodchanges_nightjar';
+  await expect(client().publish('x')).rejects.toThrow();
+  expect(exec).not.toHaveBeenCalled();
+  config.targetSonarProjectKey = 'goodchanges_trinity';
+  server.head = next;
+  await expect(client().publish('x')).rejects.toThrow();
+  server.rows = [initial, initial];
+  await expect(client().publish('x')).rejects.toThrow();
+  expect(server.writes).toEqual([]);
+});
+
+test('reuses a matching PR, updates evidence after rework and never reverts a later conclusion', async () => {
+  const { client, server } = setup();
+  server.head = sha;
+  server.rows.push({ ...initial });
+  server.labels.push({ name: 'ready-for-human' });
+  expect(await client().publish('initial')).toEqual(pr);
+  expect(server.writes).toEqual([]);
+  expect(await client(next).publish('round two')).toEqual(pr);
+  expect(server.rows[0]!.body).toBe('round two');
+  await client(next).conclude(pr, 'gate OK', true);
+  expect(await client(next).publish('round two')).toEqual(pr);
+  await client(next).conclude(pr, 'gate OK', true);
+  expect(server.rows[0]).toMatchObject({ body: 'gate OK', labels: [{ name: 'ready-for-human' }] });
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'pr edit', 'pr edit']);
+  await client(next).conclude(pr, 'gate OK with extra member', true);
+  expect(server.rows[0]!.body).toBe('gate OK with extra member');
+  await expect(client().publish('initial')).rejects.toThrow();
+});
+
+test('removes conflicting labels, keeps unrelated labels, and never merges failed verification', async () => {
+  const { client, server } = setup(true);
+  await client().publish('initial');
+  server.rows[0]!.labels = [{ name: 'ready-for-human' }, { name: 'other' }];
+  await client().conclude(pr, 'gate failed', false);
+  expect(server.labels).toEqual([{ name: 'needs-human' }]);
+  expect(server.rows[0]).toMatchObject({ body: 'gate failed', labels: [{ name: 'other' }, { name: 'needs-human' }] });
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create', 'label create', 'pr edit']);
+});
+
+test('reconciles timeouts after acceptance, including a SHA-guarded opt-in merge and branch deletion', async () => {
+  const { client, server } = setup(true);
+  server.lose = true;
+  await client().publish('initial');
+  await client().conclude(pr, 'gate OK', true);
+  server.head = '';
+  expect(await client().publish('initial')).toEqual(pr);
+  await client().conclude(pr, 'gate OK', true);
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create', 'label create', 'pr edit', 'pr merge']);
+  expect(server.writes.at(-1)!.args).toEqual(['pr', 'merge', '17', '--merge', '--match-head-commit', sha, '-R', fork]);
+  expect(server.rows[0]!.state).toBe('MERGED');
+});
+
+test.each(updates)('resumes pending %s from the remote postcondition, not another dispatch', async stop => {
+  const { client, server, root } = setup(true);
+  server.after = command => {
+    if (command === stop) server.fail = command === 'push' ? 'ls-remote' : command === 'label create' ? 'label list' : 'pr list';
+  };
+  const execute = async () => {
+    const pub = client();
+    const pull = await pub.publish('initial');
+    await pub.conclude(pull, 'OK', true);
+  };
+  await expect(execute()).rejects.toThrow(/GitHub operation failed or unsafe/);
+  expect(query(root, "SELECT kind FROM side_effects WHERE status='pending'")).toHaveLength(1);
+  server.fail = '';
+  await execute();
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create', 'label create', 'pr edit', 'pr merge']);
+  expect(query(root, "SELECT kind FROM side_effects WHERE status='pending'")).toHaveLength(0);
+}, 30_000);
+
+test('does not duplicate an unconfirmed create; never invents a successful URL', async () => {
+  const { client, server } = setup();
+  server.fail = 'pr create';
+  await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
+  await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create']);
+  server.rows.push({ ...initial });
+  expect(await client().publish('initial')).toEqual(pr);
+});
+
+test('checks the exact PR and new head before every change and again before merge', async () => {
+  const { client, server } = setup(true);
+  await client().publish('initial');
+  await expect(client().conclude({ ...pr, number: 42 }, 'ok', true)).rejects.toThrow();
+  server.push = upstream;
+  await expect(client().conclude(pr, 'ok', true)).rejects.toThrow();
+  server.push = server.fetch;
+  server.rows[0]!.headRefOid = next;
+  await expect(client().conclude(pr, 'ok', true)).rejects.toThrow();
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create']);
+  server.rows[0]!.headRefOid = sha;
+  server.after = command => { if (command === 'pr edit') server.rows[0]!.headRefOid = next; };
+  await expect(client().conclude(pr, 'ok', true)).rejects.toThrow();
+  expect(server.writes.at(-1)!.command).toBe('pr edit');
+});
+
+test('rejects remote drift and an externally merged PR without a recorded approval', async () => {
+  const { client, server } = setup(true);
+  await client().publish('initial');
+  server.head = next;
+  await expect(client().conclude(pr, 'ok', true)).rejects.toThrow();
+  server.rows[0]!.state = 'MERGED';
+  await expect(client().publish('initial')).rejects.toThrow();
+  await expect(client().conclude(pr, 'ok', true)).rejects.toThrow();
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create']);
+});
+
+test('fails closed when a label or push cannot be confirmed, even with auto merge', async () => {
+  const { client, server } = setup(true);
+  server.fail = 'push';
+  await expect(client().publish('initial')).rejects.toThrow();
+  expect(server.writes.map(w => w.command)).toEqual(['push', 'push', 'push']);
+  server.fail = 'label create';
+  await client().publish('initial');
+  await expect(client().conclude(pr, 'ok', true)).rejects.toThrow();
+  expect(server.writes.at(-1)!.command).toBe('label create');
+  expect(server.rows[0]!.body).toBe('initial');
+});
+
+test('requires credentials, retries reads with backoff, hides raw errors and honors cancellation', async () => {
+  const { client, server, controller } = setup();
+  vi.stubEnv('GH_TOKEN', '');
+  vi.stubEnv('GITHUB_TOKEN', '');
+  await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
+  vi.stubEnv('GITHUB_TOKEN', secret);
+  server.fail = 'repo view';
+  await expect(client().publish('initial')).rejects.toThrow(/^GitHub operation failed or unsafe$/);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([250, 500]);
+  server.fail = '';
+  server.after = command => { if (command === 'repo view') controller.abort(); };
+  await expect(client().publish('initial')).rejects.toThrow(/abort/i);
+  expect(server.writes).toEqual([]);
+});
