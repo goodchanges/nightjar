@@ -80,6 +80,7 @@ export async function collectEvidence(
     sources.set(file, await run(['show', `${sha}:${file}`]));
     const result = await sonar.openIssues(file);
     if (!result.ok) target.log(`Sonar issues unavailable for ${file}: ${result.reason}`);
+    else if (result.note === 'component-not-found') target.log(`Sonar component not found for ${file}: 0 open issues`);
     issues.push({ file, issues: result });
   }
   const selected = fixtures.length ? await selectFixtures(target, sources, tests) : {};

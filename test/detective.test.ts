@@ -67,9 +67,14 @@ test('uses the surveyed commit, linked conftests, polluter, three distinct redac
 test('does not invent unavailable issue results or read an unselected path', async () => {
   const { target, finding } = project();
   const sonar = new Sonar('fork', scope);
-  vi.spyOn(sonar, 'openIssues').mockResolvedValue({ ok: false, reason: 'file-not-found' });
-  const evidence = await collectEvidence(target, finding, [], sonar);
-  expect(evidence.sonar[0]?.issues).toEqual({ ok: false, reason: 'file-not-found' });
+  send.mockResolvedValueOnce(Response.json({ errors: [{ msg: `Component 'fork:${file}' not found` }] }, { status: 404 }))
+    .mockImplementation(async () => new Response(null, { status: 403 }));
+  const log = vi.fn();
+  const evidence = await collectEvidence({ ...target, log }, finding, [], sonar);
+  expect(evidence.sonar[0]?.issues).toEqual({ ok: true, value: [], note: 'component-not-found' });
+  expect(log).toHaveBeenCalledWith(`Sonar component not found for ${file}: 0 open issues`);
+  expect(evidence.sonar[1]?.issues).toEqual({ ok: false, reason: 'http', status: 403 });
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('issues unavailable'));
   await expect(collectEvidence(target, { ...finding, testId: '../secret::test_a' }, [], sonar)).rejects.toThrow('Unknown');
 });
 

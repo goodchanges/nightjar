@@ -344,6 +344,8 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 
 - **Tirion startup.** Rechecked `~/.local/bin/tirion --version` (`0.5.0.983+a793bae22837`) and `--help` directly. The existing Build route, stdin `--prompt -`, `result-json`, tool allowlist, request and timeout caps and noninteractive flags remain unchanged. Checked Omega 1.4.2 `dist/subagents.d.ts:36–90,361–385`, `subagents.js:613–620,674–700,740–760` and `sandbox.d.ts:295–311`: the runner forwards the command, arguments, stdin and environment, and can turn a thrown launch exception into stderr. `inheritEnv: false` alone does not exclude PATH; Nightjar now supplies it explicitly.
 
+- **Direct issue search.** Rechecked [SonarQube Cloud `GET /api/issues/search`](https://api-docs.sonarsource.com/content/cloud/v1/openapi/apiissues/api_issues_search): `componentKeys` accepts a file, `issueStatuses` includes `OPEN`, `branch` and `pullRequest` are separate selectors, and `p`/`ps` paginate the response. The reported Trinity request confirmed `goodchanges_trinity:<repo-relative path>` works without enumerating 4,396 components. This supersedes the tree lookup in §4 for Nightjar. Offline tests cover exact component and status validation, and treat only explicit missing-component diagnostics on the first issue page as a noted empty result. A generic 404, unavailable branch/PR, partial page or failed gate remains an error. No authenticated Sonar request was made in this follow-up.
+
 ## Repository checks (preflight)
 
 **npm test: N/A until Prompt 1 scaffold**

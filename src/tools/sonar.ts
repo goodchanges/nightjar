@@ -7,7 +7,7 @@ const selector = z.union([
 ]);
 export type SonarSelector = z.infer<typeof selector>;
 const paging = z.object({ pageIndex: z.int().positive(), pageSize: z.int().positive(), total: z.int().nonnegative() });
-const component = z.object({ path: z.string().optional(), key: z.string().min(1) });
+const errors = z.object({ errors: z.array(z.object({ msg: z.string() })).min(1) });
 const issue = z.object({
   key: z.string(), component: z.string(), issueStatus: z.literal('OPEN'), rule: z.string(),
   message: z.string(), severity: z.string().optional(), line: z.int().optional(),
@@ -16,7 +16,7 @@ const gate = z.object({ projectStatus: z.object({ status: z.enum(['OK', 'WARN', 
 export type SonarIssue = z.infer<typeof issue>;
 export type GateStatus = z.infer<typeof gate>['projectStatus']['status'];
 type Problem = 'not-configured' | 'unavailable' | 'invalid-response' | 'file-not-found' | 'timeout' | 'http';
-export type SonarResult<T> = { ok: true; value: T } | { ok: false; reason: Problem; status?: number };
+export type SonarResult<T> = { ok: true; value: T; note?: 'component-not-found' } | { ok: false; reason: Problem; status?: number };
 
 class Failure extends Error {
   readonly reason: Problem;
@@ -40,6 +40,31 @@ async function read<T>(signal: AbortSignal, fn: (signal: AbortSignal) => Promise
   }
 }
 
+// A missing branch, PR, project or endpoint is not evidence of zero file issues. Never echo response text.
+async function missingComponent(response: Response, key: string) {
+  const body = await response.text();
+  const matches = (message: string) => {
+    const text = message.trim().replaceAll(key, '<key>');
+    return /^component(?: (?:with )?key)?(?: ['"]?<key>['"]?)? (?:not found|does not exist)\.?$/i.test(text);
+  };
+  if (matches(body)) return true;
+  try {
+    const parsed = errors.safeParse(JSON.parse(body));
+    return parsed.success && parsed.data.errors.every(({ msg }) => matches(msg));
+  } catch { return false; }
+}
+
+async function checkFailure(url: URL, response: Response, attempt: number) {
+  const { status } = response;
+  const key = url.searchParams.get('componentKeys');
+  if (key && url.searchParams.get('p') === '1' && (status === 400 || status === 404)) {
+    if (await missingComponent(response, key)) throw new Failure('file-not-found');
+    throw new Failure('http', status);
+  }
+  await response.body?.cancel();
+  if (attempt === 2 || (status < 500 && status !== 429 && status !== 408)) throw new Failure('http', status);
+}
+
 async function request(url: URL, signal: AbortSignal): Promise<unknown> {
   const token = process.env.SONAR_TOKEN;
   if (!token) throw new Failure('not-configured');
@@ -51,9 +76,7 @@ async function request(url: URL, signal: AbortSignal): Promise<unknown> {
       const response = await fetch(url, { signal: AbortSignal.any([signal, timeout]), redirect: 'error',
         headers: { Authorization: `Bearer ${token}` } });
       if (response.ok) return await response.json();
-      await response.body?.cancel();
-      const status = response.status;
-      if (attempt === 2 || (status < 500 && status !== 429 && status !== 408)) throw new Failure('http', status);
+      await checkFailure(url, response, attempt);
     } catch (error) {
       if (error instanceof Failure || error instanceof SyntaxError) throw error;
       if (attempt === 2) throw new Failure(timeout.aborted ? 'timeout' : 'unavailable');
@@ -61,14 +84,13 @@ async function request(url: URL, signal: AbortSignal): Promise<unknown> {
   }
 }
 
-async function pages<T>(url: URL, field: string, schema: z.ZodType<T>, signal: AbortSignal): Promise<T[]> {
-  const rows: T[] = [];
+async function issuePages(url: URL, signal: AbortSignal): Promise<SonarIssue[]> {
+  const rows: SonarIssue[] = [];
   url.searchParams.set('ps', '100');
   for (let page = 1; ; page++) {
     url.searchParams.set('p', String(page));
     const data = await request(new URL(url), signal);
-    const { pageIndex, pageSize, total } = z.object({ paging }).parse(data).paging;
-    const items = z.array(schema).parse((data as Record<string, unknown>)[field]);
+    const { paging: { pageIndex, pageSize, total }, issues: items } = z.object({ paging, issues: z.array(issue) }).parse(data);
     if (page !== pageIndex || items.length !== Math.min(pageSize, total - rows.length)) {
       throw new Failure('invalid-response');
     }
@@ -77,12 +99,11 @@ async function pages<T>(url: URL, field: string, schema: z.ZodType<T>, signal: A
   }
 }
 
-/** One client per investigation and branch/PR. Component keys need not be file paths. */
+/** One client per investigation and branch/PR. Trinity file keys use project:repo-relative-path. */
 export class Sonar {
   readonly #project: string;
   readonly #scope: SonarSelector;
   readonly #signal: AbortSignal;
-  #keys?: Map<string | undefined, string>;
 
   constructor(project: string, scope: SonarSelector, signal = new AbortController().signal) {
     this.#project = z.string().trim().min(1).parse(project);
@@ -104,21 +125,15 @@ export class Sonar {
     });
   }
 
-  openIssues(file: string): Promise<SonarResult<SonarIssue[]>> {
-    return read(this.#signal, async signal => {
-      if (!this.#keys) {
-        const tree = this.#url('/api/components/tree', { component: this.#project });
-        const files = await pages(tree, 'components', component, signal);
-        this.#keys = new Map(files.map(row => [row.path, row.key]));
-      }
-      const key = this.#keys.get(file);
-      if (!key) throw new Failure('file-not-found');
-      const url = this.#url('/api/issues/search', {
-        componentKeys: key, onComponentOnly: 'true', issueStatuses: 'OPEN',
-      });
-      const issues = await pages(url, 'issues', issue, signal);
+  async openIssues(file: string): Promise<SonarResult<SonarIssue[]>> {
+    const result = await read(this.#signal, async signal => {
+      const key = `${this.#project}:${file}`;
+      const url = this.#url('/api/issues/search', { componentKeys: key, issueStatuses: 'OPEN' });
+      const issues = await issuePages(url, signal);
       if (issues.some(row => row.component !== key)) throw new Failure('invalid-response');
       return issues;
     });
+    if (!result.ok && result.reason === 'file-not-found') return { ok: true, value: [], note: 'component-not-found' };
+    return result;
   }
 }

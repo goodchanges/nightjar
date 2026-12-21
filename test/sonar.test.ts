@@ -7,7 +7,8 @@ const send = vi.fn<typeof fetch>();
 const branch = { branch: 'feature/fix & check' };
 const project = 'fork:name';
 const page = (pageIndex: number, total = 2) => ({ pageIndex, pageSize: 1, total });
-const component = { key: 'opaque:component-id', path: 'tests/x.py' };
+const path = 'tests/unit/a & b/x.py';
+const component = { key: `${project}:${path}`, path };
 const issue = { key: 'a', component: component.key, rule: 'python:check', message: 'text', issueStatus: 'OPEN' };
 
 beforeEach(() => {
@@ -20,25 +21,43 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-test('resolves a file key by exact path on the selected branch and paginates OPEN issues', async () => {
+test('queries project:path directly on the selected branch and paginates OPEN issues without a tree walk', async () => {
   const client = new Sonar(project, branch);
   for (const body of [
-    { paging: page(1), components: [{ key: 'other', path: 'other/x.py' }] },
-    { paging: page(2), components: [component] },
     { paging: page(1), issues: [issue] }, { paging: page(2), issues: [{ ...issue, key: 'b' }] },
   ]) send.mockResolvedValueOnce(Response.json(body));
   expect(await client.openIssues(component.path)).toEqual({ ok: true, value: [issue, { ...issue, key: 'b' }] });
-  expect(await client.openIssues('x.py')).toEqual({ ok: false, reason: 'file-not-found' });
-  expect(send).toHaveBeenCalledTimes(4);
+  expect(send).toHaveBeenCalledTimes(2);
   for (const [i, [input, init]] of send.mock.calls.entries()) {
     const url = input as URL;
     expect(url.origin).toBe('https://sonarcloud.io');
-    expect(url.pathname).toBe(i < 2 ? '/api/components/tree' : '/api/issues/search');
-    expect(Object.fromEntries(url.searchParams)).toEqual({ ...branch, p: String(i % 2 + 1), ps: '100',
-      ...(i < 2 ? { component: project } : { componentKeys: component.key, onComponentOnly: 'true', issueStatuses: 'OPEN' }) });
+    expect(url.pathname).toBe('/api/issues/search');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ ...branch, p: String(i + 1), ps: '100',
+      componentKeys: component.key, issueStatuses: 'OPEN' });
     expect(init).toMatchObject({ headers: { Authorization: 'Bearer synthetic-web-credential' },
       signal: expect.any(AbortSignal), redirect: 'error' });
   }
+});
+
+test.each([400, 404])('only explicit missing file errors become zero issues with a note (HTTP %i)', async status => {
+  const client = new Sonar(project, { pullRequest: 7 });
+  const error = (msg: string) => Response.json({ errors: [{ msg }] }, { status });
+  send.mockResolvedValueOnce(error(`Component '${component.key}' not found`))
+    .mockResolvedValueOnce(new Response('Component not found', { status }))
+    .mockResolvedValueOnce(error('Branch not found')).mockResolvedValueOnce(error("Component 'other' not found"))
+    .mockResolvedValueOnce(error('Component not found'));
+  for (let i = 0; i < 2; i++) expect(await client.openIssues(path)).toEqual({ ok: true, value: [], note: 'component-not-found' });
+  for (let i = 0; i < 2; i++) expect(await client.openIssues(path)).toEqual({ ok: false, reason: 'http', status });
+  expect(await client.qualityGate()).toEqual({ ok: false, reason: 'http', status });
+  expect(Object.fromEntries((send.mock.calls[0]![0] as URL).searchParams)).toEqual({
+    componentKeys: component.key, pullRequest: '7', issueStatuses: 'OPEN', p: '1', ps: '100',
+  });
+});
+
+test('a second-page 404 cannot erase earlier findings', async () => {
+  send.mockResolvedValueOnce(Response.json({ paging: page(1), issues: [issue] }))
+    .mockResolvedValueOnce(new Response('Component not found', { status: 404 }));
+  expect(await new Sonar(project, branch).openIssues(path)).toEqual({ ok: false, reason: 'http', status: 404 });
 });
 
 test.each(['OK', 'WARN', 'NONE', 'ERROR'])('PR gate: %s passes only for OK', async status => {
@@ -84,8 +103,7 @@ test('every request has a fresh 15-second abort deadline and the full query is b
 test('bad paging, unrelated results and cancellation cannot be mistaken for zero issues', async () => {
   const controller = new AbortController();
   const client = new Sonar(project, branch, controller.signal);
-  send.mockResolvedValueOnce(Response.json({ paging: page(2), components: [] }))
-    .mockResolvedValueOnce(Response.json({ paging: page(1, 1), components: [component] }))
+  send.mockResolvedValueOnce(Response.json({ paging: page(2), issues: [] }))
     .mockResolvedValueOnce(Response.json({ paging: page(1, 1), issues: [{ ...issue, component: 'other' }] }));
   for (let i = 0; i < 2; i++) expect(await client.openIssues(component.path)).toEqual({ ok: false, reason: 'invalid-response' });
   controller.abort();
