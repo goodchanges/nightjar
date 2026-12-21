@@ -257,7 +257,7 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 
 ### Milestone 1 — request limits and replay
 
-`Night` reads `nightjar.config.json` with target paths, fork remote, base branch, timezone and `budgets`. The following is the **budgets object**, not environment variables. `tirionTimeoutSec` (positive integer) is required; the value below is an example. `tirionMaxModelRequests` (integer ≥ 2) now defaults to 40. Other entries show defaults; Detective's two-attempt hard limit applies to Flash, with one additional Flash Lite attempt within `maxAttemptsPerWorkKey`. Models are pinned; pool ceilings may be lowered, including to zero, but not raised. The old `maxGeminiRequestsPerNight` key is rejected.
+`Night` reads `nightjar.config.json` with target paths, fork remote, base branch, timezone and `budgets`. The following is the **budgets object**, not environment variables. `tirionTimeoutSec` (positive integer) is required; the value below is an example. `tirionMaxModelRequests` (integer ≥ 2) now defaults to 40. Other entries show defaults. `maxAttemptsPerWorkKey` is an optional hard ceiling. If omitted, Fixer and Reporter retain three attempts each; Detective gets up to two Flash and two Flash Lite attempts plus one delayed overload-only probe. Models are pinned; pool ceilings may be lowered, including to zero, but not raised. The old `maxGeminiRequestsPerNight` key is rejected.
 
 ```json
 {
@@ -268,7 +268,6 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
     "reporter": "gemini-3.5-flash-lite"
   },
   "pools": { "gemini-3.8-flash": 15, "gemini-3.5-flash-lite": 450 },
-  "maxAttemptsPerWorkKey": 3,
   "tirionMaxModelRequests": 40,
   "tirionTimeoutSec": 1800
 }
@@ -345,6 +344,12 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 - **Tirion startup.** Rechecked `~/.local/bin/tirion --version` (`0.5.0.983+a793bae22837`) and `--help` directly. The existing Build route, stdin `--prompt -`, `result-json`, tool allowlist, request and timeout caps and noninteractive flags remain unchanged. Checked Omega 1.4.2 `dist/subagents.d.ts:36–90,361–385`, `subagents.js:613–620,674–700,740–760` and `sandbox.d.ts:295–311`: the runner forwards the command, arguments, stdin and environment, and can turn a thrown launch exception into stderr. `inheritEnv: false` alone does not exclude PATH; Nightjar now supplies it explicitly.
 
 - **Direct issue search.** Rechecked [SonarQube Cloud `GET /api/issues/search`](https://api-docs.sonarsource.com/content/cloud/v1/openapi/apiissues/api_issues_search): `componentKeys` accepts a file, `issueStatuses` includes `OPEN`, `branch` and `pullRequest` are separate selectors, and `p`/`ps` paginate the response. The reported Trinity request confirmed `goodchanges_trinity:<repo-relative path>` works without enumerating 4,396 components. This supersedes the tree lookup in §4 for Nightjar. Offline tests cover exact component and status validation, and treat only explicit missing-component diagnostics on the first issue page as a noted empty result. A generic 404, unavailable branch/PR, partial page or failed gate remains an error. No authenticated Sonar request was made in this follow-up.
+
+- **Detective contract.** The third run reportedly produced five usable Lite briefs but also incorrect test IDs. Both routes now use the same `structuredOutput` contract checked above, with `testId` omitted from the model schema. Injected requests verify six required properties and `additionalProperties: false`; a model-supplied ID is rejected. Nightjar supplies the exact surveyed ID and revalidates the full seven-field brief before handoff. The 300-second deadlines, prompt cap and both disabled Omega retry layers are unchanged.
+- **Offline recovery.** Tested an executable fixture with a minimal, Windows-contaminated parent PATH through the actual Omega runner, rejected missing and non-executable paths before ledger startup, and checked redaction of echoed stdin and failure diagnostics. SQLite tests cover the no-budget/no-worktree path, interrupted Lite reservations, a single delayed pass after all initial investigations, remaining wait after restart, and recovery after both successful and failed probes. The reported hand-run success was not a new live Fixer invocation here.
+
+- **Failure evidence.** Omega 1.4.2 `dist/sandbox-output-capture.js:15–27` retains the head and tail when a stream exceeds its capture limit. Nightjar removes echoed prompts and redacts diagnostics before retaining the last 40 lines, capped at 4,096 characters, for non-completed turns. The run log records one bounded cause, not the tail.
+- **Local checks.** Build and lint passed. Both the normal and coverage runs passed 305 tests in 24 files; LCOV was nonempty (98.78% lines, 92.98% branches in the Vitest summary). These checks used fixtures, not another Trinity shift.
 
 ## Repository checks (preflight)
 
