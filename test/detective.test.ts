@@ -7,7 +7,7 @@ import { collectEvidence, type DetectiveInput } from '../src/tools/evidence.ts';
 import { Sonar } from '../src/tools/sonar.ts';
 import { Night } from '../src/night.ts';
 import { mirror, nightId, query } from './helpers.ts';
-import { brief, budgets, file, project, testId } from './repair-helpers.ts';
+import { brief, budgets, file, modelBrief, project, testId } from './repair-helpers.ts';
 
 vi.mock('node:timers/promises', { spy: true });
 const send = vi.fn<typeof fetch>();
@@ -40,7 +40,7 @@ test('uses the surveyed commit, linked conftests, polluter, three distinct redac
   }
   const issues = vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [{ key: 'issue',
     component: file, rule: 'python:check', message: 'avoid races', issueStatus: 'OPEN' }] });
-  send.mockResolvedValueOnce(reply({ ...brief, plannedFix: 'Restore token=private' }));
+  send.mockResolvedValueOnce(reply({ ...modelBrief, plannedFix: 'Restore token=private' }));
   await investigate(night, target);
   await investigate(night, target);
   expect(issues.mock.calls.map(([file]) => file)).toEqual([file, 'tests/unit/test_classification.py', 'tests/unit/conftest.py']);
@@ -48,7 +48,7 @@ test('uses the surveyed commit, linked conftests, polluter, three distinct redac
   const body = JSON.parse(String(send.mock.calls[0]![1]!.body));
   expect(body.model).toBe('gemini-3.8-flash');
   expect(body.response_format).toMatchObject({ type: 'json_schema', json_schema: {
-    strict: true, schema: { additionalProperties: false, required: Object.keys(fixBriefSchema.shape) },
+    strict: true, schema: { additionalProperties: false, required: Object.keys(modelBrief) },
   } });
   const log = mirror(root, 'run.log');
   expect(log).toContain(`total=${body.messages[0].content.length + body.messages[1].content.length}`);
@@ -76,7 +76,7 @@ test('does not invent unavailable issue results or read an unselected path', asy
 test.each([0.499, 0])('low confidence %s persists needs-human without retrying', async confidence => {
   const { night, target, root } = project();
   vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
-  send.mockResolvedValueOnce(reply({ ...brief, confidence }));
+  send.mockResolvedValueOnce(reply({ ...modelBrief, confidence }));
   await investigate(night, target);
   expect(query(root, 'SELECT status FROM flaky_tests')).toEqual([{ status: 'needs-human' }]);
   expect(send).toHaveBeenCalledOnce();
@@ -95,25 +95,36 @@ const lite = 'gemini-3.5-flash-lite';
 const requests = () => send.mock.calls.map(([, init]) => JSON.parse(String(init!.body)));
 const models = () => requests().map(body => body.model);
 
-test('invalid JSON and wrong testId are rejected and charged on both routes without a second Lite turn', async () => {
+test('binds the exact parameterized finding locally and never requests an ID from either model', async () => {
+  const { run, input } = setup();
+  input.finding.testId = 'unit/test_a.py::TestA::test_case[value::with spaces]';
+  send.mockResolvedValueOnce(reply(modelBrief));
+  expect(await run()).toEqual({ status: 'briefed', brief: { ...modelBrief, testId: input.finding.testId } });
+  const [body] = requests();
+  expect(body.response_format.json_schema.schema.properties).not.toHaveProperty('testId');
+  expect(body.messages[0].content).not.toContain('testId');
+  expect(fixBriefSchema.safeParse(modelBrief).success).toBe(false);
+});
+
+test('invalid JSON and a supplied testId are rejected and charged on both routes', async () => {
   const { run, root } = setup();
-  send.mockResolvedValueOnce(reply('{private-response')).mockResolvedValueOnce(reply({ ...brief, testId: 'private-test' }))
-    .mockResolvedValueOnce(reply({ ...brief, testId: 'private-test' }));
-  expect(await run()).toEqual({ status: 'needs-human', reason: 'invalid-brief: wrong testId' });
+  send.mockResolvedValueOnce(reply('{private-response')).mockResolvedValueOnce(reply({ ...modelBrief, testId: 'private-test' }))
+    .mockResolvedValueOnce(reply({ ...modelBrief, testId: 'private-test' }));
+  expect(await run()).toEqual({ status: 'needs-human', reason: 'invalid-brief: schema fields: unexpected fields' });
   expect(query(root, 'SELECT status FROM side_effects')).toEqual(Array(3).fill({ status: 'failed' }));
   expect(await run()).toEqual({ status: 'needs-human', reason: 'attempts-exhausted' });
   expect(models()).toEqual([flash, flash, lite]);
   const log = mirror(root, 'run.log');
   expect(log).toContain(`${flash} attempt 1 failed: invalid-brief: invalid JSON`);
-  expect(log).toContain(`${flash} attempt 2 failed: invalid-brief: wrong testId`);
-  expect(log).toContain(`${lite} attempt 3 failed: invalid-brief: wrong testId`);
+  expect(log).toContain(`${flash} attempt 2 failed: invalid-brief: schema fields: unexpected fields`);
+  expect(log).toContain(`${lite} attempt 3 failed: invalid-brief: schema fields: unexpected fields`);
   expect(log).not.toMatch(/private-response|private-test/);
 });
 
 test('schema retry includes only known field names, never invalid values or extra model keys', async () => {
   const { run, root } = setup();
-  send.mockResolvedValueOnce(reply({ ...brief, rootCause: 'guess', filesToTouch: ['../private'],
-    confidence: 4, 'private-response-field': 'private-output' })).mockResolvedValueOnce(reply(brief));
+  send.mockResolvedValueOnce(reply({ ...modelBrief, rootCause: 'guess', filesToTouch: ['../private'],
+    confidence: 4, 'private-response-field': 'private-output' })).mockResolvedValueOnce(reply(modelBrief));
   expect(await run()).toEqual({ status: 'briefed', brief });
   expect(send).toHaveBeenCalledTimes(2);
   const body = JSON.parse(String(send.mock.calls[1]![1]!.body));
@@ -127,7 +138,7 @@ test('schema retry includes only known field names, never invalid values or extr
 test('a 429 without a hint backs off as overload, and a settled result is replayed without a request', async () => {
   const { run, root } = setup();
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
-  send.mockImplementationOnce(async () => new Response(null, { status: 429 })).mockResolvedValueOnce(reply(brief));
+  send.mockImplementationOnce(async () => new Response(null, { status: 429 })).mockResolvedValueOnce(reply(modelBrief));
   const decision = await run();
   expect(decision).toEqual({ status: 'briefed', brief });
   expect(vi.mocked(sleep).mock.calls.map(([delay]) => delay)).toEqual([31_500]);
@@ -146,7 +157,7 @@ test('two 503s back off with jitter, then one strict Flash Lite brief replays on
   const { run, night, root, input } = setup();
   vi.spyOn(Math, 'random').mockReturnValue(0.5);
   send.mockResolvedValueOnce(new Response(null, { status: 503 }))
-    .mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(reply(brief));
+    .mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(reply(modelBrief));
   const decision = await run();
   expect(decision).toEqual({ status: 'briefed', brief });
   expect(models()).toEqual([flash, flash, lite]);
@@ -154,7 +165,7 @@ test('two 503s back off with jitter, then one strict Flash Lite brief replays on
   const [first, , fallback] = requests();
   expect(fallback.response_format).toEqual(first.response_format);
   expect(fallback.response_format).toMatchObject({ type: 'json_schema', json_schema: {
-    strict: true, schema: { additionalProperties: false, required: Object.keys(fixBriefSchema.shape) },
+    strict: true, schema: { additionalProperties: false, required: Object.keys(modelBrief) },
   } });
   expect(fallback.messages).toEqual(first.messages);
   await night.stop();
@@ -193,7 +204,7 @@ test('consecutive Flash overloads across tests open the circuit for 15 minutes, 
   const check = async (id: string, elapsed: number) => {
     vi.setSystemTime(start + elapsed);
     input.finding.testId = id;
-    send.mockResolvedValueOnce(reply({ ...brief, testId: id }));
+    send.mockResolvedValueOnce(reply(modelBrief));
     expect(await diagnose(next, input, new AbortController().signal)).toMatchObject({ status: 'briefed' });
   };
   await check('third', 1);
@@ -212,11 +223,11 @@ test('a hinted 429 honors the delay, breaks the overload streak and never opens 
   night.config.budgets.pools[flash] = 4;
   send.mockResolvedValueOnce(new Response(null, { status: 503 }))
     .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'Retry-After': '7' } }))
-    .mockResolvedValueOnce(reply(brief));
+    .mockResolvedValueOnce(reply(modelBrief));
   expect(await run()).toMatchObject({ status: 'briefed' });
   expect(vi.mocked(sleep).mock.calls[1]?.[0]).toBe(7000);
   input.finding.testId = 'next';
-  send.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(reply({ ...brief, testId: 'next' }));
+  send.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(reply(modelBrief));
   expect(await run()).toMatchObject({ status: 'briefed' });
   expect(models()).toEqual([flash, flash, lite, flash, flash]);
   expect(mirror(root, 'run.log')).not.toContain('circuit opened');
@@ -262,7 +273,7 @@ test('an open circuit with Lite exhausted is overload, not a false exhaustion of
 
 test('Flash exhaustion dispatches Lite once; only two spent pools yield budget-reached on restart', async () => {
   const { run, night, root, input } = setup({ [flash]: 1, [lite]: 1 });
-  send.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(reply(brief));
+  send.mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(reply(modelBrief));
   expect(await run()).toMatchObject({ status: 'briefed' });
   await night.stop();
   const next = resume(root);
@@ -281,7 +292,7 @@ test('oversized immutable metadata is refused without a turn or a partial identi
   expect(query(root, 'SELECT * FROM side_effects')).toEqual([]);
 });
 
-const fenced = '```json\n' + JSON.stringify(brief) + '\n```';
+const fenced = '```json\n' + JSON.stringify(modelBrief) + '\n```';
 
 test('a 219.8 second answer with exactly one JSON fence succeeds on a single charge', async () => {
   const { run, root, input } = setup();
@@ -298,7 +309,7 @@ test('a 219.8 second answer with exactly one JSON fence succeeds on a single cha
 });
 
 test.each([`answer:\n${fenced}`, `${fenced}\nexplanation`, `${fenced}\n${fenced}`,
-  `\`\`\`json\n${fenced}\n\`\`\``, fenced.replace('```json', '```'), `${JSON.stringify(brief)} junk`])(
+  `\`\`\`json\n${fenced}\n\`\`\``, fenced.replace('```json', '```'), `${JSON.stringify(modelBrief)} junk`])(
   'rejects surrounding prose, extra objects and unsupported fences (%#)', async invalid => {
     const { run } = setup();
     send.mockImplementation(async () => reply(invalid));
@@ -355,7 +366,7 @@ test('a two-attempt ceiling blocks a third charge without disabling the breaker 
   expect(models()).toEqual([flash, flash]);
   expect(sleep).toHaveBeenCalledOnce();
   input.finding.testId = 'next';
-  send.mockResolvedValueOnce(reply({ ...brief, testId: 'next', confidence: 0.49 }));
+  send.mockResolvedValueOnce(reply({ ...modelBrief, confidence: 0.49 }));
   expect(await run()).toEqual({ status: 'needs-human', reason: 'low-confidence' });
   expect(models()).toEqual([flash, flash, lite]);
 });

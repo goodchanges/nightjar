@@ -8,7 +8,7 @@ import * as pytest from '../src/tools/pytest.ts';
 import { nightShift } from '../src/workflow/night-shift.ts';
 import { mirror, nightId, query, workspace } from './helpers.ts';
 import { fixture } from './pytest-helpers.ts';
-import { brief, budgets, checkout, file } from './repair-helpers.ts';
+import { brief, budgets, checkout, file, modelBrief } from './repair-helpers.ts';
 import { Sonar } from '../src/tools/sonar.ts';
 
 beforeEach(() => {
@@ -95,7 +95,7 @@ test.each([
     .mockResolvedValueOnce({ results: [fail] }).mockResolvedValue({ results: [pass] });
   vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
   const model = vi.fn().mockResolvedValue(Response.json({ choices: [{ finish_reason: 'stop',
-    message: { role: 'assistant', content: JSON.stringify(brief) } }] }));
+    message: { role: 'assistant', content: JSON.stringify(modelBrief) } }] }));
   vi.stubGlobal('fetch', model);
   const cli = vi.spyOn(LocalSandbox.prototype, 'run').mockImplementation(async cmd => {
     const path = join(cmd.cwd!, file);

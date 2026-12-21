@@ -11,10 +11,11 @@ import { fixture } from './pytest-helpers.ts';
 
 export const testId = 'test_order.py::test_victim';
 export const file = 'tests/unit/test_order.py';
-export const brief: FixBrief = {
-  testId, rootCause: 'shared-state', hypothesis: 'State leaks across tests', evidence: ['failed after polluter'],
+export const modelBrief: Omit<FixBrief, 'testId'> = {
+  rootCause: 'shared-state', hypothesis: 'State leaks across tests', evidence: ['failed after polluter'],
   plannedFix: 'Restore state after mutation', filesToTouch: [file], confidence: 0.5,
 };
+export const brief: FixBrief = { ...modelBrief, testId };
 export const budgets = { ...config.budgets, tirionMaxModelRequests: 40,
   pools: { 'gemini-3.8-flash': 3, 'gemini-3.5-flash-lite': 120 } };
 
