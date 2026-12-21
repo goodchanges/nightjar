@@ -104,7 +104,8 @@ test('replay between settlement and diff review never repeats a successful Tirio
   await run();
   expect(invoke).toHaveBeenCalledOnce();
   expect(query(root, `SELECT status FROM side_effects WHERE kind='worktree'`)).toEqual([{ status: 'done' }]);
-  expect(findings()).toMatchObject([{ status: 'needs-human', notes: expect.stringContaining('assertions-reduced') }]);
+  expect(findings()).toMatchObject([{ status: 'diff-rejected', notes: expect.stringContaining('assertions-reduced') }]);
+  expect(ledger.repairs.patched()).toMatchObject([{ testId, branch: expect.stringMatching(/^nightjar\/fix-/) }]);
 });
 
 test('one Tirion prompt, budget reservation and worktree cover every group member', async () => {

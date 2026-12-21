@@ -39,6 +39,7 @@ export const configSchema = z.strictObject({
   shiftEnd: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).nullable().default('07:00'),
   timezone: text.refine(validTimezone),
   maxGateRounds: z.int().nonnegative().default(2),
+  maxVerifyRepairRounds: z.int().nonnegative().default(1),
   autoMerge: z.boolean().default(false),
   discordWitness: z.boolean().default(false),
   budgets: z.strictObject({

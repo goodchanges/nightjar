@@ -1,7 +1,7 @@
 import type { FixBrief } from '../agents/detective.ts';
 import { verifyTree, type Tree } from '../agents/fixer.ts';
 import type { Scout } from '../agents/scout.ts';
-import { checkDiff, reviewWorktree } from '../guardrails/diff-policy.ts';
+import { checkDiff, reviewWorktree, type Reason } from '../guardrails/diff-policy.ts';
 import { redact } from '../log/redact.ts';
 import { commitOf, git } from './git.ts';
 
@@ -23,14 +23,18 @@ async function snapshot(scout: Scout, tree: Tree, brief: FixBrief, parent: strin
   const diff = await run('diff', '--cached', '--no-renames', '--no-ext-diff', '--no-textconv', '-U1000000', scout.commitSha, '--');
   if (diff.split('\n').some(line => line.startsWith('+') && redact(line) !== line)) throw new Error('Sensitive addition');
   const verdict = await checkDiff(diff, brief.filesToTouch, signal, python);
-  if (!verdict.ok) throw new Error('Rejected index');
+  if (!verdict.ok) return verdict.reasons;
   const index = (await run('write-tree')).trim();
   return (await run('-c', 'user.name=Nightjar', '-c', 'user.email=nightjar@localhost',
     'commit-tree', index, '-p', parent, '-m', 'Repair flaky pytest group')).trim();
 }
 
+function rejected(reasons: Reason[], prefix = 'diff-rejected') {
+  return { reason: `${prefix}: ${reasons.join(', ')}`, reasons };
+}
+
 /** Persist the commit object before advancing the branch. On recovery only a missing ref update is repeated. */
-export async function checkedCommit(scout: Scout, tree: Tree, brief: FixBrief, parent: string, round: number) {
+export async function checkedCommit(scout: Scout, tree: Tree, brief: FixBrief, parent: string, round: number, kind: 'gate' | 'verify') {
   const { ledger, target } = scout;
   const key = `commit:${tree.branch}:${round}`;
   let sha = ledger.effects.get<string>(key);
@@ -38,14 +42,16 @@ export async function checkedCommit(scout: Scout, tree: Tree, brief: FixBrief, p
   if (current !== parent && current !== sha) throw new Error('Wrong worktree commit');
   await verifyTree({ ...scout, commitSha: current }, tree);
   const verdict = await reviewWorktree(tree.cwd, scout.commitSha, brief.filesToTouch, target.signal, target.python);
-  if (!verdict.ok) return { reason: `diff-rejected: ${verdict.reasons.join(', ')}` };
+  if (!verdict.ok) return rejected(verdict.reasons);
   if (!sha) {
     if (round) {
       const delta = await reviewWorktree(tree.cwd, parent, brief.filesToTouch, target.signal, target.python);
-      if (!delta.ok) return { reason: `gate edit rejected: ${delta.reasons.join(', ')}` };
+      if (!delta.ok) return rejected(delta.reasons, `${kind} edit rejected`);
     }
     ledger.effects.start(key, 'commit');
-    sha = await snapshot(scout, tree, brief, parent);
+    const candidate = await snapshot(scout, tree, brief, parent);
+    if (typeof candidate !== 'string') return rejected(candidate);
+    sha = candidate;
     ledger.effects.finish(key, sha);
   }
   if (current === parent) {

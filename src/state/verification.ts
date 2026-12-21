@@ -13,9 +13,10 @@ export type Evidence = {
   stages: Stage[]; counts: Counts[]; baseline: string[]; reason?: string; sha?: string; session?: string;
   rejection?: Rejection;
 };
+export type Cursor = { gate: number; verify: number; parent: string; last: 'gate' | 'verify' };
 export type Resolution = {
   status: 'rejected' | 'needs-human' | 'ready-for-human' | 'merged'; reason: string;
-  url?: string; gate?: string; round?: number;
+  url?: string; gate?: string;
 };
 type Selection = Pick<TestResult, 'testId' | 'outcome'>;
 export type Trial = { seed: number; results: Selection[]; infra?: string; output?: string };
@@ -90,11 +91,28 @@ export class VerificationStore {
     });
   }
 
-  // Move the cursor only after the previous PR was labelled and its repair turn settled.
-  // Replaying an older round after a later push would compare the PR against the wrong SHA.
-  advance(leader: string, round: number, url: string, gate: string) {
-    const row = this.#db.prepare(`UPDATE flaky_tests SET pr_url=?, gate_status=?, notes=json_set(notes, '$.gateRound', ?)
-      WHERE ${groupKey}=? AND status='patched'`).run(url, gate, round, leader);
+  cursor(leader: string, base: string): Cursor {
+    const saved = this.#db.prepare<[string], string | null>(`SELECT json_extract(notes, '$.cursor') FROM flaky_tests
+      WHERE test_id=?`).pluck().get(leader);
+    return saved ? JSON.parse(saved) : { gate: 0, verify: 0, parent: base, last: 'gate' };
+  }
+
+  // Persist the intent and its log event together. The budget and Tirion receipts use the same turn key.
+  schedule(key: string, branch: string, next: Cursor) {
+    this.#log.transaction(emit => {
+      const inserted = this.#db.prepare(`INSERT INTO side_effects VALUES (?, 'repair-plan', 'done', ?, ?)
+        ON CONFLICT DO NOTHING`).run(`repair:${key}`, JSON.stringify(next), new Date().toISOString());
+      if (inserted.changes) emit({ agent: 'verifier', step: 'verify', event: 'note', data: {
+        message: `${branch}: ${next.last} repair round ${next[next.last]}`,
+      } });
+    });
+  }
+
+  // A rejected diff has no commit, so persist the actual parent instead of inferring it from a round number.
+  advance(leader: string, next: Cursor, url?: string, gate?: string) {
+    const row = this.#db.prepare(`UPDATE flaky_tests SET status='patched', pr_url=coalesce(?,pr_url),
+      gate_status=coalesce(?,gate_status), notes=json_set(notes, '$.cursor', json(?))
+      WHERE ${groupKey}=? AND status IN ('patched','diff-rejected')`).run(url ?? null, gate ?? null, JSON.stringify(next), leader);
     if (!row.changes) throw new Error('Stale verification group');
   }
 
@@ -102,11 +120,11 @@ export class VerificationStore {
     const leader = members[0]!.testId;
     this.#log.transaction(emit => {
       const update = this.#db.prepare(`UPDATE flaky_tests SET status=?, pr_url=coalesce(?,pr_url), gate_status=coalesce(?,gate_status),
-        notes=json_patch(notes, ?) WHERE test_id=? AND ${groupKey}=? AND status='patched'`);
+        notes=json_patch(notes, ?) WHERE test_id=? AND ${groupKey}=? AND status IN ('patched','diff-rejected')`);
       for (const { testId } of members) {
         const count = evidence.counts.find(row => row.testId === testId)!;
         const { stages, baseline, sha, session } = evidence;
-        const data = { decisionReason: boundedText(result.reason), gateRound: result.round,
+        const data = { decisionReason: boundedText(result.reason),
           verification: { ...count, stages, baseline, sha, session } };
         const row = update.run(result.status, result.url ?? null, result.gate ?? null,
           JSON.stringify(data, (_, value) => typeof value === 'string' ? boundedText(value) : value), testId, leader);

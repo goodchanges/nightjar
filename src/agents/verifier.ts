@@ -5,12 +5,12 @@ import { sha256 } from '../log/hash.ts';
 import { boundedText } from '../log/redact.ts';
 import { pullBody } from '../report/pull.ts';
 import type { Finding } from '../state/scout.ts';
-import type { Evidence, Resolution } from '../state/verification.ts';
+import type { Cursor, Evidence, Resolution } from '../state/verification.ts';
 import { GitHub, type Pull } from '../tools/github.ts';
 import { assertClean, checkedCommit } from '../tools/patch.ts';
 import { newIssues, pollGate } from '../tools/sonar.ts';
 import { validatedBrief, type FixBrief } from './detective.ts';
-import { dispatch, treeFor, turnKey, type Tree } from './fixer.ts';
+import { dispatch, treeFor, turnKey, type Feedback, type Tree } from './fixer.ts';
 import type { Scout } from './scout.ts';
 import { estimateMs, initialEvidence, trials } from './trials.ts';
 
@@ -34,7 +34,8 @@ function scannerTask(root: string, project: string, pr: number, sha: string) {
     .parse(JSON.parse(readFileSync(path, 'utf8'))).ceTaskId;
 }
 
-async function verifyRound(group: Group, round: number, parent: string) {
+async function verifyRound(group: Group, cursor: Cursor) {
+  const round = cursor.gate + cursor.verify;
   const { scout, tree, brief, members, scope } = group;
   const { ledger, target } = scout;
   const key = `verification:${scope}:${round}`;
@@ -43,16 +44,19 @@ async function verifyRound(group: Group, round: number, parent: string) {
   ledger.effects.start(key, 'verification');
   note(scout, `${tree.branch}: estimated verification ${estimateMs(scout, members)} ms from survey and solo timings`);
   const proof = initialEvidence(members);
-  const session = ledger.repairs.lastRun(turnKey(tree.branch, round))?.sessionId;
+  const session = ledger.repairs.lastRun(turnKey(tree.branch, cursor.last, cursor[cursor.last]))?.sessionId;
   if (session) proof.session = session;
   const policy = { name: 'diff policy', passed: false, runs: 1, seeds: [] };
   proof.stages.push(policy);
   const start = Date.now();
-  const commit = await checkedCommit(scout, tree, brief, parent, round);
-  policy.passed = Boolean(commit.sha);
+  const commit = await checkedCommit(scout, tree, brief, cursor.parent, round, cursor.last);
+  policy.passed = 'sha' in commit;
   ledger.verification.timing(tree.branch, policy, start);
-  if (!commit.sha) proof.reason = commit.reason!;
-  else {
+  if ('reason' in commit) {
+    proof.reason = commit.reason;
+    proof.rejection = { stage: policy.name, failingTestIds: members.map(row => row.testId),
+      reason: commit.reason, reasons: commit.reasons };
+  } else {
     proof.sha = commit.sha;
     await trials(scout, tree, commit.sha, members, proof);
     await assertClean(scout, tree, commit.sha);
@@ -90,20 +94,19 @@ async function publish(group: Group, proof: Evidence, round: number): Promise<Pu
   return { pull, gate };
 }
 
-async function rework(group: Group, round: number, sha: string, pull: Pull) {
-  const { scout, tree, brief, project } = group;
+async function gateIssues(group: Group, sha: string, pull: Pull) {
+  const { scout, tree, project } = group;
   const { ledger, target } = scout;
   const key = `issues:${tree.branch}:${sha}`;
   let issues = ledger.effects.get<string>(key);
   if (issues === undefined) {
     const open = await newIssues(project, pull.number, target.signal);
-    if (!open.length) return 'no new issues to repair';
+    if (!open.length) return;
     issues = boundedText(JSON.stringify(open.map(({ component, rule, line, message }) => ({ component, rule, line, message }))));
     ledger.effects.start(key, 'issues');
     ledger.effects.finish(key, issues);
   }
-  note(scout, `${tree.branch}: gate repair round ${round}`);
-  return dispatch({ ...scout, commitSha: sha }, tree, brief, project, { round, issues });
+  return issues;
 }
 
 async function conclude(group: Group, proof: Evidence, { gate, pull }: Published) {
@@ -129,56 +132,77 @@ async function withdraw(group: Group, proof: Evidence) {
   }
 }
 
-async function nextRound(group: Group, published: Published, proof: Evidence, round: number) {
-  const { gate, pull } = published;
-  if (round >= group.scout.config.maxGateRounds) return `gate ${gate.status}: round limit`;
-  const status = await rework(group, round + 1, proof.sha!, pull);
-  if (status !== 'completed') return `gate ${gate.status}: ${status}`;
-  group.scout.ledger.verification.advance(group.brief.testId, round + 1, pull.url, gate.status);
+async function repair(group: Group, cursor: Cursor, parent: string, feedback: Feedback, published?: Published) {
+  const { tree, brief, project, scout } = group;
+  const next = { ...cursor, parent, last: feedback.kind, [feedback.kind]: feedback.round };
+  const key = turnKey(tree.branch, feedback.kind, feedback.round);
+  scout.ledger.verification.schedule(key, tree.branch, next);
+  const status = await dispatch({ ...scout, commitSha: parent }, tree, brief, project, feedback);
+  if (status !== 'completed') return status;
+  scout.ledger.verification.advance(brief.testId, next, published?.pull.url, published?.gate.status);
+  return next;
 }
 
-async function processGroup(group: Group, start: number) {
-  const { scout, members, tree } = group;
+async function afterRejection(group: Group, cursor: Cursor, proof: Evidence) {
+  await withdraw(group, proof);
+  const reason = proof.reason ?? 'no verified commit';
+  if (!proof.rejection || cursor.verify >= group.scout.config.maxVerifyRepairRounds) return reason;
+  const next = await repair(group, cursor, proof.sha ?? cursor.parent,
+    { kind: 'verify', round: cursor.verify + 1, rejection: proof.rejection });
+  return typeof next === 'string' ? `${reason}; verify repair: ${next}` : next;
+}
+
+async function afterGate(group: Group, cursor: Cursor, sha: string, published: Published) {
+  const { gate, pull } = published;
+  if (cursor.gate >= group.scout.config.maxGateRounds) return `gate ${gate.status}: round limit`;
+  const issues = await gateIssues(group, sha, pull);
+  if (!issues) return `gate ${gate.status}: no new issues to repair`;
+  const next = await repair(group, cursor, sha, { kind: 'gate', round: cursor.gate + 1, issues }, published);
+  return typeof next === 'string' ? `gate ${gate.status}: ${next}` : next;
+}
+
+async function processGroup(group: Group) {
+  const { scout, members, brief } = group;
   const { ledger, config, target } = scout;
-  let parent = start ? ledger.effects.get<string>(`commit:${tree.branch}:${start - 1}`)! : scout.commitSha;
+  let cursor = ledger.verification.cursor(brief.testId, scout.commitSha);
   let proof = initialEvidence(members);
   let published: Published | undefined;
-  const finish = (status: Resolution['status'], reason: string, round: number) => {
-    ledger.verification.finish(members, proof, { status, reason, round,
+  const finish = (status: Resolution['status'], reason: string) => {
+    ledger.verification.finish(members, proof, { status, reason,
       ...(published && { url: published.pull.url, gate: published.gate.status }) });
   };
   let phase = 'verification';
-  let round = start;
   try {
     for (;;) {
       target.signal.throwIfAborted();
       phase = 'verification';
-      proof = await verifyRound(group, round, parent);
+      proof = await verifyRound(group, cursor);
       if (proof.reason || !proof.sha) {
-        await withdraw(group, proof);
-        return finish('rejected', proof.reason ?? 'no verified commit', round);
+        const next = await afterRejection(group, cursor, proof);
+        if (typeof next === 'string') return finish('rejected', next);
+        cursor = next;
+        continue;
       }
       phase = 'fork publication or gate lookup';
-      published = await publish(group, proof, round);
+      published = await publish(group, proof, cursor.gate + cursor.verify);
       phase = 'PR label or merge';
       if (await conclude(group, proof, published)) {
-        return finish(config.autoMerge ? 'merged' : 'ready-for-human', 'verified; gate OK', round);
+        return finish(config.autoMerge ? 'merged' : 'ready-for-human', 'verified; gate OK');
       }
       phase = 'gate feedback';
-      const problem = await nextRound(group, published, proof, round);
-      if (problem) return finish('needs-human', problem, round);
-      parent = proof.sha;
-      round++;
+      const next = await afterGate(group, cursor, proof.sha, published);
+      if (typeof next === 'string') return finish('needs-human', next);
+      cursor = next;
     }
   } catch {
     target.signal.throwIfAborted();
-    return finish(phase === 'verification' ? 'rejected' : 'needs-human', `${phase} failed`, round);
+    return finish(phase === 'verification' ? 'rejected' : 'needs-human', `${phase} failed`);
   }
 }
 
 export async function verify(scout: Scout, nightId: string) {
   const { ledger, config, target } = scout;
-  for (const { testId, branch, brief: json, round } of ledger.repairs.patched()) {
+  for (const { testId, branch, brief: json } of ledger.repairs.patched()) {
     target.signal.throwIfAborted();
     const members = ledger.repairs.members(testId);
     const ids = members.map(member => member.testId);
@@ -190,6 +214,6 @@ export async function verify(scout: Scout, nightId: string) {
       continue;
     }
     const scope = sha256(JSON.stringify([branch, ids]));
-    await processGroup({ scout, members, tree, brief, project, scope }, round);
+    await processGroup({ scout, members, tree, brief, project, scope });
   }
 }

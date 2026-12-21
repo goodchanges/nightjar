@@ -10,7 +10,8 @@ test('loads shift defaults and keeps explicitly lowered pool caps', () => {
   const root = workspace();
   expect(loadConfig(join(root, 'nightjar.config.json'))).toEqual({
     ...config, surveyIterations: 150, surveyConcurrency: 4, isolationRepeats: 50, verifyRepeats: 200,
-    verifyFreshRuns: 20, verifyShuffledSuites: 20, shiftEnd: '07:00', maxGateRounds: 2, autoMerge: false, discordWitness: false,
+    verifyFreshRuns: 20, verifyShuffledSuites: 20, shiftEnd: '07:00', maxGateRounds: 2, maxVerifyRepairRounds: 1,
+    autoMerge: false, discordWitness: false,
   });
   expect(configSchema.parse({ ...config, autoMerge: true, shiftEnd: '23:59' }).autoMerge).toBe(true);
   expect(configSchema.parse({ ...config, shiftEnd: null }).shiftEnd).toBeNull();
@@ -59,6 +60,7 @@ test.each([
   { targetWorkdir: '../other' }, { targetPython: '' }, { targetPytestArgs: '--flag' },
   { surveyConcurrency: 0 }, { surveyConcurrency: 5 }, { surveyConcurrency: 1.5 },
   { isolationRepeats: -1 }, { verifyRepeats: 1.5 }, { verifyFreshRuns: 0 }, { verifyFreshRuns: 1.5 }, { maxGateRounds: -1 },
+  { maxVerifyRepairRounds: -1 }, { maxVerifyRepairRounds: 1.5 },
   { budgets: { ...config.budgets, tirionTimeoutSec: 0 } },
   { budgets: { ...config.budgets, maxGeminiRequestsPerNight: 3 } },
   { budgets: { ...config.budgets, maxAttemptsPerWorkKey: 0 } },

@@ -12,7 +12,7 @@ type Stored = Pick<Finding, 'testId' | 'kind' | 'runs' | 'failures'> & {
   failingSeeds: string; notes: string; polluter: string | null;
 };
 type Decision = { status: 'briefed'; brief: FixBrief } | { status: 'needs-human'; reason: string }
-  | { status: 'patched'; branch: string };
+  | { status: 'patched'; branch: string } | { status: 'diff-rejected'; reason: string };
 
 /** The workflow checkpoint contains step names only. Persist handoffs per test, not in Omega snapshots. */
 export class Repairs {
@@ -92,9 +92,9 @@ export class Repairs {
   }
 
   patched() {
-    return this.#db.prepare<[], { testId: string; branch: string; brief: string; round: number }>(`SELECT test_id AS testId,
-      fix_branch AS branch, json_extract(notes, '$.brief') AS brief, coalesce(json_extract(notes,'$.gateRound'),0) AS round FROM flaky_tests
-      WHERE status='patched' AND test_id=${groupKey} ORDER BY rowid`).all();
+    return this.#db.prepare<[], { testId: string; branch: string; brief: string }>(`SELECT test_id AS testId,
+      fix_branch AS branch, json_extract(notes, '$.brief') AS brief FROM flaky_tests
+      WHERE status IN ('patched','diff-rejected') AND test_id=${groupKey} ORDER BY rowid`).all();
   }
 
   briefs() {
@@ -161,7 +161,7 @@ export class Repairs {
     const step = agent === 'detective' ? 'investigate' : 'fix';
     const prior = agent === 'detective' ? stage : 'briefed';
     const branch = decision.status === 'patched' ? decision.branch : null;
-    const reason = decision.status === 'needs-human' ? boundedText(decision.reason) : null;
+    const reason = 'reason' in decision ? boundedText(decision.reason) : null;
     this.#log.transaction(emit => {
       // Keep provenance outside the strict, redacted brief consumed by Fixer.
       const author = decision.status === 'briefed' ? completedModel(this.#db, 'detective', testId) : undefined;
