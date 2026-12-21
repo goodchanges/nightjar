@@ -1,0 +1,16 @@
+# Install as ~/.config/systemd/user/nightjar@.service; the instance is the stable night ID.
+[Unit]
+Description=Nightjar pytest shift %i
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+Type=exec
+WorkingDirectory=%h/nightjar
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+UMask=0077
+ExecStart=/usr/bin/env node src/cli.ts start %i
+Restart=on-failure
+RestartSec=30s
+KillMode=mixed
+TimeoutStopSec=60s
