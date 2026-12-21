@@ -1,0 +1,64 @@
+import { LocalSandbox } from '@future-agi/omega-core';
+import { afterEach, expect, test, vi } from 'vitest';
+import { runTirion, tirionResult } from '../src/tools/tirion.ts';
+import { workspace } from './helpers.ts';
+
+const route = { provider: 'google', configured_model: 'gemini-3.5-flash-lite' };
+const result = { ...route, session_id: 'session', exit_classification: 'success', outcome: { status: 'completed' }, exit_code: 0 };
+const run = { exitCode: 0, stdout: JSON.stringify(result), stderr: '', timedOut: false, cancelled: false };
+const grant = { model: 'gemini-3.5-flash-lite', status: 'granted', timeoutSec: 1800, maxModelRequests: 4 } as const;
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+test('every Omega Tirion launch pins both flags AND env, forwards only intended secrets and never grants network or mutating MCP tools', async () => {
+  const dir = workspace();
+  const invoke = vi.spyOn(LocalSandbox.prototype, 'run').mockResolvedValue(run);
+  vi.stubEnv('GEMINI_API_KEY', 'synthetic-google');
+  vi.stubEnv('SONARQUBE_TOKEN', 'synthetic-mcp');
+  vi.stubEnv('SONAR_TOKEN', 'not-for-tirion');
+  vi.stubEnv('TIRION_BUILD_PROVIDER_PROFILE', 'unwanted');
+  vi.stubEnv('TIRION_BUILD_BASE_MODEL', 'unwanted');
+  vi.stubEnv('TIRION_VORTEX_ENABLED', 'unwanted');
+  for (const attempt of [1, 2, 3]) {
+    const response = await runTirion(dir, 'brief', { ...grant, attempt }, new AbortController().signal);
+    expect(response).toMatchObject({ sessionId: 'session', status: 'completed' });
+  }
+  expect(invoke).toHaveBeenCalledTimes(3);
+  for (const [cmd] of invoke.mock.calls) {
+    expect(cmd).toMatchObject({ command: 'tirion', cwd: dir, stdin: 'brief', timeoutMs: 1815000,
+      env: { GEMINI_API_KEY: 'synthetic-google', SONARQUBE_TOKEN: 'synthetic-mcp',
+        TIRION_BUILD_PROVIDER_PROFILE: route.provider, TIRION_BUILD_BASE_MODEL: route.configured_model } });
+    expect(cmd.env).not.toHaveProperty('SONAR_TOKEN');
+    expect(Object.keys(cmd.env!)).not.toContainEqual(expect.stringMatching(/^TIRION_VORTEX_/));
+    const args = cmd.args!;
+    for (const [flag, value] of Object.entries({ '--prompt': '-', '--format': 'result-json', '--mode': 'build', '-C': dir,
+      '--build-provider-profile': route.provider, '--build-base-model': route.configured_model,
+      '--prompt-permission-mode': 'fail-on-ask', '--timeout': '1800', '--max-model-requests': '4' })) {
+      expect(args.filter(token => token === flag)).toHaveLength(1);
+      expect(args[args.indexOf(flag) + 1]).toBe(value);
+    }
+    expect(args).toContain('mcp__sonarqube_ci__search_sonar_issues_in_projects');
+    expect(args.join(' ')).not.toMatch(/--mcp-config|--allow-network|change_sonar_issue_status|change_security_hotspot_status/);
+  }
+});
+
+test.each([{ provider: 'other' }, { configured_model: 'other' }, { configured_model: undefined }, { effective_model: 'other' }])(
+  'a mismatched or missing route is a failure even at exit zero: %j', override => {
+    expect(tirionResult({ ...run, stdout: JSON.stringify({ ...result, ...override }) }).status).toBe('route-mismatch');
+  },
+);
+
+test('checks final outcome and distinguishes required Sonar startup failure from incomplete work and provider loss', () => {
+  const read = (exitCode: number, data: unknown, stderr = '') => tirionResult({ ...run, exitCode, stdout: JSON.stringify(data), stderr });
+  expect(read(0, { ...result, outcome: { status: 'incomplete' } }).status).toBe('invalid-result');
+  expect(read(1, { error: 'required MCP server sonarqube_ci not ready', model_steps: 0 }).status).toBe('sonar-unavailable');
+  expect(read(1, { ...route, model_steps: 1 }, 'sonarqube_ci: success; step limit').status).toBe('tirion-failed');
+  expect(read(1, { error: 'permission denied' }).status).toBe('tirion-failed');
+  expect(read(75, { ...route, exit_classification: 'cancelled' }).status).toBe('retry');
+  expect(tirionResult({ ...run, stdout: 'not JSON', exitCode: 2 }).status).toBe('tirion-failed');
+  expect(tirionResult({ ...run, timedOut: true }).status).toBe('tirion-interrupted');
+  expect(read(0, { ...result, final_text: 'token=sensitive' }).result.final_text).toBe('[REDACTED]');
+});
