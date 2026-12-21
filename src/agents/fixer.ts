@@ -4,6 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { reviewWorktree } from '../guardrails/diff-policy.ts';
 import { sha256 } from '../log/hash.ts';
 import { redact } from '../log/redact.ts';
+import { attemptLimit } from '../state/budget.ts';
 import { isNightId } from '../state/database.ts';
 import { git } from '../tools/git.ts';
 import { runTirion, tirionResult } from '../tools/tirion.ts';
@@ -79,7 +80,7 @@ async function dispatch(scout: Scout, tree: Tree, brief: FixBrief, project: stri
     ledger.repairs.recordRun(branch, grant.attempt, run);
     signal.throwIfAborted();
     if (run.status !== 'retry') return run.status;
-    if (grant.attempt >= config.budgets.maxAttemptsPerWorkKey) return 'attempts-exhausted';
+    if (grant.attempt >= attemptLimit('fixer', config.budgets)) return 'attempts-exhausted';
     await sleep(Math.min(30_000, 500 * 2 ** (grant.attempt - 1)), undefined, { signal });
   }
 }

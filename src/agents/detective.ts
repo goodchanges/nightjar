@@ -122,7 +122,7 @@ function failedAttempt(error: unknown, grant: Grant | undefined, night: Night, n
   const problem = failure(error, attempt);
   const overload = error instanceof ProviderOverload ? ' (provider overloaded)' : '';
   note(`${model} attempt ${attempt} failed: ${problem.reason}${overload}`);
-  if (problem.delay === undefined || model === lite || attempt >= attemptLimit('detective', night.config.budgets)) {
+  if (problem.delay === undefined || grant.lastLite || attempt >= attemptLimit('detective', night.config.budgets)) {
     return { reason: problem.reason };
   }
   note(`backing off ${Math.round(problem.delay)} ms before attempt ${attempt + 1}`);

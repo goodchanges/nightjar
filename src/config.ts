@@ -51,7 +51,8 @@ export const configSchema = z.strictObject({
       [flash]: z.int().min(0).max(15).default(15),
       [lite]: z.int().min(0).max(450).default(450),
     }).prefault({}),
-    maxAttemptsPerWorkKey: positive.default(3),
+    // Absent: Detective has two opportunities per model; other roles retain three turns.
+    maxAttemptsPerWorkKey: positive.optional(),
     tirionMaxModelRequests: z.int().min(2).default(40),
     tirionTimeoutSec: positive,
   }),

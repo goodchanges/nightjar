@@ -59,7 +59,7 @@ test('a crash charges the entire interrupted turn and only a settled result can 
   expect(mirror(root, 'run.jsonl')).not.toContain('confidence');
 });
 
-test('Detective charges two Flash attempts and only one Lite attempt, counting interrupted turns across restarts', () => {
+test('an explicit three-turn Detective cap includes interrupted Flash and Lite grants across restarts', () => {
   const root = workspace();
   const first = writer(root);
   expect(first.reserveModel('detective', key, budgets)).toEqual({
@@ -87,6 +87,23 @@ test('Detective charges two Flash attempts and only one Lite attempt, counting i
   expect(mirror(root, 'run.log')).toContain('attempts exhausted');
   expect(query(root, "SELECT status FROM side_effects WHERE status != 'reserved' ORDER BY rowid"))
     .toEqual([{ status: 'interrupted' }, { status: 'failed' }, { status: 'interrupted' }]);
+});
+
+test('a fallback interruption consumes one of two Lite slots even when the Flash pool ran out early', () => {
+  const root = workspace();
+  const limits = { ...budgets, maxAttemptsPerWorkKey: 8, pools: { ...budgets.pools, 'gemini-3.8-flash': 1 } };
+  const first = writer(root);
+  first.reserveModel('detective', key, limits);
+  first.settleModel('detective', key, 1, { status: 'failed' });
+  expect(first.reserveModel('detective', key, limits)).toMatchObject({ model: 'gemini-3.5-flash-lite', attempt: 2 });
+  first.close();
+  const second = writer(root);
+  expect(second.reserveModel('detective', key, limits)).toMatchObject({ model: 'gemini-3.5-flash-lite', attempt: 3 });
+  second.close();
+  const last = writer(root);
+  expect(last.reserveModel('detective', key, limits)).toEqual({ status: 'attempts-exhausted' });
+  expect(last.reserveModel('fixer', key, limits)).toMatchObject({ status: 'granted', maxModelRequests: 2 });
+  expect(last.reserveModel('reporter', key, limits)).toEqual({ status: 'budget-reached' });
 });
 
 test('the ledger cannot issue undersized turns or exceed a model ceiling with unvalidated limits', () => {

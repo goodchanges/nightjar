@@ -109,11 +109,11 @@ test('binds the exact parameterized finding locally and never requests an ID fro
 test('invalid JSON and a supplied testId are rejected and charged on both routes', async () => {
   const { run, root } = setup();
   send.mockResolvedValueOnce(reply('{private-response')).mockResolvedValueOnce(reply({ ...modelBrief, testId: 'private-test' }))
-    .mockResolvedValueOnce(reply({ ...modelBrief, testId: 'private-test' }));
+    .mockImplementation(async () => reply({ ...modelBrief, testId: 'private-test' }));
   expect(await run()).toEqual({ status: 'needs-human', reason: 'invalid-brief: schema fields: unexpected fields' });
-  expect(query(root, 'SELECT status FROM side_effects')).toEqual(Array(3).fill({ status: 'failed' }));
+  expect(query(root, 'SELECT status FROM side_effects')).toEqual(Array(4).fill({ status: 'failed' }));
   expect(await run()).toEqual({ status: 'needs-human', reason: 'attempts-exhausted' });
-  expect(models()).toEqual([flash, flash, lite]);
+  expect(models()).toEqual([flash, flash, lite, lite]);
   const log = mirror(root, 'run.log');
   expect(log).toContain(`${flash} attempt 1 failed: invalid-brief: invalid JSON`);
   expect(log).toContain(`${flash} attempt 2 failed: invalid-brief: schema fields: unexpected fields`);
@@ -190,6 +190,16 @@ test('two 503s back off with jitter, then one strict Flash Lite brief replays on
   expect(print).toHaveBeenCalledWith(expect.stringContaining(`\`${testId}\` — \`${lite}\``));
 });
 
+test('a second Lite grant succeeds after three overloads, with no extra requests on either route', async () => {
+  const { run } = setup();
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  for (let i = 0; i < 3; i++) send.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  send.mockResolvedValueOnce(reply(modelBrief));
+  expect(await run()).toEqual({ status: 'briefed', brief });
+  expect(models()).toEqual([flash, flash, lite, lite]);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([30_000, 120_000, 120_000]);
+});
+
 test('consecutive Flash overloads across tests open the circuit for 15 minutes, including a restart', async () => {
   const { night, root, input, run } = setup();
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -247,16 +257,17 @@ test('aborting overload backoff does not charge a retry or send another request'
   expect(query(root, 'SELECT status FROM side_effects')).toEqual([{ status: 'failed' }]);
 });
 
-test('a direct Lite failure is terminal for that key even if Flash is available again on restart', async () => {
+test('two direct Lite failures are terminal for the first pass even if Flash returns on restart', async () => {
   const { run, night, input, root } = setup();
   night.config.budgets.pools[flash] = 0;
-  send.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  send.mockImplementation(async () => new Response(null, { status: 503 }));
   expect(await run()).toEqual({ status: 'needs-human', reason: 'HTTP 503' });
   await night.stop();
   const next = resume(root);
   expect(await diagnose(next, input, new AbortController().signal)).toEqual({ status: 'needs-human', reason: 'attempts-exhausted' });
-  expect(models()).toEqual([lite]);
-  expect(sleep).not.toHaveBeenCalled();
+  expect(models()).toEqual([lite, lite]);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([30_000]);
 });
 
 test('an open circuit with Lite exhausted is overload, not a false exhaustion of the Flash pool', async () => {
@@ -314,7 +325,7 @@ test.each([`answer:\n${fenced}`, `${fenced}\nexplanation`, `${fenced}\n${fenced}
     const { run } = setup();
     send.mockImplementation(async () => reply(invalid));
     expect(await run()).toEqual({ status: 'needs-human', reason: 'invalid-brief: invalid JSON' });
-    expect(models()).toEqual([flash, flash, lite]);
+    expect(models()).toEqual([flash, flash, lite, lite]);
   },
 );
 
@@ -341,15 +352,16 @@ test('a silent provider reaches the 300 s wall clock, backs off, then has its ow
   expect(fallback.aborted).toBe(false);
   await vi.advanceTimersByTimeAsync(2);
   expect(fallback.reason.name).toBe('TimeoutError');
+  await vi.advanceTimersByTimeAsync(300_001);
   expect(await outcome).toEqual({ status: 'needs-human', reason: 'timeout' });
-  expect(send).toHaveBeenCalledTimes(3);
-  expect(mirror(root, 'run.log').match(/attempt [123] failed: timeout \(provider overloaded\)/g)).toHaveLength(3);
+  expect(models()).toEqual([flash, flash, lite, lite]);
+  expect(mirror(root, 'run.log').match(/attempt [1234] failed: timeout \(provider overloaded\)/g)).toHaveLength(4);
 });
 
 test.each([400, 401, 403, 422, 429, 500, 503, 599])('HTTP %i has no hidden provider retries or response logging', async status => {
   const { run, root } = setup();
   send.mockImplementation(async () => Response.json({ error: { message: 'response_format private-error' } }, { status }));
-  const attempts = status === 429 || status >= 500 ? 3 : 1;
+  const attempts = status === 429 || status >= 500 ? 4 : 1;
   expect(await run()).toMatchObject({ status: 'needs-human', reason: expect.stringContaining(`HTTP ${status}`) });
   expect(send).toHaveBeenCalledTimes(attempts);
   expect(sleep).toHaveBeenCalledTimes(attempts - 1);

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { configSchema, loadConfig } from '../src/config.ts';
 import { Night } from '../src/night.ts';
+import { attemptLimit } from '../src/state/budget.ts';
 import { config, mirror, nightId, query, workspace } from './helpers.ts';
 
 test('loads shift defaults and keeps explicitly lowered pool caps', () => {
@@ -33,10 +34,14 @@ test('both the checked-in config and a missing per-turn value supply 40 Fixer re
   expect(parsed.budgets.pools['gemini-3.5-flash-lite']).toBe(450);
 });
 
-test('pins each role, defaults to three attempts and caps each model pool once', () => {
+test('allows two attempts per Detective model without raising the default Fixer or Reporter cap', () => {
   const budgets = { tirionMaxModelRequests: 2, tirionTimeoutSec: 1800 };
-  expect(configSchema.parse({ ...config, budgets }).budgets).toEqual({
-    ...budgets, maxAttemptsPerWorkKey: 3,
+  const limits = configSchema.parse({ ...config, budgets }).budgets;
+  expect(attemptLimit('detective', limits)).toBe(4);
+  expect(attemptLimit('fixer', limits)).toBe(3);
+  expect(attemptLimit('reporter', limits)).toBe(3);
+  expect(limits).toEqual({
+    ...budgets,
     models: {
       detective: 'gemini-3.8-flash', detectiveFallback: 'gemini-3.5-flash-lite',
       fixer: 'gemini-3.5-flash-lite', reporter: 'gemini-3.5-flash-lite',

@@ -13,11 +13,13 @@ const flashAttempts = 2;
 
 // Enforce at reservation time, including failed and interrupted turns from earlier processes.
 export function attemptLimit(role: ModelStep, budgets: Budgets) {
-  return role === 'detective' ? Math.min(flashAttempts + 1, budgets.maxAttemptsPerWorkKey) : budgets.maxAttemptsPerWorkKey;
+  const limit = budgets.maxAttemptsPerWorkKey;
+  return role === 'detective' ? Math.min(flashAttempts + 2, limit ?? 4) : limit ?? 3;
 }
 export type ModelResult = string | number | boolean | null | readonly ModelResult[] | { [key: string]: ModelResult };
 export type Grant = {
   status: 'granted'; attempt: number; model: keyof Budgets['pools']; maxModelRequests: number; timeoutSec?: number;
+  lastLite?: true;
 };
 export type Done = { status: 'done'; result: ModelResult };
 export type Settlement = Done | { status: 'failed'; overloaded?: boolean };
@@ -80,7 +82,7 @@ function switchNote(emit: Emit, message: string) {
 }
 
 function detectiveRoute(
-  db: Database.Database, budgets: Budgets, workKey: string, attempt: number, emit: Emit,
+  db: Database.Database, budgets: Budgets, workKey: string, attempt: number, emit: Emit, retryLite: boolean,
 ): Grant['model'] | Denied {
   const { detective: primary, detectiveFallback: fallback } = budgets.models;
   const empty = (model: Grant['model']) => {
@@ -91,7 +93,7 @@ function detectiveRoute(
   const flashEmpty = empty(primary);
   const until = flashOpenUntil(db);
   const open = until > Date.now();
-  if (!flashEmpty && !open && attempt <= flashAttempts) {
+  if (!retryLite && !flashEmpty && !open && attempt <= flashAttempts) {
     if (until) switchNote(emit, `circuit closed: trying ${primary} again`);
     return primary;
   }
@@ -99,6 +101,7 @@ function detectiveRoute(
     if (flashEmpty) return { status: 'budget-reached' };
     return { status: open ? 'provider-overloaded' : 'attempts-exhausted' };
   }
+  if (retryLite) return fallback;
   const why = flashEmpty ? 'Flash pool exhausted' : open ? 'circuit open' : 'two Flash attempts';
   switchNote(emit, `switching to ${fallback} (${why}): ${workKey}`);
   return fallback;
@@ -120,11 +123,12 @@ export function reserveModel(
     return { status: 'done', result: previous.result };
   }
   const attempt = (previous?.attempt ?? 0) + 1;
-  if (previous && (attempt > attemptLimit(role, budgets) || (role === 'detective' && previous.model === lite))) {
+  if (previous && (attempt > attemptLimit(role, budgets) || previous.lastLite)) {
     emit({ ...context, event: 'budget.attempts-exhausted', data: { workKey, model: previous.model, attempt: previous.attempt } });
     return { status: 'attempts-exhausted' };
   }
-  const model = role === 'detective' ? detectiveRoute(db, budgets, workKey, attempt, emit) : budgets.models[role];
+  const retryLite = role === 'detective' && previous?.model === lite;
+  const model = role === 'detective' ? detectiveRoute(db, budgets, workKey, attempt, emit, retryLite) : budgets.models[role];
   if (typeof model !== 'string') return model;
   const requests = role === 'fixer' ? budgets.tirionMaxModelRequests : 1;
   const data = { workKey, model, attempt };
@@ -134,6 +138,7 @@ export function reserveModel(
   }
   const caps: Omit<Grant, 'status'> = { model, attempt, maxModelRequests: requests };
   if (role === 'fixer') caps.timeoutSec = budgets.tirionTimeoutSec;
+  if (retryLite) caps.lastLite = true;
   db.prepare(`INSERT INTO side_effects (idempotency_key, kind, status, result_json, created_at)
               VALUES (?, 'model', 'reserved', ?, ?)`)
     .run(key + attempt, canonicalJson({ ...caps, role, workKey: localIdentity(workKey) }), new Date().toISOString());

@@ -16,7 +16,7 @@ export const modelBrief: Omit<FixBrief, 'testId'> = {
   plannedFix: 'Restore state after mutation', filesToTouch: [file], confidence: 0.5,
 };
 export const brief: FixBrief = { ...modelBrief, testId };
-export const budgets = { ...config.budgets, tirionMaxModelRequests: 40,
+export const budgets = { ...config.budgets, maxAttemptsPerWorkKey: undefined, tirionMaxModelRequests: 40,
   pools: { 'gemini-3.8-flash': 3, 'gemini-3.5-flash-lite': 120 } };
 
 export function checkout(pools = budgets.pools) {
