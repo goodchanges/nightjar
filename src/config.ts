@@ -8,8 +8,8 @@ const positive = z.int().positive();
 const relativePath = text.refine(path => !isAbsolute(path) && !/^[-@]/.test(path)
   && !path.split('/').includes('..') && !/[\r\n]/.test(path));
 const paths = z.array(relativePath).min(1).refine(files => new Set(files).size === files.length);
-const flash = 'gemini-3.8-flash';
-const lite = 'gemini-3.5-flash-lite';
+export const flash = 'gemini-3.8-flash';
+export const lite = 'gemini-3.5-flash-lite';
 
 function validTimezone(timeZone: string): boolean {
   try {

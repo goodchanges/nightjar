@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3';
-import { configSchema, type Config } from '../config.ts';
+import { configSchema, flash, lite, type Config } from '../config.ts';
 import type { EventInput } from '../log/events.ts';
 import { canonicalJson, sha256 } from '../log/hash.ts';
 import { localIdentity, redact } from '../log/redact.ts';
@@ -8,18 +8,22 @@ type Budgets = Config['budgets'];
 type Emit = (event: EventInput) => void;
 // A fallback is another attempt on the same work key, never an independent role.
 export type ModelStep = Exclude<keyof Budgets['models'], 'detectiveFallback'>;
+export class ProviderOverload extends Error {}
+const flashAttempts = 2;
+
 // Enforce at reservation time, including failed and interrupted turns from earlier processes.
 export function attemptLimit(role: ModelStep, budgets: Budgets) {
-  return role === 'detective' ? Math.min(2, budgets.maxAttemptsPerWorkKey) : budgets.maxAttemptsPerWorkKey;
+  return role === 'detective' ? Math.min(flashAttempts + 1, budgets.maxAttemptsPerWorkKey) : budgets.maxAttemptsPerWorkKey;
 }
 export type ModelResult = string | number | boolean | null | readonly ModelResult[] | { [key: string]: ModelResult };
 export type Grant = {
   status: 'granted'; attempt: number; model: keyof Budgets['pools']; maxModelRequests: number; timeoutSec?: number;
 };
 export type Done = { status: 'done'; result: ModelResult };
-export type Settlement = Done | { status: 'failed' };
+export type Settlement = Done | { status: 'failed'; overloaded?: boolean };
 export type SettlementResult = Settlement | { status: 'stale' };
-type NoDispatch = Done | { status: 'budget-reached' } | { status: 'attempts-exhausted' };
+type Denied = { status: 'budget-reached' | 'attempts-exhausted' | 'provider-overloaded' };
+type NoDispatch = Done | Denied;
 export type Reservation = Grant | NoDispatch;
 export type ModelOutcome = NoDispatch | { status: 'interrupted' };
 
@@ -56,6 +60,44 @@ function spent(db: Database.Database, model: Grant['model']): number {
   `).pluck().get(model) ?? 0;
 }
 
+// The last two Flash charges are the breaker state. Lite, replays and other agents never reset it.
+function flashOpenUntil(db: Database.Database): number {
+  const [latest, prior] = db.prepare<[string], number | null>(`
+    SELECT json_extract(result_json, '$.overloadedAt') FROM side_effects
+    WHERE kind='model' AND json_extract(result_json, '$.model')=? ORDER BY rowid DESC LIMIT 2
+  `).pluck().all(flash);
+  return latest != null && prior != null ? latest + 15 * 60_000 : 0;
+}
+
+function switchNote(emit: Emit, message: string) {
+  emit({ agent: 'detective', step: 'investigate', event: 'note', data: { message } });
+}
+
+function detectiveRoute(
+  db: Database.Database, budgets: Budgets, workKey: string, attempt: number, emit: Emit,
+): Grant['model'] | Denied {
+  const { detective: primary, detectiveFallback: fallback } = budgets.models;
+  const empty = (model: Grant['model']) => {
+    if (spent(db, model) < budgets.pools[model]) return false;
+    emit({ agent: 'detective', step: 'detective', event: 'budget.reached', data: { workKey, model, attempt } });
+    return true;
+  };
+  const flashEmpty = empty(primary);
+  const until = flashOpenUntil(db);
+  const open = until > Date.now();
+  if (!flashEmpty && !open && attempt <= flashAttempts) {
+    if (until) switchNote(emit, `circuit closed: trying ${primary} again`);
+    return primary;
+  }
+  if (empty(fallback)) {
+    if (flashEmpty) return { status: 'budget-reached' };
+    return { status: open ? 'provider-overloaded' : 'attempts-exhausted' };
+  }
+  const why = flashEmpty ? 'Flash pool exhausted' : open ? 'circuit open' : 'two Flash attempts';
+  switchNote(emit, `switching to ${fallback} (${why}): ${workKey}`);
+  return fallback;
+}
+
 export function reserveModel(
   db: Database.Database, role: ModelStep, workKey: string, limits: Budgets, emit: Emit,
 ): Reservation {
@@ -66,20 +108,21 @@ export function reserveModel(
     .get(`${key}*`);
   if (row?.status === 'reserved') throw new Error('Model work already in progress');
   const previous: Stored | undefined = row && JSON.parse(row.result_json);
-  const model = budgets.models[role];
   const context = { agent: role, step: role };
   if (row?.status === 'done' && previous?.result !== undefined) {
-    emit({ ...context, event: 'budget.reused', data: { workKey, model, attempt: previous.attempt } });
+    emit({ ...context, event: 'budget.reused', data: { workKey, model: previous.model, attempt: previous.attempt } });
     return { status: 'done', result: previous.result };
   }
   const attempt = (previous?.attempt ?? 0) + 1;
-  if (attempt > attemptLimit(role, budgets)) {
-    emit({ ...context, event: 'budget.attempts-exhausted', data: { workKey, model, attempt: attempt - 1 } });
+  if (previous && (attempt > attemptLimit(role, budgets) || (role === 'detective' && previous.model === lite))) {
+    emit({ ...context, event: 'budget.attempts-exhausted', data: { workKey, model: previous.model, attempt: previous.attempt } });
     return { status: 'attempts-exhausted' };
   }
+  const model = role === 'detective' ? detectiveRoute(db, budgets, workKey, attempt, emit) : budgets.models[role];
+  if (typeof model !== 'string') return model;
   const requests = role === 'fixer' ? budgets.tirionMaxModelRequests : 1;
   const data = { workKey, model, attempt };
-  if (spent(db, model) + requests > budgets.pools[model]) {
+  if (role !== 'detective' && spent(db, model) + requests > budgets.pools[model]) {
     emit({ ...context, event: 'budget.reached', data });
     return { status: 'budget-reached' };
   }
@@ -121,5 +164,10 @@ export function settleModel(
     agent: role, step: role, event: outcome.status === 'done' ? 'budget.done' : 'budget.failed',
     data: { workKey, attempt, model },
   });
+  if (model === flash && input.status === 'failed' && input.overloaded) {
+    db.prepare(`UPDATE side_effects SET result_json=json_set(result_json, '$.overloadedAt', ?) WHERE idempotency_key=?`)
+      .run(Date.now(), prefix(role, workKey) + attempt);
+    if (flashOpenUntil(db)) switchNote(emit, `circuit opened: switching from ${flash} to ${lite} for 15 minutes`);
+  }
   return outcome;
 }

@@ -59,7 +59,7 @@ test('a crash charges the entire interrupted turn and only a settled result can 
   expect(mirror(root, 'run.jsonl')).not.toContain('confidence');
 });
 
-test('Detective charges an interruption and a failed retry, never a third attempt even after restart', () => {
+test('Detective charges two Flash attempts and only one Lite attempt, counting interrupted turns across restarts', () => {
   const root = workspace();
   const first = writer(root);
   expect(first.reserveModel('detective', key, budgets)).toEqual({
@@ -69,14 +69,21 @@ test('Detective charges an interruption and a failed retry, never a third attemp
   const second = writer(root);
   expect(second.reserveModel('detective', key, budgets)).toMatchObject({ status: 'granted', attempt: 2 });
   expect(second.settleModel('detective', key, 2, { status: 'failed' })).toEqual({ status: 'failed' });
-  expect(second.reserveModel('detective', key, budgets)).toEqual({ status: 'attempts-exhausted' });
-  expect(second.reserveModel('detective', `${key}:different`, budgets)).toMatchObject({ status: 'granted', attempt: 1 });
   second.close();
+  const third = writer(root);
+  expect(third.reserveModel('detective', key, budgets)).toEqual({
+    status: 'granted', attempt: 3, model: 'gemini-3.5-flash-lite', maxModelRequests: 1,
+  });
+  third.close();
   const resumed = writer(root);
   expect(resumed.reserveModel('detective', key, budgets)).toEqual({ status: 'attempts-exhausted' });
-  expect(resumed.reserveModel('detective', `${key}:next`, budgets)).toEqual({ status: 'budget-reached' });
+  expect(resumed.reserveModel('detective', `${key}:different`, budgets))
+    .toMatchObject({ status: 'granted', attempt: 1, model: 'gemini-3.8-flash' });
+  expect(resumed.reserveModel('detective', `${key}:next`, budgets))
+    .toMatchObject({ status: 'granted', attempt: 1, model: 'gemini-3.5-flash-lite' });
   expect(resumed.reserveModel('fixer', key, budgets)).toMatchObject({ status: 'granted', attempt: 1 });
-  expect(resumed.reserveModel('reporter', key, budgets)).toMatchObject({ status: 'granted', attempt: 1 });
+  expect(resumed.reserveModel('reporter', key, budgets)).toEqual({ status: 'budget-reached' });
+  expect(resumed.reserveModel('detective', `${key}:both`, budgets)).toEqual({ status: 'budget-reached' });
   expect(mirror(root, 'run.log')).toContain('attempts exhausted');
   expect(query(root, "SELECT status FROM side_effects WHERE status != 'reserved' ORDER BY rowid"))
     .toEqual([{ status: 'interrupted' }, { status: 'failed' }, { status: 'interrupted' }]);
@@ -155,7 +162,6 @@ test('a fresh and a replayed completion return the same safe stored result', () 
 test.each([
   ['undefined', undefined], ['NaN', Number.NaN], ['nested infinity', { values: [Infinity] }], ['non-plain object', new Date(0)],
 ] as const)('an unstoreable %s result fails and stays charged without blocking the next attempt', async (_, value) => {
-  // Reporter still has the general three-attempt allowance; Detective is capped at two.
   const root = workspace({ budgets: { ...budgets, pools: { ...budgets.pools, 'gemini-3.5-flash-lite': 3 } } });
   const night = new Night(root, nightId);
   const work = vi.fn().mockReturnValueOnce(value).mockResolvedValueOnce(value);

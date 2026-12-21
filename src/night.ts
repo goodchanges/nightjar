@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { loadConfig, type LoadedConfig } from './config.ts';
 import { startWitness } from './report/discord.ts';
 import { morningReport } from './report/morning.ts';
-import type { Grant, ModelOutcome, ModelResult, ModelStep } from './state/budget.ts';
+import { ProviderOverload, type Grant, type ModelOutcome, type ModelResult, type ModelStep } from './state/budget.ts';
 import { Ledger } from './state/ledger.ts';
 
 type ModelWork = (grant: Grant) => ModelResult | Promise<ModelResult>;
@@ -39,7 +39,7 @@ export class Night {
     };
     const failed = (error: unknown): ModelOutcome => {
       if (this.#finished) return { status: 'interrupted' };
-      this.ledger.settleModel(name, key, attempt, { status: 'failed' });
+      this.ledger.settleModel(name, key, attempt, { status: 'failed', overloaded: error instanceof ProviderOverload });
       throw error;
     };
     let result: ReturnType<ModelWork>;

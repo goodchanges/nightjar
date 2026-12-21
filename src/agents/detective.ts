@@ -1,7 +1,11 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { agent, createProviderFromModel, OmegaRuntime, ProviderRegistry, structuredOutput } from '@future-agi/omega-core';
+import {
+  agent, createProviderFromModel, ModelProviderHttpError, ModelProviderOperationDeadlineError,
+  OmegaRuntime, ProviderRegistry, structuredOutput,
+} from '@future-agi/omega-core';
 import { z } from 'zod';
-import { attemptLimit } from '../state/budget.ts';
+import { flash, lite } from '../config.ts';
+import { attemptLimit, ProviderOverload, type Grant } from '../state/budget.ts';
 import { buildPrompt } from './prompt.ts';
 import type { Night } from '../night.ts';
 import { collectEvidence, safeFile, type DetectiveInput } from '../tools/evidence.ts';
@@ -25,8 +29,10 @@ const instructions = [
   'Fix the root cause. Do not disable tests, add retries or weaken assertions. Do not invent evidence.',
 ].join(' ');
 
-const model = 'google:gemini-3.8-flash';
-const detective = agent({ name: 'Detective', model, instructions, output: structuredOutput(fixBriefSchema) });
+function detective(model: Grant['model']) {
+  return agent({ name: 'Detective', model: `google:${model}`, instructions, output: structuredOutput(fixBriefSchema) }).spec;
+}
+const detectives = { [flash]: detective(flash), [lite]: detective(lite) };
 
 class InvalidBrief extends Error {}
 
@@ -54,8 +60,20 @@ function parse(text: string, id: string): FixBrief {
   return parsed.data;
 }
 
-async function generate(prompt: string, id: string, signal: AbortSignal): Promise<FixBrief> {
-  const provider = createProviderFromModel(model, {
+function classifyProviderError(error: unknown): never {
+  if (error instanceof ModelProviderOperationDeadlineError || (error instanceof Error && error.name === 'TimeoutError')) {
+    throw new ProviderOverload('timeout');
+  }
+  if (error instanceof ModelProviderHttpError) {
+    if (error.status === 503) throw new ProviderOverload('HTTP 503');
+    if (error.status === 429 && error.retryAfterMs === undefined) throw new ProviderOverload('rate-limited: HTTP 429');
+  }
+  throw error;
+}
+
+async function generate(model: Grant['model'], prompt: string, id: string, signal: AbortSignal): Promise<FixBrief> {
+  const spec = detectives[model];
+  const provider = createProviderFromModel(spec.model, {
     env: { GEMINI_API_KEY: process.env.GEMINI_API_KEY }, retry: false, totalTimeoutMs: 300_000,
     nativeStructuredOutput: true,
     fetch: (url, options) => fetch(url, { ...options, redirect: 'error' }),
@@ -64,7 +82,10 @@ async function generate(prompt: string, id: string, signal: AbortSignal): Promis
     // Run-level retries are separate from provider retries. One grant must buy at most one POST.
     providers: new ProviderRegistry().register(provider), streaming: 'off', maxModelCalls: 1, modelRetry: false,
   });
-  const response = await runtime.run(detective.spec, { input: prompt, signal });
+  const response = await runtime.run(spec, { input: prompt, signal }).catch(error => {
+    signal.throwIfAborted();
+    return classifyProviderError(error);
+  });
   if (typeof response.content !== 'string' || response.truncated || response.outputTruncation) {
     throw new InvalidBrief('invalid JSON');
   }
@@ -73,16 +94,24 @@ async function generate(prompt: string, id: string, signal: AbortSignal): Promis
 
 type Failure = { reason: string; delay?: number; correction?: string };
 
-function failure(error: unknown): Failure {
+function failure(error: unknown, attempt: number): Failure {
+  if (error instanceof ProviderOverload) {
+    const base = attempt === 1 ? 30_000 : 120_000;
+    return { reason: error.message, delay: base + Math.floor(Math.random() * base / 10) };
+  }
+  const backoff = (base: number) => base * 2 ** (attempt - 1) * (1 + Math.random());
   if (error instanceof InvalidBrief || (error instanceof Error && error.name === 'OmegaRunLimitExceededError')) {
     const detail = error instanceof InvalidBrief ? error.message : 'invalid JSON';
-    return { reason: `invalid-brief: ${detail}`, delay: 100,
+    return { reason: `invalid-brief: ${detail}`, delay: backoff(100),
       correction: `Previous brief failed: ${detail}. Return one complete, corrected JSON object matching the schema.` };
   }
-  if (error instanceof Error && error.name === 'TimeoutError') return { reason: 'timeout', delay: 1000 };
-  const status = error instanceof Error && 'status' in error ? z.int().min(100).max(599).safeParse(error.status).data : undefined;
-  if (status === 429) return { reason: 'rate-limited: HTTP 429', delay: 1000 };
-  if (status) return { reason: `HTTP ${status}`, ...(status >= 500 && { delay: 1000 }) };
+  if (error instanceof ModelProviderHttpError) {
+    const { status, retryAfterMs } = error;
+    if (status === 429 && retryAfterMs !== undefined) {
+      return { reason: 'rate-limited: HTTP 429', delay: Math.min(retryAfterMs, 300_000) };
+    }
+    return { reason: `HTTP ${status}`, ...(status >= 500 && { delay: backoff(1000) }) };
+  }
   return { reason: 'detective-unavailable' };
 }
 
@@ -99,28 +128,33 @@ export async function diagnose(night: Night, input: DetectiveInput, signal: Abor
   let correction: string | undefined;
   for (;;) {
     signal.throwIfAborted();
-    const prepared = buildPrompt(input, detective.spec.instructions, correction);
+    // Both routes have the same instructions, including Omega's appended schema.
+    const prepared = buildPrompt(input, detectives[flash].instructions, correction);
     if (!prepared) return { status: 'needs-human', reason: 'evidence-too-large' };
     let attempt = 0;
+    let fallback = false;
     try {
       const result = await night.runStep(id, 'detective', async grant => {
         const { prompt, sizes } = prepared;
         note(sizes);
         attempt = grant.attempt;
-        return generate(prompt, id, signal);
+        fallback = grant.model === lite;
+        return generate(grant.model, prompt, id, signal);
       });
       if (result.status !== 'done') return { status: 'needs-human', reason: result.status };
       return assess(result.result, id);
     } catch (error) {
       signal.throwIfAborted();
       if (!attempt) throw error;
-      const problem = failure(error);
-      note(`attempt ${attempt} failed: ${problem.reason}`);
-      if (!problem.delay || attempt >= attemptLimit('detective', night.config.budgets)) {
+      const problem = failure(error, attempt);
+      const overload = error instanceof ProviderOverload ? ' (provider overloaded)' : '';
+      note(`attempt ${attempt} failed: ${problem.reason}${overload}`);
+      if (problem.delay === undefined || fallback || attempt >= attemptLimit('detective', night.config.budgets)) {
         return { status: 'needs-human', reason: problem.reason };
       }
       correction = problem.correction;
-      await sleep(problem.delay * 2 ** (attempt - 1) * (1 + Math.random()), undefined, { signal });
+      note(`backing off ${Math.round(problem.delay)} ms before attempt ${attempt + 1}`);
+      await sleep(problem.delay, undefined, { signal });
     }
   }
 }

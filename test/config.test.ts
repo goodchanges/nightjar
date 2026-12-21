@@ -106,7 +106,7 @@ test('applies per-turn and nightly limits durably while survey and patrol contin
   expect(resumed.runStep(21, 'patrol', () => 'patrol')).toBe('patrol');
   expect(query(root, 'SELECT * FROM steps')).toEqual([]);
   expect(query(root, "SELECT agent FROM events WHERE event = 'budget.reached' ORDER BY seq"))
-    .toEqual(['fixer', 'detective', 'reporter', 'fixer'].map(agent => ({ agent })));
+    .toEqual(['fixer', 'detective', 'detective', 'reporter', 'fixer'].map(agent => ({ agent })));
   expect(mirror(root, 'run.log')).toContain('budget reached');
   const head = resumed.ledger.head;
   resumed.finish(print);
@@ -129,10 +129,10 @@ test('a zero nightly cap never dispatches even the first model call', () => {
   night.finish(vi.fn());
 });
 
-test('one exhausted Detective pool cannot prevent a full Fixer turn', () => {
+test('an exhausted Flash pool routes Detective to Lite, leaving the remaining two requests for Fixer', () => {
   const night = new Night(workspace(), nightId);
   expect(night.runStep('one', 'detective', grant => grant.maxModelRequests)).toEqual({ status: 'done', result: 1 });
-  expect(night.runStep('two', 'detective', vi.fn())).toEqual({ status: 'budget-reached' });
+  expect(night.runStep('two', 'detective', grant => grant.model)).toEqual({ status: 'done', result: 'gemini-3.5-flash-lite' });
   expect(night.runStep('one', 'fixer', grant => grant.maxModelRequests)).toEqual({ status: 'done', result: 2 });
   night.finish(vi.fn());
 });
