@@ -87,6 +87,10 @@ async function inParallel<T>(scout: Scout, jobs: Iterable<T>, run: (context: Sco
   }
 }
 
+export function patrolSeed(scout: Scout, index: number) {
+  return iteration(scout, { phase: 'patrol', commitSha: scout.commitSha, testSelector: scout.target.selector, iteration: index });
+}
+
 export async function survey(scout: Scout) {
   function* planned() {
     for (let i = 1; i <= scout.config.surveyIterations; i++) yield i;

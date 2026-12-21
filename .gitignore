@@ -1,6 +1,7 @@
 /.env
 /.omega/
 /.venv-test/
+__pycache__/
 /state/
 /node_modules/
 /coverage/

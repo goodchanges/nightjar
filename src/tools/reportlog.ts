@@ -26,7 +26,16 @@ function readCase(setup: Phase, call: Phase | undefined, teardown: Phase | undef
   throw new Error('Missing pytest outcome');
 }
 
-function reports(log: string, exit: number): Report[] {
+// Pytest writes one JUnit error per failed collector *in addition* to the collected items.
+// Preserve these separately from executable node IDs. A bare error count is not a baseline.
+function collectors(events: Phase[]): Report[] {
+  return events.filter(e => e.$report_type === 'CollectReport' && e.outcome === 'failed').map(e => {
+    if (typeof e.nodeid !== 'string' || !e.nodeid || /[\r\n\0]/.test(e.nodeid)) throw new Error('Unknown collector');
+    return { id: `collection:${e.nodeid}`, outcome: 'error' };
+  });
+}
+
+function reports(log: string, exit: number) {
   const events = log.trimEnd().split('\n').map(line => JSON.parse(line) as Phase)
     .filter(e => e.$report_type !== 'WarningMessage'); // config warnings can precede SessionStart
   const finish = events.at(-1);
@@ -34,11 +43,10 @@ function reports(log: string, exit: number): Report[] {
     || finish.exitstatus !== exit || events.filter(e => e.$report_type.startsWith('Session')).length !== 2) {
     throw new Error('Invalid session');
   }
-  if (events.some(e => e.$report_type === 'CollectReport' && e.outcome === 'failed')) {
-    throw new Error('Collection error');
-  }
   const phases = events.filter(e => e.$report_type === 'TestReport');
-  const rows: Report[] = [];
+  const rows = collectors(events);
+  const errors = rows.length;
+  if (!phases.length) throw new Error('No tests ran');
   let index = 0;
   while (index < phases.length) {
     const setup = phases[index++]!;
@@ -46,7 +54,7 @@ function reports(log: string, exit: number): Report[] {
     rows.push(readCase(setup, call, phases[index++]));
   }
   if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Duplicate node ID');
-  return rows;
+  return { rows, errors };
 }
 
 // Consume each digit run once. A failed label match must not retry every suffix
@@ -80,10 +88,10 @@ function outcomeCounts(summary: string): Record<string, number> {
   return totals;
 }
 
-function completeOutput(output: string, cases: Case[]): boolean {
+function completeOutput(output: string, cases: Case[], errors: number): boolean {
   const collected = /^collected (\d+) items?([^\n]*)/m.exec(output);
   if (!collected) return false;
-  if (Number(collected[1]) - deselectedCount(collected[2]!) !== cases.length) return false;
+  if (Number(collected[1]) - deselectedCount(collected[2]!) + errors !== cases.length) return false;
   const summary = output.trimEnd().split('\n').at(-1)!;
   if (!hasDuration(summary)) return false;
   const totals = outcomeCounts(summary);
@@ -98,7 +106,9 @@ function attachIds(cases: Case[], order: Report[]): TestResult[] {
   return cases.map((row, index) => {
     const report = order[index]!;
     if (row.outcome !== report.outcome) throw new Error('Outcome mismatch');
-    return { ...row, testId: report.id };
+    if (!report.id.startsWith('collection:')) return { ...row, testId: report.id };
+    if (!row.traceback?.startsWith('collection failure\n')) throw new Error('Unconfirmed collector error');
+    return { ...row, testId: `${report.id}: ${row.errorSignature}` };
   });
 }
 
@@ -112,8 +122,8 @@ export function reconcile(
   if (!xml || !log) return { infra: 'missing pytest report' };
   try {
     const cases = parseJUnit(xml, location);
-    const order = reports(log, run.code);
-    if (cases.length !== order.length || !completeOutput(run.stdout, cases)) {
+    const { rows: order, errors } = reports(log, run.code);
+    if (cases.length !== order.length || !completeOutput(run.stdout, cases, errors)) {
       return { infra: 'incomplete pytest summary or reports' };
     }
     const failed = cases.some(row => row.outcome === 'failed' || row.outcome === 'error');

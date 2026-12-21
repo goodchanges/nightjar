@@ -106,7 +106,8 @@ def selection(job, cwd, files, max_count):
     require(isinstance(job, dict), 'expected a pytest job')
     if job.keys() == {'seed'}:
         seed = integer(job['seed'], 0, 2**32 - 1)
-        return ['-p', 'randomly', f'--randomly-seed={seed}'], files, ()
+        # Full suites must still run the victim when another module fails collection.
+        return ['-p', 'randomly', f'--randomly-seed={seed}', '--continue-on-collection-errors'], files, ()
     if job.keys() == {'testId', 'count'}:
         count = integer(job['count'], 1, max_count)
         test = selector(job['testId'], files, cwd)

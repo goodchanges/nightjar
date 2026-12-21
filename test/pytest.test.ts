@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { watch } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
@@ -36,6 +36,19 @@ test('serial seeded survey overrides xdist, isolates exact cases and bisects onl
   expect(await runPytest({ ...context, python: '/missing/python' }, { seed: 17 })).toHaveProperty('infra');
   expect(await recoverRuns(context.root)).toBe(0);
 }, 45000);
+
+test('a failed collector remains identifiable only alongside a complete suite and matching reports', async () => {
+  const context = target();
+  const repo = resolve(context.root, 'target');
+  cpSync(context.repo, repo, { recursive: true });
+  const cwd = resolve(repo, 'tests');
+  writeFileSync(resolve(cwd, 'unit/test_unavailable.py'), 'raise ImportError("missing service")\n');
+  const files = [...context.files, 'unit/test_unavailable.py'];
+  const result = await runPytest({ ...context, repo, cwd, files }, { seed: 1 });
+  expect(result).toMatchObject({ results: [{ testId: expect.stringContaining('collection:test_unavailable.py: ImportError'),
+    outcome: 'error' }, expect.anything(), expect.anything(), expect.anything()] });
+  expect(await runPytest({ ...context, repo, cwd, files: [files[1]!] }, { seed: 1 })).toHaveProperty('infra');
+}, 25_000);
 
 test('direct pairs run just the requested IDs in order with fresh state, including parametrized IDs', async () => {
   const context = target();

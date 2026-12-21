@@ -44,17 +44,23 @@ export class ScoutStore {
     });
   }
 
+  lastPatrol(commitSha: string, selector: string) {
+    return this.#db.prepare<[string, string], number>(`SELECT iteration FROM iterations
+      WHERE phase='patrol' AND commit_sha=? AND test_selector=? ORDER BY iteration DESC LIMIT 1`)
+      .pluck().get(localIdentity(commitSha), localIdentity(selector));
+  }
+
   samples(commitSha: string, selector: string) {
     return this.#db.prepare<[string, string], Sample>(`
       SELECT i.iteration_id AS id, seed, test_id AS testId, outcome, error_signature AS errorSignature
       FROM iterations i JOIN test_results USING(iteration_id)
-      WHERE phase = 'survey' AND commit_sha = ? AND test_selector = ? AND status = 'done' AND outcome != 'skipped'
-      ORDER BY iteration, position`).iterate(localIdentity(commitSha), localIdentity(selector));
+      WHERE phase IN ('survey', 'patrol') AND commit_sha = ? AND test_selector = ? AND status = 'done' AND outcome != 'skipped'
+      ORDER BY CASE phase WHEN 'survey' THEN 0 ELSE 1 END, iteration, position`).iterate(localIdentity(commitSha), localIdentity(selector));
   }
 
   order(id: number): string[] {
     return this.#db.prepare<[number], string>(`
-      SELECT test_id FROM test_results WHERE iteration_id = ? ORDER BY position`).pluck().all(id);
+      SELECT test_id FROM test_results WHERE iteration_id = ? AND test_id NOT LIKE 'collection:%' ORDER BY position`).pluck().all(id);
   }
 
   outcomes(phase: 'solo' | 'isolation' | 'pair', commitSha: string, selector: string) {
