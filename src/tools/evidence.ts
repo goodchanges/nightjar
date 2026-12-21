@@ -6,7 +6,7 @@ import { boundedText, redact } from '../log/redact.ts';
 import type { Finding } from '../state/scout.ts';
 import { git } from './git.ts';
 import type { Target } from './pytest.ts';
-import type { Sonar, SonarIssue, SonarResult } from './sonar.ts';
+import { lookupReason, type Sonar, type SonarIssue, type SonarResult } from './sonar.ts';
 
 export function safeFile(path: string): boolean {
   return !/[\\:\r\n\0]/.test(path) && !path.startsWith('-')
@@ -79,8 +79,8 @@ export async function collectEvidence(
   const issues: DetectiveInput['sonar'] = [];
   for (const file of files) {
     sources.set(file, await run(['show', `${sha}:${file}`]));
-    const result = await sonar.openIssues(file);
-    if (!result.ok) target.log(`Sonar issues unavailable for ${file}: ${result.reason}`);
+    const result = await sonar.openIssues(file, reason => target.log(`Sonar issues for ${file}: ${reason}; retry in 250 ms`));
+    if (!result.ok) target.log(`Sonar issues unavailable for ${file}: ${lookupReason(result)}`);
     else if (result.note === 'component-not-found') target.log(`Sonar component not found for ${file}: 0 open issues`);
     issues.push({ file, issues: result });
   }

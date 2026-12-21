@@ -85,8 +85,24 @@ test('bounds retries for HTTP and transport failures and rejects unknown gate va
   const client = new Sonar(project, branch);
   expect(await client.qualityGate()).toEqual({ ok: false, reason: 'invalid-response' });
   expect(await client.openIssues('file')).toEqual({ ok: false, reason: 'unavailable' });
-  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([250, 500, 250, 500]);
-  expect(send).toHaveBeenCalledTimes(6);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([250, 500, 250]);
+  expect(send).toHaveBeenCalledTimes(5);
+});
+
+test.each([
+  ['timeout', async () => { throw new DOMException('private', 'TimeoutError'); }],
+  ['network error', async () => { throw new TypeError('private'); }],
+  ['HTTP 503', async () => new Response('private', { status: 503 })],
+  ['invalid response', async () => Response.json({ paging: {} })],
+  ['invalid response', async () => new Response('{')],
+] as const)('file lookup retries a %s exactly once with a safe diagnosis', async (reason, first) => {
+  const retry = vi.fn();
+  send.mockImplementationOnce(first).mockResolvedValueOnce(Response.json({ paging: page(1, 1), issues: [issue] }));
+  expect(await new Sonar(project, branch).openIssues(path, retry)).toEqual({ ok: true, value: [issue] });
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(calls()[0]).toEqual(calls()[1]);
+  expect(retry.mock.calls).toEqual([[reason]]);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([250]);
 });
 
 test('every request has a fresh 15-second abort deadline and the full query is bounded', async () => {
@@ -105,8 +121,9 @@ test('every request has a fresh 15-second abort deadline and the full query is b
 test('bad paging, unrelated results and cancellation cannot be mistaken for zero issues', async () => {
   const controller = new AbortController();
   const client = new Sonar(project, branch, controller.signal);
-  send.mockResolvedValueOnce(Response.json({ paging: page(2), issues: [] }))
-    .mockResolvedValueOnce(Response.json({ paging: page(1, 1), issues: [{ ...issue, component: 'other' }] }));
+  for (const body of [{ paging: page(2), issues: [] }, { paging: page(1, 1), issues: [{ ...issue, component: 'other' }] }]) {
+    send.mockResolvedValueOnce(Response.json(body)).mockResolvedValueOnce(Response.json(body));
+  }
   for (let i = 0; i < 2; i++) expect(await client.openIssues(component.path)).toEqual({ ok: false, reason: 'invalid-response' });
   controller.abort();
   await expect(client.qualityGate()).rejects.toThrow(/abort/i);

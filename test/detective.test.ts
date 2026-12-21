@@ -99,7 +99,7 @@ test('does not invent unavailable issue results or read an unselected path', asy
   expect(evidence.sonar[0]?.issues).toEqual({ ok: true, value: [], note: 'component-not-found' });
   expect(log).toHaveBeenCalledWith(`Sonar component not found for ${file}: 0 open issues`);
   expect(evidence.sonar[1]?.issues).toEqual({ ok: false, reason: 'http', status: 403 });
-  expect(log).toHaveBeenCalledWith(expect.stringContaining('issues unavailable'));
+  expect(log).toHaveBeenCalledWith(expect.stringMatching(/issues unavailable for .*: HTTP 403$/));
   await expect(collectEvidence(target, { ...finding, testId: '../secret::test_a' }, [], sonar)).rejects.toThrow('Unknown');
 });
 

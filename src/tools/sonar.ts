@@ -57,7 +57,11 @@ async function missingComponent(response: Response, key: string) {
   } catch { return false; }
 }
 
-async function checkFailure(url: URL, response: Response, attempt: number) {
+function transient(status: number) {
+  return status === 408 || status === 429 || status >= 500;
+}
+
+async function checkFailure(url: URL, response: Response, last: boolean) {
   const { status } = response;
   const key = url.searchParams.get('componentKeys');
   if (key && url.searchParams.get('p') === '1' && (status === 400 || status === 404)) {
@@ -65,10 +69,10 @@ async function checkFailure(url: URL, response: Response, attempt: number) {
     throw new Failure('http', status);
   }
   await response.body?.cancel();
-  if (attempt === 2 || (status < 500 && status !== 429 && status !== 408)) throw new Failure('http', status);
+  if (last || !transient(status)) throw new Failure('http', status);
 }
 
-async function request(url: URL, signal: AbortSignal): Promise<unknown> {
+async function request(url: URL, signal: AbortSignal, retries = 2): Promise<unknown> {
   const token = process.env.SONAR_TOKEN;
   if (!token) throw new Failure('not-configured');
   for (let attempt = 0; ; attempt++) {
@@ -79,10 +83,14 @@ async function request(url: URL, signal: AbortSignal): Promise<unknown> {
       const response = await fetch(url, { signal: AbortSignal.any([signal, timeout]), redirect: 'error',
         headers: { Authorization: `Bearer ${token}` } });
       if (response.ok) return await response.json();
-      await checkFailure(url, response, attempt);
+      await checkFailure(url, response, attempt === retries);
     } catch (error) {
       if (error instanceof Failure || error instanceof SyntaxError) throw error;
-      if (attempt === 2) throw new Failure(timeout.aborted ? 'timeout' : 'unavailable');
+      signal.throwIfAborted();
+      if (attempt === retries) {
+        const expired = timeout.aborted || (error instanceof Error && error.name === 'TimeoutError');
+        throw new Failure(expired ? 'timeout' : 'unavailable');
+      }
     }
   }
 }
@@ -99,7 +107,8 @@ async function issuePages(url: URL, signal: AbortSignal, project?: string): Prom
   url.searchParams.set('ps', '100');
   for (let page = 1; ; page++) {
     url.searchParams.set('p', String(page));
-    const data = await request(new URL(url), signal);
+    // File lookups retry the entire validated read once, never another nested retry per page.
+    const data = await request(new URL(url), signal, project ? 2 : 0);
     const { paging: { pageIndex, pageSize, total }, issues: items } = z.object({ paging, issues: z.array(row) }).parse(data);
     if (page !== pageIndex || items.length !== Math.min(pageSize, total - rows.length)) {
       throw new Failure('invalid-response');
@@ -213,6 +222,14 @@ export async function newIssues(project: string, pr: number, signal: AbortSignal
   return result.value;
 }
 
+type LookupError = Extract<SonarResult<never>, { ok: false }>;
+
+export function lookupReason(error: LookupError) {
+  if (error.status) return `HTTP ${error.status}`;
+  if (error.reason === 'unavailable') return 'network error';
+  return error.reason.replaceAll('-', ' ');
+}
+
 /** One client per investigation and branch/PR. Trinity file keys use project:repo-relative-path. */
 export class Sonar {
   readonly #project: string;
@@ -239,7 +256,16 @@ export class Sonar {
     });
   }
 
-  async openIssues(file: string): Promise<SonarResult<SonarIssue[]>> {
+  async openIssues(file: string, retry?: (reason: string) => void): Promise<SonarResult<SonarIssue[]>> {
+    const first = await this.#fileIssues(file);
+    if (first.ok || first.reason === 'not-configured' || (first.status && !transient(first.status))) return first;
+    retry?.(lookupReason(first));
+    await sleep(250, undefined, { signal: this.#signal });
+    this.#signal.throwIfAborted();
+    return this.#fileIssues(file);
+  }
+
+  async #fileIssues(file: string): Promise<SonarResult<SonarIssue[]>> {
     const result = await read(this.#signal, async signal => {
       const key = `${this.#project}:${file}`;
       const url = this.#url('/api/issues/search', { componentKeys: key, issueStatuses: 'OPEN' });
