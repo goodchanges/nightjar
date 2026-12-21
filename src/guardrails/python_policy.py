@@ -10,7 +10,9 @@ from textwrap import dedent
 RETRY = re.compile(r'pytest[-_]rerunfailures|--(?:reruns?|retries|retry)\b|'
                    r'\b(?:max[_-])?(?:reruns?|retries|retry)(?:[_-](?:count|attempts|delay))?[\'\"]?\s*[:=]', re.I)
 WAIT = re.compile(r'(?:^|_)(?:time_?out|sleep)(?:_|$)', re.I)
-NUMBER = re.compile(r'(?i)(\b[\w.-]*(?:timeout|sleep)[\w.-]*\s*[:=]\s*)(\d+(?:\.\d+)?)')
+KEY = re.compile(r'[\w.-]+')
+WAIT_KEY = re.compile(r'timeout|sleep', re.I)
+VALUE = re.compile(r'\s*[:=]\s*(\d+(?:\.\d+)?)')
 
 
 def name(node):
@@ -108,12 +110,21 @@ def normalized(tree):
 def config(lines):
     waits = []
 
-    def strip_number(match):
-        waits.append(float(match[2]))
-        return match[1]
-
     code = [line.split('#', 1)[0].strip() for line in lines]
-    return NUMBER.sub(strip_number, '\n'.join(filter(bool, code))), waits
+    text = '\n'.join(filter(bool, code))
+    # Visit each maximal key once; never retry its suffixes after a missing delimiter.
+    parts = []
+    start = 0
+    for key in KEY.finditer(text):
+        if not WAIT_KEY.search(key[0]):
+            continue
+        value = VALUE.match(text, key.end())
+        if value:
+            parts.append(text[start:value.start(1)])
+            waits.append(float(value[1]))
+            start = value.end()
+    parts.append(text[start:])
+    return ''.join(parts), waits
 
 
 def python(hunk, reasons):

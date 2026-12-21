@@ -102,6 +102,13 @@ test('evaluates every file, including staged and untracked files; never stages t
   expect((await inspect([file, 'test_new.py'])).ok).toBe(true);
 });
 
+test('scans a long hostile config key once and still detects dotted and hyphenated wait increases', async () => {
+  const hostile = 'x.timeout-sleep.'.repeat(20_000) + 'not-a-setting';
+  const diff = `--- a/settings.ini\n+++ b/settings.ini\n@@ -1,2 +1,2 @@\n ${hostile}\n-client.READ_TIMEOUT-sec = 1.5 sleep:2\n+client.READ_TIMEOUT-sec = 2 sleep:3`;
+  expect(await checkDiff(diff, ['settings.ini'])).toEqual({ ok: false, reasons: ['only-wait-increased'] });
+  expect(await checkDiff(diff, ['settings.ini'], undefined, '/missing/python')).toEqual({ ok: false, reasons: ['unparseable-diff'] });
+});
+
 test('empty, truncated, invalid Python and path traversal patches fail closed', async () => {
   const { change } = sample();
   const diff = change('assert not state', 'assert (');
