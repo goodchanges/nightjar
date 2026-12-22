@@ -73,7 +73,7 @@ function testEvidence(groups: Finding[][], html: boolean) {
 
 function page(snapshot: Snapshot, intro: string, html: boolean): string {
   const { text, link, paragraph, section, list } = format(html);
-  const repairs = repairGroups(snapshot.findings);
+  const repairs = repairGroups(snapshot.findings).filter(group => group.length > 0);
   const pending = snapshot.findings.filter(finding => finding.status !== 'merged');
   const needs = repairGroups(pending).map(members => {
     const finding = members[0]!;

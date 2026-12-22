@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { report } from '../src/agents/reporter.ts';
 import { Night } from '../src/night.ts';
 import { problems } from '../src/report/incidents.ts';
+import { evidence } from '../src/report/summary.ts';
 import { verifyLog } from '../src/log/verify.ts';
 import { tirionResult } from '../src/tools/tirion.ts';
 import { config, key, mirror, nightId, query, workspace } from './helpers.ts';
@@ -85,6 +86,18 @@ test('both views use per-test ledger evidence, distinct accounting and one cache
   expect(html()).toContain(`<a href="${pr}">`);
   expect(md()).toContain(`](${pr})`);
   expect(verifyLog(join(root, 'runs', nightId))).toMatchObject({ ok: true, head: ledger.head });
+});
+
+test('empty group evidence cannot abort a morning handoff or imply a clean streak', async () => {
+  expect(evidence([])).toEqual({ counts: ['No tests', 'not measured', 'not measured', 'unknown'],
+    example: 'unknown', diagnosis: 'unknown', stages: '—', decision: 'no evidence' });
+  const { run, md, html } = open();
+  vi.stubEnv('GEMINI_API_KEY', '');
+  await run();
+  for (const page of [md(), html()]) {
+    expect(page).toContain('Shift ledger');
+    expect(page).not.toMatch(/undefined|NaN|If the test were still broken/);
+  }
 });
 
 test('one review link and evidence row per group, with exact per-test counts inside collapsed details', async () => {

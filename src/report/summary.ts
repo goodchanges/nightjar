@@ -76,12 +76,15 @@ function verification(row: Finding) {
 }
 
 export function evidence(members: Finding[]) {
+  const first = members[0];
+  if (!first) return { counts: ['No tests', 'not measured', 'not measured', 'unknown'],
+    example: 'unknown', diagnosis: 'unknown', stages: '—', decision: 'no evidence' };
   const sum = (value: (row: Finding) => number) => members.reduce((n, row) => n + value(row), 0);
   const unique = (value: (row: Finding) => string) => [...new Set(members.map(value))].join('; ');
   // Aggregate counts, not probabilities: related tests are not independent samples.
   const logChance = (row: Finding) => checked(row) && row.lower95 !== undefined
     ? checked(row) * Math.log1p(-row.lower95) : Infinity;
-  const example = members.reduce((a, b) => logChance(a) >= logChance(b) ? a : b);
+  const example = members.reduce((a, b) => logChance(a) >= logChance(b) ? a : b, first);
   const before = rate(sum(row => row.failures), sum(row => row.runs));
   const after = rate(sum(row => row.verification?.failures ?? 0), sum(checked));
   return { counts: [groupName(members), before, after, shortOdds(example.lower95, checked(example))],
