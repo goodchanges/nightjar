@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import * as Fs from 'node:fs';
 import { existsSync, rmSync } from 'node:fs';
@@ -13,11 +14,11 @@ const files = new Map<string, string>();
 let dir: string;
 
 vi.mock('node:child_process', () => ({
-  execFile(_python: string, _args: string[], options: { cwd: string }, done: (error: null, out: string, err: string) => void) {
+  execFile: vi.fn((_python: string, _args: string[], options: { cwd: string }, done: (error: null, out: string, err: string) => void) => {
     dir = options.cwd;
     child.once('close', () => done(null, 'output', ''));
     return Object.assign(child, { pid: group, kill: vi.fn(), unref: vi.fn() });
-  },
+  }),
 }));
 
 vi.mock('node:fs', async importOriginal => {
@@ -60,6 +61,37 @@ async function start() {
   await vi.advanceTimersByTimeAsync(0);
   return { run, read, log, target };
 }
+
+test('permanent resource pressure becomes recorded infrastructure without launching pytest', async () => {
+  const info = Fs.statfsSync('/var/tmp');
+  vi.spyOn(Fs, 'statfsSync').mockReturnValue({ ...info, bavail: 0 });
+  vi.mocked(execFile).mockClear();
+  const { run, log, read } = await start();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(await run).toEqual({ infra: expect.stringMatching(/resource wait expired: free disk/) });
+  expect(log).toHaveBeenLastCalledWith(expect.stringContaining('resource wait expired'));
+  expect(execFile).not.toHaveBeenCalled();
+  expect(read).not.toHaveBeenCalled();
+});
+
+test('a transient spawn failure without a PID retries once, never consumes an observation', async () => {
+  vi.mocked(execFile).mockClear();
+  const unavailable = (...[,,, done]: Parameters<typeof execFile>) => {
+    queueMicrotask(() => done?.(Object.assign(new Error(), { code: 'EAGAIN' }), '', ''));
+    return { once: vi.fn() };
+  };
+  const launch = vi.mocked(execFile, { partial: true });
+  launch.mockImplementationOnce(unavailable).mockImplementationOnce(unavailable);
+  const { run, read, log } = await start();
+  expect(log).toHaveBeenCalledWith(expect.stringContaining('retry in 250 ms'));
+  await vi.advanceTimersByTimeAsync(249);
+  expect(execFile).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await run).toEqual({ infra: 'pytest supervisor launch failed twice' });
+  expect(execFile).toHaveBeenCalledTimes(2);
+  expect(read).not.toHaveBeenCalled();
+  expect(existsSync(dir)).toBe(false);
+});
 
 test('recovery refuses a publicly writable volume without sticky-bit protection before scanning jobs', async () => {
   const root = workspace();

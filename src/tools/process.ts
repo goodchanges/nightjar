@@ -31,16 +31,25 @@ function resources(): Resources {
 
 export async function waitForCapacity(
   { signal, log }: Pick<ProcessContext, 'signal' | 'log'>, measure = resources,
-): Promise<void> {
-  for (let delay = 1000; ; delay = Math.min(delay * 2, 60_000)) {
+): Promise<Infra | undefined> {
+  // Admission is outside the supervisor's execution timeout. Never strand a night here.
+  let remaining = 60_000;
+  for (let delay = 1000; ; delay *= 2) {
     signal.throwIfAborted();
     const { diskBytes, memoryBytes } = measure();
     const reasons = [];
     if (diskBytes < minimum.diskBytes) reasons.push(`free disk ${(diskBytes / gib).toFixed(2)} GiB < 10 GiB`);
     if (memoryBytes < minimum.memoryBytes) reasons.push(`available memory ${(memoryBytes / gib).toFixed(2)} GiB < 1.5 GiB`);
     if (!reasons.length) return;
+    if (!remaining) {
+      const infra = `pytest resource wait expired: ${reasons.join(', ')}`;
+      log(infra);
+      return { infra };
+    }
     log(`waiting for resources: ${reasons.join(', ')}`);
-    await sleep(delay, undefined, { signal });
+    const wait = Math.min(delay, remaining);
+    await sleep(wait, undefined, { signal });
+    remaining -= wait;
   }
 }
 
@@ -148,7 +157,7 @@ export async function recoverRuns(root: string, log?: ProcessContext['log']): Pr
 
 async function execute(
   { python, signal }: ProcessContext, dir: string, timeoutMs: number,
-): Promise<Execution | Infra> {
+): Promise<Execution | Infra | 'not-started'> {
   const env = {
     PATH: `${dirname(python)}:/usr/bin:/bin`, HOME: join(dir, 'home'), TMPDIR: join(dir, 'tmp'),
     LANG: 'C.UTF-8', PYTHONDONTWRITEBYTECODE: '1',
@@ -156,10 +165,12 @@ async function execute(
   let timedOut = false;
   const ending = Promise.withResolvers<void>();
   const output = Promise.withResolvers<Execution | undefined>();
+  let transient = false;
   const child = execFile(python, ['-I', '-S', '-B', supervisor], {
     cwd: dir, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
   }, (error, stdout, stderr) => {
     const code = error ? error.code : 0;
+    transient = code === 'EAGAIN' || code === 'ENOMEM';
     output.resolve({ code: typeof code === 'number' ? code : null, stdout, stderr, timedOut });
     ending.resolve(); // spawn errors need not emit exit
   });
@@ -173,6 +184,8 @@ async function execute(
   await ending.promise;
   clearTimeout(timer);
   signal.removeEventListener('abort', stop);
+
+  if (transient && child.pid === undefined) return 'not-started';
 
   // A descendant can keep execFile's pipes open after exit. Start cleanup now,
   // bounding the wait for output concurrently, even on cancellation.
@@ -197,7 +210,8 @@ export async function withProcess<T>(
   context: ProcessContext, timeoutMs: number, job: Job,
   read: (result: Execution, dir: string) => T,
 ): Promise<T | Infra> {
-  await waitForCapacity(context);
+  const unavailable = await waitForCapacity(context);
+  if (unavailable) return unavailable;
   context.signal.throwIfAborted();
   const dir = mkdtempSync(join(pytestDirectory(), prefix(context.root)));
   let remove = true;
@@ -209,7 +223,17 @@ export async function withProcess<T>(
     const privateFile = { mode: 0o600, flag: 'wx' };
     writeFileSync(join(dir, 'target.json'), JSON.stringify({ cwd, files, args, maxCount }), privateFile);
     writeFileSync(join(dir, 'request.json'), JSON.stringify({ workspace: dir, job }), privateFile);
-    const result = await execute(context, dir, timeoutMs);
+    let result = await execute(context, dir, timeoutMs);
+    if (result === 'not-started') {
+      // Safe even during verification: no supervisor PID, so no test could have run.
+      context.log('pytest supervisor could not start; retry in 250 ms');
+      await sleep(250, undefined, { signal: context.signal });
+      const blocked = await waitForCapacity(context);
+      if (blocked) return blocked;
+      context.signal.throwIfAborted();
+      result = await execute(context, dir, timeoutMs);
+      if (result === 'not-started') return { infra: 'pytest supervisor launch failed twice' };
+    }
     if ('infra' in result) {
       remove = false; // A survivor may still be using this workspace. Leave it for recovery.
       context.log(result.infra);

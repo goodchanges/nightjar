@@ -117,7 +117,7 @@ function parse(diff: string, allowed: Set<string>, reasons: Set<Reason>, review:
 function inspect(hunks: Hunk[], signal: AbortSignal, python: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(python, ['-I', '-S', '-B', helper], {
-      signal, timeout: 10_000, maxBuffer: 64 * 1024, env: { PATH: '/usr/bin:/bin' },
+      signal, timeout: 10_000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024, env: { PATH: '/usr/bin:/bin' },
     }, (error, stdout) => error ? reject(new Error('Python policy inspection failed', { cause: error })) : resolve(stdout));
     child.stdin!.on('error', reject).end(JSON.stringify(hunks));
   });

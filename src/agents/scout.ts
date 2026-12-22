@@ -179,7 +179,10 @@ async function search(scout: Scout, { victim, evidence }: Pending, candidate?: s
     if (confirmed) return { ...confirmed, evidence };
   }
   let reason = 'no failing order';
+  let retried = false;
   for (const [seed, id] of victim.orders) {
+    if (retried) await sleep(250, undefined, { signal: scout.target.signal });
+    retried = true;
     scout.target.log(`polluter search for ${victim.testId}, seed ${seed}`);
     const result = await findPolluter(scout.target, victim.testId, scout.ledger.scout.order(id));
     await checkCommit(scout);

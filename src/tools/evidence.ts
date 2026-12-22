@@ -38,7 +38,7 @@ async function selectFixtures(target: Target, sources: Map<string, string>, test
   };
   const response = await new Promise<string>((resolve, reject) => {
     const child = execFile(target.python, ['-I', '-S', '-B', helper], {
-      signal: target.signal, timeout: 10_000, maxBuffer: 8 * 1024 ** 2, env: { PATH: '/usr/bin:/bin' },
+      signal: target.signal, timeout: 10_000, killSignal: 'SIGKILL', maxBuffer: 8 * 1024 ** 2, env: { PATH: '/usr/bin:/bin' },
     }, (error, stdout) => error ? reject(new Error('Fixture selection failed')) : resolve(stdout));
     child.stdin!.on('error', reject).end(JSON.stringify(input));
   });
