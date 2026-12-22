@@ -128,13 +128,41 @@ test('one review link and evidence row per group, with exact per-test counts ins
   }
 });
 
+test.each([['gate-pending', 'HTTP_503'], ['needs-human', 'TIMEOUT']] as const)(
+  '%s: locally verified groups are counted once without implying gate approval', async (status, gate) => {
+    const { root, run, md, html } = open();
+    vi.stubEnv('GEMINI_API_KEY', '');
+    for (const id of ['a', 'b']) finding(root, id, status, { ...notes, groupId: 'a' }, pr, gate);
+    finding(root, 'c', 'rejected', {}, null, 'NONE');
+    finding(root, 'd', 'needs-human', { ...notes, verification: { ...notes.verification, failures: 1 } }, null, gate);
+    await run();
+    for (const page of [md(), html()]) {
+      const pending = '1 verified locally but never analysed by SonarQube';
+      expect(page).toContain(`0 fixes ready for review, ${pending}, 1 rejected`);
+      expect(page).toContain(`4 without a gate-confirmed fix. Repair groups: ${pending}.`);
+      expect(page).not.toMatch(/No fixes tonight|Review PR:|approved|passed by SonarQube/);
+    }
+  });
+
+test('an actual red gate after local success is neither missing analysis nor no fixes', async () => {
+  const { root, run, md, html } = open();
+  vi.stubEnv('GEMINI_API_KEY', '');
+  finding(root, 'a', 'needs-human', notes, pr, 'ERROR');
+  await run();
+  for (const page of [md(), html()]) {
+    expect(page).toContain('0 fixes ready for review, 0 rejected');
+    expect(page).not.toMatch(/No fixes tonight|never analysed|Review PR:/);
+  }
+});
+
 test('groups without PRs keep separate decisions and a short name in incidents; model cannot greet Nightjar or invent counts', async () => {
   const { ledger, root, run, md, html } = open();
   const branch = 'nightjar/fix-login-abcd-night-1';
   const sha = 'a'.repeat(40);
-  finding(root, 'login.py::test_one', 'rejected', { ...notes, groupId: 'login.py::test_one' }, null);
-  finding(root, 'login.py::test_two', 'rejected', { ...notes, groupId: 'login.py::test_one' }, null);
-  finding(root, 'login.py::test_three', 'needs-human', { ...notes, groupId: 'login.py::test_three' }, null);
+  const unverified = { ...notes, verification: null };
+  finding(root, 'login.py::test_one', 'rejected', { ...unverified, groupId: 'login.py::test_one' }, null);
+  finding(root, 'login.py::test_two', 'rejected', { ...unverified, groupId: 'login.py::test_one' }, null);
+  finding(root, 'login.py::test_three', 'needs-human', { ...unverified, groupId: 'login.py::test_three' }, null);
   const db = new Database(join(root, 'state', `${nightId}.db`));
   try { db.prepare(`UPDATE flaky_tests SET fix_branch=? WHERE json_extract(notes,'$.groupId')=?`).run(branch, 'login.py::test_one'); }
   finally { db.close(); }

@@ -2,15 +2,25 @@ import { basename } from 'node:path';
 import { boundedText } from '../log/redact.ts';
 import { shortOdds, survival } from './survival.ts';
 import type { Finding, Snapshot } from '../state/report.ts';
+import { missingAnalysis } from '../state/verification.ts';
 
 export function clean(value: string): string {
   return boundedText(value).replaceAll(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, ' ');
 }
 
-function hasFix(test: Finding) {
-  return ['merged', 'ready-for-human'].includes(test.status) && test.gate === 'OK'
-    && test.verification?.failures === 0 && test.verification.passes > 0
+function verifiedLocally(test: Finding) {
+  return test.verification?.failures === 0 && test.verification.passes > 0
     && test.verification.stages.length === 4 && test.verification.stages.every(stage => stage.passed);
+}
+
+function hasFix(test: Finding) {
+  return ['merged', 'ready-for-human'].includes(test.status) && test.gate === 'OK' && verifiedLocally(test);
+}
+
+function localOnly(groups: Finding[][]) {
+  const count = groups.filter(group => group.length && group.every(row => verifiedLocally(row)
+    && ['gate-pending', 'needs-human'].includes(row.status) && row.gate && missingAnalysis(row.gate))).length;
+  return count ? `${count} verified locally but never analysed by SonarQube` : '';
 }
 
 export function forecast(findings: Finding[]) {
@@ -18,7 +28,9 @@ export function forecast(findings: Finding[]) {
   const before = flakes.length;
   const after = before - flakes.filter(hasFix).length;
   const weather = !after ? '☀️' : after < before ? '⛅' : '☔';
-  return `Last night ${before ? '☔' : '☀️'} ${before} flaky tests → this morning ${weather} ${after} without a verified fix`;
+  const pending = localOnly(repairGroups(flakes));
+  return `Last night ${before ? '☔' : '☀️'} ${before} flaky tests → this morning ${weather} ${after} without a gate-confirmed fix`
+    + (pending ? `. Repair groups: ${pending}.` : '');
 }
 
 export function repairGroups(findings: Finding[]) {
@@ -36,9 +48,10 @@ export function handoff(groups: Finding[][], events: Snapshot['events']) {
   const ready = groups.filter(group => group.every(hasFix) && group.some(row => row.status === 'ready-for-human')).length;
   const rejected = groups.filter(group => group.some(row => ['rejected', 'diff-rejected'].includes(row.status))).length;
   const crashes = events.filter(event => event.agent === 'nightjar' && event.event === 'note' && event.data.message === 'process stopped').length;
-  const none = !ready && !groups.some(group => group.some(row => row.status === 'merged' && hasFix(row)));
+  const pending = localOnly(groups);
+  const none = !groups.some(group => group.length && group.every(verifiedLocally));
   return `${none ? 'No fixes tonight: ' : ''}${ready} ${ready === 1 ? 'fix' : 'fixes'} ready for review, `
-    + `${rejected} rejected, ${crashes} ${crashes === 1 ? 'crash' : 'crashes'} recovered.`;
+    + (pending ? `${pending}, ` : '') + `${rejected} rejected, ${crashes} ${crashes === 1 ? 'crash' : 'crashes'} recovered.`;
 }
 
 function percent(fraction: number): string {

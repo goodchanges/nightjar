@@ -5,7 +5,7 @@ import { sha256 } from '../log/hash.ts';
 import { boundedText } from '../log/redact.ts';
 import { pullBody, pullTitle } from '../report/pull.ts';
 import type { Finding } from '../state/scout.ts';
-import type { Cursor, Evidence, Resolution } from '../state/verification.ts';
+import { missingAnalysis, type Cursor, type Evidence, type Resolution } from '../state/verification.ts';
 import { GitHub, type Pull } from '../tools/github.ts';
 import { assertClean, checkedCommit } from '../tools/patch.ts';
 import { newIssues, pollGate } from '../tools/sonar.ts';
@@ -21,8 +21,7 @@ type Published = { pull: Pull; gate: Gate; nextCheck?: number };
 const unanalysed = 'verified locally; SonarQube never analysed this commit';
 
 function pending(gate: Gate) {
-  // A transport error or unreadable response is not an analysis of this patch.
-  return ['TIMEOUT', 'UNAVAILABLE', 'INVALID_RESPONSE', 'NOT_CONFIGURED'].includes(gate.status) || gate.status.startsWith('HTTP_');
+  return missingAnalysis(gate.status);
 }
 
 function note(scout: Scout, message: string) {

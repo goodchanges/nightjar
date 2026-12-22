@@ -7,7 +7,7 @@ import { hypothesis } from './pull.ts';
 
 const heading = 'Nightjar morning report';
 const columns = ['Repair group', 'Before', 'After', 'Clean-run odds', 'Root cause (hypothesis)', 'Verification', 'Decision', 'SonarQube gate', 'PR'];
-const caveat = 'Forecast counts verified proposals as well as merged fixes. A proposal has not changed the base branch. Infrastructure cases are excluded.';
+const caveat = 'Only proposals and merged fixes with local verification and an OK gate reduce the forecast. A proposal has not changed the base branch. Infrastructure cases are excluded.';
 const odds = `Rates show total failures / observations. Group odds show the most likely individual clean streak, not a joint probability. ${oddsExplanation}`;
 
 function prUrl(row: Finding) {

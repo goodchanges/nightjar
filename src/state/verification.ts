@@ -21,6 +21,11 @@ export type Resolution = {
   status: 'rejected' | 'needs-human' | 'ready-for-human' | 'merged' | 'gate-pending'; reason: string;
   url?: string; gate?: string;
 };
+// A transport error or unreadable response is not an analysis of this patch.
+export function missingAnalysis(status: string) {
+  return ['TIMEOUT', 'UNAVAILABLE', 'INVALID_RESPONSE', 'NOT_CONFIGURED'].includes(status) || status.startsWith('HTTP_');
+}
+
 type Selection = Pick<TestResult, 'testId' | 'outcome'>;
 export type Trial = { id: number; seed: number; results: Selection[]; infra?: string; diagnostic?: Diagnostic };
 
