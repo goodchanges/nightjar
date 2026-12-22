@@ -7,7 +7,7 @@
   "targetTestPaths": "docs/trinity-tests.txt",
   "targetPytestArgs": ["-m", "not slow", "--timeout=300", "-p", "no:cacheprovider", "-o", "tmp_path_retention_policy=none"],
   "surveyConcurrency": 4,
-  "surveyIterations": 150,
+  "surveyIterations": 100,
   "isolationRepeats": 50,
   "forkRemote": "origin",
   "baseBranch": "main",

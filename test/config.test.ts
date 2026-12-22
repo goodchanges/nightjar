@@ -29,6 +29,10 @@ test('expands the default Tirion location and resolves explicit paths relative t
   } finally { vi.unstubAllEnvs(); }
 });
 
+test('the official survey budgets 25 batches of four and stops admitting patrol seeds at 07:00 IST', () => {
+  expect(loadConfig()).toMatchObject({ surveyIterations: 100, surveyConcurrency: 4, timezone: 'Asia/Kolkata', shiftEnd: '07:00' });
+});
+
 test('both the checked-in config and a missing per-turn value supply 40 Fixer requests', () => {
   expect(loadConfig().budgets.tirionMaxModelRequests).toBe(40);
   const parsed = configSchema.parse({ ...config, budgets: { tirionTimeoutSec: 1800 } });

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { LocalSandbox } from '@future-agi/omega-core';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { main } from '../src/cli.ts';
+import * as verifier from '../src/agents/verifier.ts';
 import { steps } from '../src/state/shift.ts';
 import * as pytest from '../src/tools/pytest.ts';
 import { nightShift } from '../src/workflow/night-shift.ts';
@@ -21,6 +22,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -143,6 +145,24 @@ test.each([
     .not.toMatch(/failure trace|Restore state|synthetic-google|fixture-session/);
   expect(git('status', '--porcelain')).toBe('');
 }, 15_000);
+
+test('verification crossing 07:00 finishes, launches no patrol seed and still writes both reports', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-22T01:29:00Z'));
+  const { root, cli, config } = setup();
+  writeFileSync(join(root, 'nightjar.config.json'), JSON.stringify({ ...config, shiftEnd: '07:00', timezone: 'Asia/Kolkata' }));
+  const run = vi.spyOn(pytest, 'runPytest').mockResolvedValue({ results: [pass] });
+  const verify = vi.spyOn(verifier, 'verify').mockImplementation(async ({ target }) => {
+    vi.setSystemTime(new Date('2026-12-22T01:45:00Z'));
+    target.signal.throwIfAborted();
+  });
+  expect(await cli('start', nightId)).toBe(0);
+  expect(verify).toHaveBeenCalledOnce();
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(query(root, `SELECT phase FROM iterations WHERE phase='patrol'`)).toEqual([]);
+  expect(query(root, `SELECT name FROM steps WHERE status='done' ORDER BY step_index`)).toEqual(steps.map(name => ({ name })));
+  for (const name of ['morning-report.md', 'morning-report.html']) expect(mirror(root, name)).toContain('Nightjar morning report');
+});
 
 test('refuses a changed plan and wrong-night checkpoint, never reports a survey with no usable evidence as success', async () => {
   const { root, cli, config, path, checkpoint, print } = setup();
