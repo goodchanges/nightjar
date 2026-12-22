@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { sha256 } from '../log/hash.ts';
+import { isPrivateDirectory, privateDirectory } from './private-directory.ts';
 
 const disk = '/var/tmp';
 const supervisor = fileURLToPath(new URL('./group.py', import.meta.url));
@@ -41,6 +42,16 @@ export async function waitForCapacity(
     log(`waiting for resources: ${reasons.join(', ')}`);
     await sleep(delay, undefined, { signal });
   }
+}
+
+// Keep large pytest outputs on disk, outside the checkout. Other users must not be
+// able to rename the private parent out from under a running supervisor.
+function pytestDirectory() {
+  const volume = lstatSync(disk);
+  if (!volume.isDirectory() || volume.uid !== 0 || ((volume.mode & 0o022) && !(volume.mode & 0o1000))) {
+    throw new Error('Unsafe pytest scratch volume');
+  }
+  return privateDirectory(join(disk, `nightjar-pytest-${process.getuid!()}`));
 }
 
 function prefix(root: string) {
@@ -118,8 +129,11 @@ function staleGroups(stale: Set<string>) {
 // Only while holding this workspace's writer lock. Never signal a stored PID.
 export async function recoverRuns(root: string, log?: ProcessContext['log']): Promise<number> {
   const key = prefix(root);
-  const stale = readdirSync(disk, { withFileTypes: true })
-    .filter(d => d.isDirectory() && d.name.startsWith(key)).map(d => join(disk, d.name));
+  // Older interrupted shifts left their workspaces directly on the volume. Only
+  // recognize real, private directories with our complete workspace name in either layout.
+  const stale = [pytestDirectory(), disk].flatMap(parent => readdirSync(parent, { withFileTypes: true })
+    .filter(d => d.isDirectory() && d.name.startsWith(key) && /^[A-Za-z0-9]{6}$/.test(d.name.slice(key.length)))
+    .map(d => join(parent, d.name)).filter(isPrivateDirectory));
   if (!stale.length) return 0;
   const groups = staleGroups(new Set(stale));
   const failures = await Promise.all([...groups].map(drainGroup));
@@ -185,7 +199,7 @@ export async function withProcess<T>(
 ): Promise<T | Infra> {
   await waitForCapacity(context);
   context.signal.throwIfAborted();
-  const dir = mkdtempSync(join(disk, prefix(context.root)));
+  const dir = mkdtempSync(join(pytestDirectory(), prefix(context.root)));
   let remove = true;
   try {
     mkdirSync(join(dir, 'home'), { mode: 0o700 });

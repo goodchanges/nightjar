@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import type * as Fs from 'node:fs';
+import * as Fs from 'node:fs';
 import { existsSync, rmSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { recoverRuns, withProcess } from '../src/tools/process.ts';
@@ -60,6 +60,15 @@ async function start() {
   await vi.advanceTimersByTimeAsync(0);
   return { run, read, log, target };
 }
+
+test('recovery refuses a publicly writable volume without sticky-bit protection before scanning jobs', async () => {
+  const root = workspace();
+  const unsafe = Fs.lstatSync('/var/tmp');
+  unsafe.mode = (unsafe.mode | 0o002) & ~0o1000;
+  vi.spyOn(Fs, 'lstatSync').mockReturnValueOnce(unsafe);
+  await expect(recoverRuns(root)).rejects.toThrow('Unsafe pytest scratch volume');
+  expect(process.kill).not.toHaveBeenCalled();
+});
 
 test('supervisor exit and closed pipes do not release a run with a live reparented group member', async () => {
   const { run, read, log } = await start();

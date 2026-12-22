@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { withProcess } from '../src/tools/process.ts';
@@ -97,6 +97,12 @@ test('real bisection probes get separate HOME and TMPDIR under the validated pri
   mkdirSync(probes);
   const dir = await withProcess(context, 30_000, { victim, order: [polluter, victim] }, (result, workspace) => {
     expect(result).toMatchObject({ code: 0, stdout: expect.stringContaining(`the polluting test is: ${polluter}`) });
+    const parent = dirname(workspace);
+    expect(parent).toBe(`/var/tmp/nightjar-pytest-${process.getuid!()}`);
+    const infoParent = lstatSync(parent);
+    expect(infoParent.isDirectory()).toBe(true);
+    expect(infoParent.uid).toBe(process.getuid!());
+    expect(infoParent.mode & 0o7777).toBe(0o700);
     const info = statSync(workspace);
     expect(info.uid).toBe(process.getuid!());
     expect(info.mode & 0o777).toBe(0o700);
