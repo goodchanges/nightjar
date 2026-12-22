@@ -4,7 +4,7 @@ import { redact } from '../log/redact.ts';
 import type { Finding } from '../state/scout.ts';
 import type { Evidence } from '../state/verification.ts';
 import { failureBlock } from './failures.ts';
-import { oddsExplanation, survival } from './survival.ts';
+import { oddsExplanation, shortOdds, survival } from './survival.ts';
 
 function plain(value: string) {
   return redact(value).replaceAll(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, ' ');
@@ -46,10 +46,12 @@ type History = { baseline: string[]; failures: string[] };
 export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, gate = 'pending', history?: History) {
   const baseline = [...new Set([...proof.baseline, ...(history?.baseline ?? [])])];
   const comparisons = proof.comparisons.filter(row => row.decision !== 'pre-existing');
+  let example = '';
   const rows = members.map(({ testId, runs, failures, failingSeeds, lower95 }, i) => {
     const result = proof.counts[i]!;
     const n = result.passes + result.failures;
-    return `| ${inline(testId)} | ${failures}/${runs} | ${result.failures}/${n} | ${survival(lower95, n)} | ${failingSeeds.join(', ')} |`;
+    if (!example && n) example = `Example: ${survival(lower95, n)}`;
+    return `| ${inline(testId)} | ${failures}/${runs} | ${result.failures}/${n} | ${shortOdds(lower95, n)} | ${failingSeeds.join(', ')} |`;
   });
   const pairs = members.flatMap(({ testId, polluter }) => polluter ? [`- ${inline(polluter)} → ${inline(testId)}`] : []);
   const stages = proof.stages.map(({ name, passed, runs, seeds }) => {
@@ -63,7 +65,7 @@ export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, g
     '### Stages', ...stages, ...(proof.reason ? [`- Rejected: ${inline(proof.reason)}`] : []), '',
     '| Test | Failures before | Failures after | Survival odds | Original failing seeds |',
     '|---|---:|---:|---:|---|', ...rows, '',
-    oddsExplanation,
+    oddsExplanation, example,
     ...(pairs.length ? ['', '### Direct replay pairs', ...pairs] : []),
     ...(comparisons.length ? ['', '### Failure attribution',
       ...comparisons.map(({ testId, decision, seed }) => `- ${inline(testId)}: ${decision} with seed ${seed}`)] : []),

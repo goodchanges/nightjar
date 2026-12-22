@@ -19,6 +19,16 @@ test('the survival estimate handles missing evidence and extremely long streaks 
   expect(survival(0.05, 1)).toContain('the one run would be about 95%.');
 });
 
+test('PR odds use short cells and a single full example for all group members', () => {
+  const rows = members.map(member => ({ ...member, lower95: 0.15 }));
+  const proof = initialEvidence(rows);
+  for (const count of proof.counts) count.passes = 230;
+  const body = pullBody(rows, brief, proof);
+  expect(body.match(/\| about 1 in 10\^16 \|/g)).toHaveLength(8);
+  expect(body.match(/If the test were still broken/g)).toHaveLength(1);
+  expect(body.indexOf('If the test were still broken')).toBeGreaterThan(body.lastIndexOf('| 17, 23 |'));
+});
+
 test('the title describes the tests rather than the repair branch, with singular and plural forms', () => {
   expect(pullTitle(members, brief)).toBe('Nightjar: fix 8 flaky tests in test_login_rate_limit_split.py (shared-state)');
   expect(pullTitle(members.slice(0, 1), { ...brief, rootCause: 'ordering' }))
