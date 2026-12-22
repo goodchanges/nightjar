@@ -2,12 +2,13 @@ import type { Finding, Snapshot } from '../state/report.ts';
 import { failureBlock } from './failures.ts';
 import { problems } from './incidents.ts';
 import { oddsExplanation } from './survival.ts';
-import { accounting, clean, evidence, forecast } from './summary.ts';
+import { accounting, clean, evidence, forecast, groupName, handoff, memberDetail, repairGroups } from './summary.ts';
+import { hypothesis } from './pull.ts';
 
 const heading = 'Nightjar morning report';
-const columns = ['Test', 'Before', 'After', 'Clean-run odds', 'Root cause (hypothesis)', 'Verification', 'Decision', 'SonarQube gate', 'PR'];
+const columns = ['Repair group', 'Before', 'After', 'Clean-run odds', 'Root cause (hypothesis)', 'Verification', 'Decision', 'SonarQube gate', 'PR'];
 const caveat = 'Forecast counts verified proposals as well as merged fixes. A proposal has not changed the base branch. Infrastructure cases are excluded.';
-const odds = `Rates show failures / observations. ${oddsExplanation}`;
+const odds = `Rates show total failures / observations. Group odds show the most likely individual clean streak, not a joint probability. ${oddsExplanation}`;
 
 function prUrl(row: Finding) {
   const url = clean(row.pr ?? '');
@@ -50,27 +51,41 @@ function format(html: boolean) {
   return { text, link, paragraph, section, list, row };
 }
 
-function page(snapshot: Snapshot, intro: string, html: boolean): string {
-  const { text, link, paragraph, section, list, row } = format(html);
-  const table = snapshot.findings.map(finding => {
+function testEvidence(groups: Finding[][], html: boolean) {
+  const { text, link, paragraph, list, row } = format(html);
+  let example = '';
+  const table = groups.map(members => {
+    const finding = members[0]!;
     const pr = prUrl(finding);
     const gate = link(finding.gate ?? 'unknown', pr && `${pr}/checks`);
-    return row([...evidence(finding).map(text), gate, pr ? link('Review', pr) : '—']);
+    const item = evidence(members);
+    if (!example && item.example !== 'unknown') example = ` Example: ${item.example}`;
+    const cause = html ? escape(item.diagnosis).replaceAll(/`([^`]+)`/g, '<code>$1</code>') : hypothesis(clean(item.diagnosis));
+    return row([...item.counts.map(text), cause, text(item.stages), text(item.decision), gate, pr ? link('Review', pr) : '—']);
   });
+  const findings = [row(columns, 'th'), html ? '</thead><tbody>' : row(columns.map(() => '---')), ...table].join('\n');
+  const details = groups.map(members => {
+    const items = list(members.map(member => text(memberDetail(member))));
+    return `<details><summary>${escape(groupName(members))}</summary>\n\n${items}\n\n</details>`;
+  });
+  return [html ? `<div><table><thead>${findings}</tbody></table></div>` : findings, paragraph(odds + example), ...details];
+}
+
+function page(snapshot: Snapshot, intro: string, html: boolean): string {
+  const { text, link, paragraph, section, list } = format(html);
+  const repairs = repairGroups(snapshot.findings);
   const pending = snapshot.findings.filter(finding => finding.status !== 'merged');
-  const groups = Map.groupBy(pending, finding => prUrl(finding) ?? finding);
-  const needs = Array.from(groups.values(), members => {
+  const needs = repairGroups(pending).map(members => {
     const finding = members[0]!;
     const action = members.every(row => row.status === 'ready-for-human') ? 'Review PR' : 'Investigate';
     const subject = members.length > 1 ? `${members.length} tests` : finding.testId;
     return `${action}: ${link(subject, prUrl(finding))} — ${text(finding.decisionReason ?? finding.status)}`;
   });
-  const findings = [row(columns, 'th'), html ? '</thead><tbody>' : row(columns.map(() => '---')), ...table].join('\n');
   const body = [
-    html ? `<h1>${heading}</h1>` : `# ${heading}`, text(snapshot.nightId), paragraph(intro),
+    html ? `<h1>${heading}</h1>` : `# ${heading}`, text(snapshot.nightId), paragraph(`${intro} ${handoff(repairs, snapshot.events)}`),
     section('Flake forecast'), paragraph(forecast(snapshot.findings)), paragraph(caveat),
     section('Needs you'), list(needs), section('Test evidence'),
-    html ? `<div><table><thead>${findings}</tbody></table></div>` : findings, paragraph(odds),
+    ...testEvidence(repairs, html),
     section('Shift ledger'), list(accounting(snapshot).map(text)),
     section('What went wrong'), list(problems(snapshot).map(text)),
     link('Verification details and tracebacks', 'verification-failures.md'),

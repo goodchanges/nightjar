@@ -108,7 +108,7 @@ test.each([
   const publish = vi.spyOn(GitHub.prototype, 'publish').mockResolvedValue(published);
   const conclude = vi.spyOn(GitHub.prototype, 'conclude').mockResolvedValue();
   vi.spyOn(sonar, 'pollGate').mockResolvedValue({ passed: true, status: 'OK' });
-  const greeting = 'Good morning. Coffee has taken wing. Mind the feathers.';
+  const greeting = 'Good morning, maintainers. Coffee has taken wing.';
   const response = (content: string) => Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }] });
   const model = vi.fn().mockResolvedValueOnce(response(JSON.stringify(modelBrief))).mockResolvedValueOnce(response(greeting));
   vi.stubGlobal('fetch', model);

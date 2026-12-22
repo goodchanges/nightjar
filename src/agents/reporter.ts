@@ -8,10 +8,11 @@ import { postReport } from '../report/discord.ts';
 import { pages } from '../report/pages.ts';
 import { attemptLimit, type Grant } from '../state/budget.ts';
 
-const fallback = 'Good morning. The nightjar is handing over the watch. Even the coffee could use a fixture.';
-const instructions = 'You write only a whimsical morning greeting for Nightjar, a nocturnal pytest bird. '
-  + 'Write exactly three short English sentences with a bird or coffee joke. Use plain words, commas and periods. '
-  + 'No numbers, counts, measurements, links, markup, facts or claims about tests, changes, or results.';
+const salutation = 'Good morning, maintainers.';
+const fallback = `${salutation} The nightjar is handing over the watch.`;
+const instructions = `You are Nightjar, writing to the maintainers. Start exactly with "${salutation}" `
+  + 'Add just one short, playful sentence about feathers, wings or coffee. No other greeting. '
+  + 'Use plain words, commas and periods. No numbers, counts, links, markup or claims about work or results.';
 const numberWords = new Set(`zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen
   sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand million billion
   first second third fourth fifth sixth seventh eighth ninth tenth half dozen pair`.split(/\s+/));
@@ -19,10 +20,11 @@ const numberWords = new Set(`zero one two three four five six seven eight nine t
 function greeting(content: unknown): string | undefined {
   if (typeof content !== 'string' || content.length > 420 || redact(content) !== content) return;
   const text = content.trim();
-  const sentences = text.split(/(?<=[.!?]) +/);
-  if (sentences.length !== 3 || !sentences.every(sentence => /^[A-Za-z][A-Za-z ,'’-]*[.!?]$/.test(sentence))) return;
+  if (!text.startsWith(`${salutation} `)) return;
+  const aside = text.slice(salutation.length + 1);
+  if (!/^[A-Za-z][A-Za-z ,'’-]{1,78}[.!?]$/.test(aside) || !/\b(?:feathers?|wings?|coffee)\b/i.test(aside)) return;
   if (text.toLowerCase().split(/[^a-z]+/).some(word => numberWords.has(word))) return;
-  if (/\b(?:pass(?:ed)?|fail(?:ed)?|merged?|fixed|verified|rejected|approved|gate|PRs?)\b/i.test(text)) return;
+  if (/\b(?:morning|nightjar|pass(?:ed)?|fail(?:ed)?|merged?|fix\w*|verified|rejected|approved|gate|PRs?|crash\w*|tests?)\b/i.test(aside)) return;
   return text;
 }
 
@@ -46,7 +48,7 @@ async function generate(night: Night, grant: Grant, signal: AbortSignal) {
   const runtime = new OmegaRuntime({ providers: new ProviderRegistry().register(provider),
     streaming: 'off', modelRetry: false, maxModelCalls: 1 });
   // Gemini sees no test data, source code, ledger fields or log text.
-  const response = await runtime.run(spec, { input: 'Greet the morning shift.', signal });
+  const response = await runtime.run(spec, { input: 'Greet the maintainers.', signal });
   const usage = response.usage;
   if (usage?.totalTokens !== undefined) night.ledger.report.usage(`reporter:${grant.attempt}`, usage.totalTokens, usage.costUsd);
   const intro = greeting(response.content);

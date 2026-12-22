@@ -12,7 +12,7 @@ import { config, key, mirror, nightId, query, workspace } from './helpers.ts';
 vi.mock('node:timers/promises', { spy: true });
 const send = vi.fn<typeof fetch>();
 const hook = 'https://discord.com/api/webhooks/321/for-testing-only';
-const intro = 'Good morning. The coffee is nesting. Please mind the feathers!';
+const intro = 'Good morning, maintainers. The coffee is nesting.';
 const signal = new AbortController().signal;
 const reply = (content: string) => Response.json({ choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }],
   usage: { prompt_tokens: 22, completion_tokens: 8, total_tokens: 30 } });
@@ -78,6 +78,7 @@ test('both views use per-test ledger evidence, distinct accounting and one cache
       '4/25 (16%)', '0/200 (0%)', '1/6 (16.7%)', 'passing all 200 runs would be about 1 in 10^4.', 'Wilson 95%', 'gemini-3.5-flash-lite', 'clock-timezone',
       'Stale clock', '75%', 'pair: failed (2)', 'baseline-id', 'cheating: skip', 'network', 'ERROR', `${pr}/checks`,
       'Tirion runs: 1', 'Tokens: 565', '$0.005271', 'Tokens: 150', '$0.025', 'tirion-failed']) expect(view).toContain(detail);
+    expect(view).toContain(`${intro} 1 fix ready for review, 1 rejected, 0 crashes recovered.`);
     expect(view).toContain('tirion-failed, exit 1: provider rejected request [REDACTED]');
     expect(view).not.toMatch(/raw-diagnostic|hidden/);
   }
@@ -86,14 +87,63 @@ test('both views use per-test ledger evidence, distinct accounting and one cache
   expect(verifyLog(join(root, 'runs', nightId))).toMatchObject({ ok: true, head: ledger.head });
 });
 
-test('Needs you has one review link per proposal while each test retains its evidence row', async () => {
-  const { run, md, root } = open();
+test('one review link and evidence row per group, with exact per-test counts inside collapsed details', async () => {
+  const { run, md, html, root } = open();
   vi.stubEnv('GEMINI_API_KEY', '');
-  for (let i = 0; i < 8; i++) finding(root, `test_${i}`, 'ready-for-human', notes, pr);
+  for (let i = 0; i < 8; i++) finding(root, `tests/login.py::test_${i}`, 'ready-for-human', { ...notes,
+    groupId: 'tests/login.py::test_0', brief: { ...notes.brief, hypothesis: 'Restore `service.limit` in `auth_module`.' } }, pr);
   await run();
   expect(md().match(/Review PR:/g)).toHaveLength(1);
   expect(md()).toContain(`Review PR: [\`8 tests\`](${pr})`);
   expect(md().match(/4\/25 \(16%\)/g)).toHaveLength(8);
+  expect(md().split('\n').filter(line => line.startsWith('|'))).toHaveLength(3);
+  expect(html().match(/<tr>/g)).toHaveLength(2);
+  expect(md()).toContain('Restore `service.limit` in `auth_module`.');
+  expect(html()).toContain('Restore <code>service.limit</code> in <code>auth_module</code>.');
+  for (const view of [md(), html()]) {
+    expect(view).toContain('1 fix ready for review, 0 rejected, 0 crashes recovered.');
+    expect(view).toContain('32/200 (16%)');
+    expect(view).toContain('0/1600 (0%)');
+    expect(view).toContain('<details><summary>login.py (8 tests)</summary>');
+    expect(view).not.toContain('\\u0060');
+    const detail = view.split('<details>')[1]!.split('</details>')[0]!;
+    for (let i = 0; i < 8; i++) expect(detail).toContain(`tests/login.py::test_${i}`);
+    expect(view.match(/If the test were still broken/g)).toHaveLength(1);
+    const table = view.split('Test evidence')[1]!.split('Rates show')[0]!;
+    expect(table).toContain('about 1 in 10^4');
+    expect(table).not.toMatch(/If the test|tests\/login.py::/);
+  }
+});
+
+test('groups without PRs keep separate decisions and a short name in incidents; model cannot greet Nightjar or invent counts', async () => {
+  const { ledger, root, run, md, html } = open();
+  const branch = 'nightjar/fix-login-abcd-night-1';
+  const sha = 'a'.repeat(40);
+  finding(root, 'login.py::test_one', 'rejected', { ...notes, groupId: 'login.py::test_one' }, null);
+  finding(root, 'login.py::test_two', 'rejected', { ...notes, groupId: 'login.py::test_one' }, null);
+  finding(root, 'login.py::test_three', 'needs-human', { ...notes, groupId: 'login.py::test_three' }, null);
+  const db = new Database(join(root, 'state', `${nightId}.db`));
+  try { db.prepare(`UPDATE flaky_tests SET fix_branch=? WHERE json_extract(notes,'$.groupId')=?`).run(branch, 'login.py::test_one'); }
+  finally { db.close(); }
+  for (const message of [`${branch} ${sha}: PR ${pr} gate ERROR failed`, `${branch}: gate repair round 1`]) {
+    ledger.observe({ agent: 'verifier', event: 'note', step: 'verify', data: { message } });
+  }
+  send.mockResolvedValueOnce(reply('Good morning, Nightjar. Swap your worms for coffee.'))
+    .mockResolvedValueOnce(reply('Good morning, maintainers. Coffee fixed all tests.'))
+    .mockResolvedValueOnce(reply('Good morning, maintainers. Two coffees and two fixes.'));
+  await run();
+  expect(send).toHaveBeenCalledTimes(3);
+  for (const view of [md(), html()]) {
+    expect(view).toContain('Good morning, maintainers. The nightjar is handing over the watch. No fixes tonight: 0 fixes ready for review, 1 rejected, 0 crashes recovered.');
+    expect(view).not.toMatch(/Swap your worms|Coffee fixed|Two coffees/);
+    expect(view.match(/<details>/g)).toHaveLength(2);
+    const incidents = view.split('What went wrong')[1]!;
+    expect(incidents).toContain(`login.py (2 tests): PR ${pr} gate ERROR failed`);
+    expect(incidents).toContain('login.py (2 tests): gate repair round 1');
+    expect(incidents).not.toContain(branch);
+    expect(incidents).not.toContain(sha);
+  }
+  expect(mirror(root, 'run.log')).toContain(`${branch} ${sha}`);
 });
 
 test('escapes table separators, HTML, control characters, inline links, and credentials without exposing raw output', async () => {
@@ -157,6 +207,7 @@ test('recovery timeline includes retries, infrastructure, rate limits, gate fail
   for (const line of ['Hours worked: 6.50', 'missing summary', 'process stopped', 'picked up again from step 3',
     '1 iteration repeated', 'attempt 2/3', '429', '30000 ms', 'gate failed', 'diff rejected']) expect(md()).toContain(line);
   expect(md()).not.toMatch(/iteration\.retried|1 failed|iteration\.done/);
+  expect(md()).toContain('No fixes tonight: 0 fixes ready for review, 0 rejected, 1 crash recovered.');
   expect(md().indexOf('missing summary')).toBeLessThan(md().indexOf('process stopped'));
 });
 

@@ -1,5 +1,6 @@
 import { readable, type LogEvent } from '../log/events.ts';
 import type { Snapshot } from '../state/report.ts';
+import { groupName, repairGroups } from './summary.ts';
 
 type Detail = { text: string; critical?: boolean; group?: string };
 type Incident = Detail & { count: number; time: string; repeated?: number };
@@ -16,7 +17,7 @@ function note(agent: string, text: string): Detail | undefined {
   }
   if (agent === 'verifier') {
     if (/ rejected \(\d+\) in \d+ ms — |: rejected: |^diff rejected:/.test(text)) return { text, critical: true };
-    if (/^pre-existing on base: | repair round \d+$| gate \S+ failed$|^gate failed:|^Could not mark /.test(text)) return { text };
+    if (/^pre-existing on base: | repair round \d+$| gate \S+ (?:failed|pending)$|^gate failed:|^Could not mark /.test(text)) return { text };
   }
   if (/^switching to |greeting fallback$/.test(text)) return { text, group: `${agent} fallbacks` };
   if (/^(?:gemini-\S+ attempt \d+ failed:|Greeting attempt \d+ failed:|rate-limited:)/.test(text)) {
@@ -108,6 +109,17 @@ function line(row: Incident) {
 
 export function problems(snapshot: Snapshot): string[] {
   const rows = timeline(snapshot.events);
+  const names = new Map<string, string>();
+  for (const group of repairGroups(snapshot.findings)) {
+    const first = group[0]!;
+    if (first.branch) names.set(first.branch, groupName(group));
+    names.set(first.groupId ?? first.testId, groupName(group));
+  }
+  for (const row of rows) {
+    row.text = row.text.replaceAll(/(nightjar\/fix-[\w.-]+)(?: [a-f0-9]{40,64})?/g, (full, branch) => names.get(branch) ?? full);
+    const leader = row.text.split(': rejected: ')[0]!;
+    if (names.has(leader)) row.text = names.get(leader) + row.text.slice(leader.length);
+  }
   if (snapshot.discord === 'pending') rows.push({ time: 'Discord', text: 'Report delivery unconfirmed; not resending.', count: 1 });
   let slots = limit - rows.filter(row => row.critical).length;
   const kept = rows.filter(row => row.critical || slots-- > 0);

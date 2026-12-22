@@ -1,5 +1,6 @@
+import { basename } from 'node:path';
 import { boundedText } from '../log/redact.ts';
-import { survival } from './survival.ts';
+import { shortOdds, survival } from './survival.ts';
 import type { Finding, Snapshot } from '../state/report.ts';
 
 export function clean(value: string): string {
@@ -20,6 +21,26 @@ export function forecast(findings: Finding[]) {
   return `Last night ${before ? '☔' : '☀️'} ${before} flaky tests → this morning ${weather} ${after} without a verified fix`;
 }
 
+export function repairGroups(findings: Finding[]) {
+  // A rejected repair need not have a PR. Older findings can lack a group ID.
+  return [...Map.groupBy(findings, row => row.groupId ?? row.branch ?? row.pr ?? row.testId).values()];
+}
+
+export function groupName(members: Finding[]) {
+  const files = new Set(members.map(row => basename(row.testId.split('::', 1)[0]!)));
+  const extra = files.size > 1 ? ` + ${files.size - 1} more` : '';
+  return `${files.values().next().value}${extra} (${members.length} ${members.length === 1 ? 'test' : 'tests'})`;
+}
+
+export function handoff(groups: Finding[][], events: Snapshot['events']) {
+  const ready = groups.filter(group => group.every(hasFix) && group.some(row => row.status === 'ready-for-human')).length;
+  const rejected = groups.filter(group => group.some(row => ['rejected', 'diff-rejected'].includes(row.status))).length;
+  const crashes = events.filter(event => event.agent === 'nightjar' && event.event === 'note' && event.data.message === 'process stopped').length;
+  const none = !ready && !groups.some(group => group.some(row => row.status === 'merged' && hasFix(row)));
+  return `${none ? 'No fixes tonight: ' : ''}${ready} ${ready === 1 ? 'fix' : 'fixes'} ready for review, `
+    + `${rejected} rejected, ${crashes} ${crashes === 1 ? 'crash' : 'crashes'} recovered.`;
+}
+
 function percent(fraction: number): string {
   return `${Number((fraction * 100).toPrecision(3))}%`;
 }
@@ -35,16 +56,37 @@ function diagnosis(row: Finding) {
   return `${rootCause}: ${hypothesis} (${row.briefModel}${score})`;
 }
 
-export function evidence(row: Finding) {
-  const { verification: check, lower95, upper95 } = row;
-  const before = rate(row.failures, row.runs);
+function checked(row: Finding) {
+  const check = row.verification;
+  return check ? check.passes + check.failures : 0;
+}
+
+export function memberDetail(row: Finding) {
+  const { lower95, upper95 } = row;
   const interval = lower95 === undefined || upper95 === undefined ? '' : ` · Wilson 95%: ${percent(lower95)}–${percent(upper95)}`;
-  const runs = check ? check.passes + check.failures : 0;
+  const after = rate(row.verification?.failures ?? 0, checked(row));
+  return `${row.testId} — before ${rate(row.failures, row.runs)}${interval}; after ${after}; ${shortOdds(lower95, checked(row))}`;
+}
+
+function verification(row: Finding) {
+  const check = row.verification;
   const stages = check?.stages.map(stage => `${stage.name}: ${stage.passed ? 'passed' : 'failed'} (${stage.runs})`) ?? [];
   if (check?.baseline.length) stages.push(`Baseline: ${check.baseline.join(', ')}`);
-  return [row.testId, before + interval, check ? rate(check.failures, runs) : 'not measured',
-    survival(lower95, runs), diagnosis(row), stages.join('; ') || '—',
-    [row.status, row.decisionReason].filter(Boolean).join(': ')];
+  return stages.join('; ') || '—';
+}
+
+export function evidence(members: Finding[]) {
+  const sum = (value: (row: Finding) => number) => members.reduce((n, row) => n + value(row), 0);
+  const unique = (value: (row: Finding) => string) => [...new Set(members.map(value))].join('; ');
+  // Aggregate counts, not probabilities: related tests are not independent samples.
+  const logChance = (row: Finding) => checked(row) && row.lower95 !== undefined
+    ? checked(row) * Math.log1p(-row.lower95) : Infinity;
+  const example = members.reduce((a, b) => logChance(a) >= logChance(b) ? a : b);
+  const before = rate(sum(row => row.failures), sum(row => row.runs));
+  const after = rate(sum(row => row.verification?.failures ?? 0), sum(checked));
+  return { counts: [groupName(members), before, after, shortOdds(example.lower95, checked(example))],
+    example: survival(example.lower95, checked(example)), diagnosis: unique(diagnosis), stages: unique(verification),
+    decision: unique(row => [row.status, row.decisionReason].filter(Boolean).join(': ')) };
 }
 
 function usage(label: string, counts: Snapshot['tirion']) {

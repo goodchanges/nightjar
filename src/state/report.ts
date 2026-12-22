@@ -15,6 +15,7 @@ const branchCommits = `SELECT json_extract(result_json, '$') FROM side_effects W
 const count = z.int().nonnegative();
 const probability = z.number().min(0).max(1);
 const details = z.object({
+  groupId: z.string().optional(),
   brief: z.object({ rootCause: z.string(), hypothesis: z.string(), confidence: probability.optional() }).optional(),
   briefModel: z.string().nullish(), decisionReason: z.string().optional(), reason: z.string().optional(),
   lower95: probability.optional(), upper95: probability.optional(),
@@ -25,7 +26,7 @@ const details = z.object({
 });
 type Row = {
   testId: string; kind: string | null; runs: number; failures: number; status: string;
-  pr: string | null; gate: string | null; notes: string | null;
+  pr: string | null; gate: string | null; notes: string | null; branch: string | null;
 };
 type Accounting = { runs: number; tokens: number | null; usd: number | null; priced: number; metered: number };
 type Delivery = 'pending' | 'done' | 'failed';
@@ -61,10 +62,10 @@ export class ReportStore {
     // Patrol may be disabled or finish before the next classification. Report discoveries now
     // without inserting a fake classification that would prevent Scout from investigating them.
     return this.#db.prepare<[string], Row>(`SELECT test_id AS testId, kind, runs, failures,
-      status, pr_url AS pr, gate_status AS gate, notes FROM flaky_tests WHERE night_id=?
+      status, pr_url AS pr, gate_status AS gate, notes, fix_branch AS branch FROM flaky_tests WHERE night_id=?
       UNION ALL
       SELECT test_id, 'pre-existing on base', count(*), sum(outcome IN ('failed','error')),
-        'awaiting patrol', NULL, NULL, NULL FROM iterations JOIN test_results USING(iteration_id)
+        'awaiting patrol', NULL, NULL, NULL, NULL FROM iterations JOIN test_results USING(iteration_id)
       WHERE ${baseSample} AND status='done' AND outcome!='skipped'
         AND test_id IN (SELECT test_id FROM verification_attribution WHERE decision='pre-existing')
         AND test_id NOT IN (SELECT test_id FROM flaky_tests)

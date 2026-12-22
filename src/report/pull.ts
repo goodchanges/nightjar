@@ -19,11 +19,11 @@ function inline(value: string) {
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 
-function hypothesis(value: string) {
+export function hypothesis(value: string) {
   // Allow inline code in the diagnosis, never model-supplied links, headings or HTML.
   return plain(value).split(/(`[^`]+`)/g).map((part, i) => i % 2 ? inline(part.slice(1, -1))
     : part.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-      .replaceAll(/[\\`*_[\]~!]/g, '\\$&')).join('');
+      .replaceAll(/[\\`*_[\]~!|]/g, '\\$&')).join('');
 }
 
 export function pullTitle(members: Finding[], brief: FixBrief) {
