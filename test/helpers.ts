@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
@@ -22,8 +22,25 @@ export const config = {
   } as const,
 };
 
+// Even fake pytest jobs run real FULL SQLite transactions and flush a new log head at
+// every start and finish. Keep those semantics, but avoid a disk flush queue shared by
+// hundreds of disposable ledgers. Some containers have a tiny or noexec /dev/shm.
+function scratchDirectory() {
+  if (process.platform === 'linux') {
+    try {
+      const mount = readFileSync('/proc/self/mountinfo', 'utf8').split('\n')
+        .find(line => line.split(' ')[4] === '/dev/shm');
+      const { bavail, bsize } = statfsSync('/dev/shm');
+      if (mount?.includes(' - tmpfs ') && !mount.includes('noexec') && bavail * bsize >= 256 * 1024 ** 2) {
+        return mkdtempSync('/dev/shm/nightjar-test-');
+      }
+    } catch { /* Shared memory is optional; the regular test temp directory works too. */ }
+  }
+  return mkdtempSync(join(tmpdir(), 'nightjar-test-'));
+}
+
 export function workspace(overrides: Partial<Config> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'nightjar-test-'));
+  const root = scratchDirectory();
   onTestFinished(() => rmSync(root, { recursive: true, force: true }));
   writeFileSync(join(root, 'nightjar.config.json'), JSON.stringify({ ...config, ...overrides }));
   return root;
