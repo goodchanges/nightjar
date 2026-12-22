@@ -1,0 +1,328 @@
+10:12:37 nightjar: shift started
+10:12:37 nightjar: survey running
+10:12:37 scout: iteration 1 started, seed 335160236
+10:12:37 scout: iteration 2 started, seed 951887460
+10:12:37 scout: iteration 3 started, seed 238899598
+10:12:37 scout: iteration 4 started, seed 3672571430
+10:14:44 nightjar: removed 4 interrupted pytest workspaces
+10:14:44 nightjar: process stopped
+10:14:44 nightjar: shift started
+10:14:44 nightjar: picked up again from step 1 of 7
+10:14:44 nightjar: survey running
+10:14:44 scout: iteration 1 restarted after an interruption, same seed 335160236
+10:14:44 scout: iteration 2 restarted after an interruption, same seed 951887460
+10:14:44 scout: iteration 3 restarted after an interruption, same seed 238899598
+10:14:44 scout: iteration 4 restarted after an interruption, same seed 3672571430
+10:20:06 scout: iteration 1 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 335160236
+10:20:07 scout: iteration 2 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 951887460
+10:20:22 scout: iteration 4 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3672571430
+10:20:22 scout: iteration 3 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 238899598
+10:20:22 nightjar: survey done
+10:20:22 nightjar: classify running
+10:20:22 scout: solo run 1/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 715454747
+10:20:22 scout: solo run 1/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 3089843081
+10:20:22 scout: solo run 1/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 1344511552
+10:20:22 scout: solo run 1/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 1430384813
+10:20:43 scout: solo run 1/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+10:20:43 scout: solo run 2/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 135883854
+10:20:43 scout: solo run 1/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+10:20:43 scout: solo run 2/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 1969702502
+10:20:43 scout: solo run 1/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+10:20:43 scout: solo run 2/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 1260417008
+10:20:43 scout: solo run 1/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+10:20:43 scout: solo run 2/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 113030503
+10:21:02 scout: solo run 2/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+10:21:02 scout: solo run 3/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 691346758
+10:21:03 scout: solo run 2/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+10:21:03 scout: solo run 3/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 1631666377
+10:21:03 scout: solo run 2/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+10:21:03 scout: solo run 3/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 839364447
+10:21:03 scout: solo run 2/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+10:21:03 scout: solo run 3/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 361263458
+10:21:20 scout: solo run 3/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+10:21:20 scout: solo run 4/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 3740005655
+10:21:21 scout: solo run 3/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+10:21:21 scout: solo run 4/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 1900732795
+10:21:21 scout: solo run 3/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+10:21:21 scout: solo run 4/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 393243583
+10:21:22 scout: solo run 3/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+10:21:22 scout: solo run 4/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 3440550369
+10:21:37 scout: solo run 4/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+10:21:37 scout: solo run 5/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 1726104876
+10:21:40 scout: solo run 4/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+10:21:40 scout: solo run 5/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 102460602
+10:21:40 scout: solo run 4/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+10:21:40 scout: solo run 5/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 2649660568
+10:21:40 scout: solo run 4/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+10:21:40 scout: solo run 5/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 3446590407
+10:21:59 scout: solo run 5/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+10:21:59 scout: isolation repeat of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 2665157924
+10:22:04 scout: solo run 5/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+10:22:04 scout: isolation repeat of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 1855809148
+10:22:04 scout: solo run 5/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+10:22:04 scout: isolation repeat of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 3779157093
+10:22:04 scout: solo run 5/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+10:22:04 scout: isolation repeat of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 2997520496
+10:22:15 scout: isolation repeat of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that done, 50 tests (1 passed, 49 failed, 0 error, 0 skipped), seed 2665157924
+10:22:15 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 3129288972
+10:22:25 scout: isolation repeat of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending done, 50 tests (50 passed, 0 failed, 0 error, 0 skipped), seed 1855809148
+10:22:25 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 3063036893
+10:22:25 scout: isolation repeat of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it done, 50 tests (1 passed, 49 failed, 0 error, 0 skipped), seed 3779157093
+10:22:25 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 751473669
+10:22:26 scout: isolation repeat of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome done, 50 tests (1 passed, 49 failed, 0 error, 0 skipped), seed 2997520496
+10:22:26 scout: solo run 1/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 1425097502
+10:22:32 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+10:22:32 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 1619755774
+10:22:44 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+10:22:44 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 1085833394
+10:22:44 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+10:22:44 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 1429653766
+10:22:45 scout: solo run 1/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+10:22:45 scout: solo run 2/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 3393696231
+10:22:50 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+10:22:50 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 1277816556
+10:23:09 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+10:23:09 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 639960274
+10:23:09 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+10:23:09 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 361043404
+10:23:09 scout: solo run 2/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+10:23:09 scout: solo run 3/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 3263892694
+10:23:11 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+10:23:11 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 1836591601
+10:23:35 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+10:23:37 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 1384073695
+10:23:37 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+10:23:37 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 3925905656
+10:23:37 scout: solo run 3/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+10:23:37 scout: solo run 4/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 334229356
+10:23:40 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+10:23:40 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 2102526226
+10:23:57 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+10:23:57 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 3498287935
+10:23:57 scout: solo run 4/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+10:23:57 scout: solo run 5/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 4116012570
+10:23:57 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+10:23:57 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 1851618769
+10:23:59 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+10:23:59 scout: test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: order-dependent, 1/4 failures, Wilson 95% [0.0456, 0.6994]; fails when run alone: needs state that an earlier test sets up
+10:23:59 scout: solo run 1/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 3569495041
+10:24:17 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+10:24:17 scout: test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: order-dependent, 1/4 failures, Wilson 95% [0.0456, 0.6994]; fails when run alone: needs state that an earlier test sets up
+10:24:17 scout: solo run 1/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 3407353022
+10:24:17 scout: solo run 5/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+10:24:17 scout: test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: order-dependent, 1/4 failures, Wilson 95% [0.0456, 0.6994]; fails when run alone: needs state that an earlier test sets up
+10:24:17 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 1815443207
+10:24:17 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+10:24:17 scout: test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: order-dependent, 1/4 failures, Wilson 95% [0.0456, 0.6994]; fails when run alone: needs state that an earlier test sets up
+10:24:17 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 2422922356
+10:24:18 scout: solo run 1/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+10:24:18 scout: solo run 2/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 2512449572
+10:24:41 scout: solo run 1/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+10:24:41 scout: solo run 2/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 2436704269
+10:24:42 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+10:24:42 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 1619371815
+10:24:43 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+10:24:43 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 2106077278
+10:24:43 scout: solo run 2/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+10:24:43 scout: solo run 3/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 3666894529
+10:25:10 scout: solo run 2/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+10:25:10 scout: solo run 3/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 633441789
+10:25:14 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+10:25:14 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 3610015194
+10:25:14 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+10:25:14 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 4009199263
+10:25:15 scout: solo run 3/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+10:25:15 scout: solo run 4/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 4036551351
+10:25:23 scout: solo run 3/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+10:25:23 scout: solo run 4/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 846799882
+10:25:38 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+10:25:38 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 4041500462
+10:25:38 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+10:25:38 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 3356439596
+10:25:38 scout: solo run 4/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+10:25:38 scout: solo run 5/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 1010058432
+10:25:40 scout: solo run 4/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+10:25:40 scout: solo run 5/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 3548818374
+10:25:58 scout: solo run 5/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+10:25:58 scout: test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: order-dependent, 1/4 failures, Wilson 95% [0.0456, 0.6994]; fails when run alone: needs state that an earlier test sets up
+10:25:58 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+10:25:58 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 211738282
+10:25:58 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+10:25:58 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 3000146730
+10:25:59 scout: solo run 5/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+10:25:59 scout: test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: order-dependent, 1/4 failures, Wilson 95% [0.0456, 0.6994]; fails when run alone: needs state that an earlier test sets up
+10:26:17 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+10:26:17 scout: test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: order-dependent, 1/4 failures, Wilson 95% [0.0456, 0.6994]; fails when run alone: needs state that an earlier test sets up
+10:26:17 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+10:26:17 scout: test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: order-dependent, 1/4 failures, Wilson 95% [0.0456, 0.6994]; fails when run alone: needs state that an earlier test sets up
+10:26:17 nightjar: polluter search for test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, seed 951887460
+10:26:17 nightjar: polluter search for test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending, seed 951887460
+10:44:40 scout: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: order-dependent, 2/4 failures, Wilson 95% [0.1500, 0.8500]; polluter test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running; self-polluting: leaks state into its own reruns; search seed 951887460, exit 0: confirmed; ope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 7: - 12 tests remaining (about 4 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 8: - 6 tests remaining (about 3 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 9: - 3 tests remaining (about 2 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 10: - 2 tests remaining (about 1 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) double checking we found it... /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "f
+10:44:40 scout: direct pair run 1/2 of ["test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running","test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that"] started, seed 391900592
+10:44:48 scout: direct pair run 1/2 of ["test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running","test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that"] done, 2 tests (1 passed, 1 failed, 0 error, 0 skipped), seed 391900592
+10:44:48 scout: direct pair run 2/2 of ["test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running","test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that"] started, seed 1780416825
+10:44:56 scout: direct pair run 2/2 of ["test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running","test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that"] done, 2 tests (1 passed, 1 failed, 0 error, 0 skipped), seed 1780416825
+10:44:56 scout: test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: order-dependent, 2/4 failures, Wilson 95% [0.1500, 0.8500]; polluter test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running; confirmed by direct pair run; self-polluting: leaks state into its own reruns
+10:49:05 scout: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: order-dependent, 3/4 failures, Wilson 95% [0.3006, 0.9544]; polluter test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running; search seed 951887460, exit 0: confirmed; ope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 6: - 20 tests remaining (about 5 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 7: - 10 tests remaining (about 4 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 8: - 5 tests remaining (about 3 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 9: - 3 tests remaining (about 2 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) double checking we found it... /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unex
+10:49:05 scout: direct pair run 1/2 of ["test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running","test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it"] started, seed 768184330
+10:49:11 scout: direct pair run 1/2 of ["test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running","test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it"] done, 2 tests (1 passed, 1 failed, 0 error, 0 skipped), seed 768184330
+10:49:11 scout: direct pair run 2/2 of ["test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running","test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it"] started, seed 1950384052
+10:49:17 scout: direct pair run 2/2 of ["test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running","test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it"] done, 2 tests (1 passed, 1 failed, 0 error, 0 skipped), seed 1950384052
+10:49:17 scout: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: order-dependent, 3/4 failures, Wilson 95% [0.3006, 0.9544]; polluter test_start_agent_skip_inject.py::TestStartAgentSkipInject::test_skips_injection_when_container_already_running; confirmed by direct pair run; self-polluting: leaks state into its own reruns
+10:49:17 nightjar: classify done
+10:49:17 nightjar: investigate running
+10:49:18 detective: repair group test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed (8 tests): test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed, test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket, test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets, test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat, test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation, test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open, test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips, test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account
+10:49:18 detective: repair group test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome (4 tests): test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that, test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending, test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it
+10:49:19 detective: reserved 1 gemini-3.8-flash requests for test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed, attempt 1
+10:49:19 detective: prompt chars: instructions=1469 finding=541 test=13705 group=1420 selfPollution=0 polluter=0 fixtures=2617 tracebacks=12676 gitLog=361 sonar=213 fixture1=591 fixture2=1942 total=33076
+10:49:21 detective: failed test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed, attempt 1
+10:49:21 detective: gemini-3.8-flash attempt 1 failed: rate-limited: HTTP 429 (provider overloaded)
+10:49:21 detective: backing off 31223 ms before attempt 2
+10:49:52 detective: reserved 1 gemini-3.8-flash requests for test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed, attempt 2
+10:49:52 detective: prompt chars: instructions=1469 finding=541 test=13705 group=1420 selfPollution=0 polluter=0 fixtures=2617 tracebacks=12676 gitLog=361 sonar=213 fixture1=591 fixture2=1942 total=33076
+10:49:54 detective: failed test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed, attempt 2
+10:49:54 detective: circuit opened: switching from gemini-3.8-flash to gemini-3.5-flash-lite for 15 minutes
+10:49:54 detective: gemini-3.8-flash attempt 2 failed: HTTP 503 (provider overloaded)
+10:49:54 detective: backing off 125398 ms before attempt 3
+10:52:00 detective: switching to gemini-3.5-flash-lite (circuit open): test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed
+10:52:00 detective: reserved 1 gemini-3.5-flash-lite requests for test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed, attempt 3
+10:52:00 detective: prompt chars: instructions=1469 finding=541 test=13705 group=1420 selfPollution=0 polluter=0 fixtures=2617 tracebacks=12676 gitLog=361 sonar=213 fixture1=591 fixture2=1942 total=33076
+10:52:03 detective: completed test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed, attempt 3
+10:52:03 detective: briefed by gemini-3.5-flash-lite: test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed
+10:52:05 detective: switching to gemini-3.5-flash-lite (circuit open): test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome
+10:52:05 detective: reserved 1 gemini-3.5-flash-lite requests for test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, attempt 1
+10:52:05 detective: prompt chars: instructions=1469 finding=5054 test=9127 group=3618 selfPollution=537 polluter=8431 fixtures=2617 tracebacks=8293 gitLog=361 sonar=390 fixture1=591 fixture2=1942 total=40000
+10:52:11 detective: completed test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, attempt 1
+10:52:11 detective: briefed by gemini-3.5-flash-lite: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome
+10:52:11 nightjar: investigate done
+10:52:11 nightjar: fix running
+10:52:11 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z, attempt 1
+10:52:12 fixer: worktree ready: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z
+10:52:37 fixer: interrupted nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z, attempt 1 remains charged
+10:52:37 nightjar: process stopped
+10:52:37 nightjar: shift started
+10:52:37 nightjar: picked up again from step 4 of 7
+10:52:37 nightjar: fix running
+10:52:37 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z, attempt 2
+10:54:15 fixer: completed nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z, attempt 2
+10:54:15 fixer: Tirion nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z attempt 2: completed, exit 0
+10:54:15 fixer: test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: patched: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z
+10:54:15 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z, attempt 1
+10:54:16 fixer: worktree ready: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z
+10:55:00 fixer: Gemini quota pause 1/6 for nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: wait 62237 ms, 39 requests left
+10:56:03 fixer: Tirion quota resume 1/6 for nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z after 62237 ms, 39 requests left
+10:57:00 fixer: Gemini quota pause 2/6 for nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: wait 62348 ms, 31 requests left
+10:58:03 fixer: Tirion quota resume 2/6 for nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z after 62348 ms, 31 requests left
+10:58:17 fixer: completed nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z, attempt 1
+10:58:17 fixer: Tirion nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z attempt 1: completed, exit 0
+10:58:17 fixer: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: patched: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z
+10:58:17 nightjar: fix done
+10:58:17 nightjar: verify running
+10:58:17 verifier: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z: estimated verification 1050353 ms from survey and solo timings
+10:58:17 verifier: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z: diff policy passed (1) in 300 ms
+10:58:18 verifier: iteration 1 started, seed 238899598
+11:01:59 verifier: iteration 1 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 238899598
+11:01:59 verifier: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z: replay passed (1) in 221515 ms
+11:01:59 verifier: iteration 1 started, seed 1783021635
+11:01:59 verifier: iteration 1 started, seed 4277205920
+11:01:59 verifier: iteration 1 started, seed 3830291092
+11:01:59 verifier: iteration 1 started, seed 212196170
+11:02:15 verifier: iteration 1 done, 20 tests (20 passed, 0 failed, 0 error, 0 skipped), seed 4277205920
+11:02:15 verifier: iteration 1 started, seed 3724918180
+11:02:15 verifier: iteration 1 done, 20 tests (20 passed, 0 failed, 0 error, 0 skipped), seed 3830291092
+11:02:15 verifier: iteration 1 started, seed 3223456426
+11:02:15 verifier: iteration 1 done, 20 tests (20 passed, 0 failed, 0 error, 0 skipped), seed 1783021635
+11:02:15 verifier: iteration 1 started, seed 731536993
+11:02:15 verifier: iteration 1 done, 20 tests (20 passed, 0 failed, 0 error, 0 skipped), seed 212196170
+11:02:15 verifier: iteration 1 started, seed 2339916494
+11:02:26 verifier: iteration 1 done, 20 tests (20 passed, 0 failed, 0 error, 0 skipped), seed 3724918180
+11:02:26 verifier: iteration 2 started, seed 2262678241
+11:02:26 verifier: iteration 1 done, 20 tests (20 passed, 0 failed, 0 error, 0 skipped), seed 3223456426
+11:02:26 verifier: iteration 2 started, seed 4261552943
+11:02:26 verifier: iteration 1 done, 20 tests (20 passed, 0 failed, 0 error, 0 skipped), seed 2339916494
+11:02:26 verifier: iteration 2 started, seed 1991109705
+11:02:26 verifier: iteration 1 done, 20 tests (20 passed, 0 failed, 0 error, 0 skipped), seed 731536993
+11:02:26 verifier: iteration 2 started, seed 868541171
+11:02:42 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2262678241
+11:02:42 verifier: iteration 2 started, seed 2320606263
+11:02:42 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4261552943
+11:02:42 verifier: iteration 2 started, seed 1821980999
+11:02:43 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1991109705
+11:02:43 verifier: iteration 2 started, seed 3313625720
+11:02:43 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 868541171
+11:02:43 verifier: iteration 2 started, seed 3000421181
+11:02:58 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2320606263
+11:02:58 verifier: iteration 3 started, seed 463373436
+11:02:58 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1821980999
+11:02:58 verifier: iteration 3 started, seed 3133481874
+11:02:58 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3000421181
+11:02:58 verifier: iteration 3 started, seed 758170398
+11:02:59 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3313625720
+11:02:59 verifier: iteration 3 started, seed 639676093
+11:03:14 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 463373436
+11:03:14 verifier: iteration 3 started, seed 4269245398
+11:03:15 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3133481874
+11:03:15 verifier: iteration 3 started, seed 3398600996
+11:03:15 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 639676093
+11:03:15 verifier: iteration 3 started, seed 1691091470
+11:03:15 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 758170398
+11:03:15 verifier: iteration 3 started, seed 390278303
+11:03:28 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4269245398
+11:03:29 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 390278303
+11:03:29 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3398600996
+11:03:30 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1691091470
+11:03:30 verifier: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z: isolate passed (176) in 90511 ms
+11:03:30 verifier: iteration 1 started, seed 1804268810
+11:03:30 verifier: iteration 2 started, seed 790786266
+11:07:51 verifier: iteration 1 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1804268810
+11:07:53 verifier: iteration 2 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 790786266
+11:07:53 verifier: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z: shuffled passed (2) in 263011 ms
+11:10:29 nightjar: process stopped
+11:10:29 nightjar: shift started
+11:10:29 nightjar: picked up again from step 5 of 7
+11:10:29 nightjar: verify running
+11:20:08 verifier: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z 7b8579a66412c7c96d3a4c5bc4e246421db582a8: PR https://github.com/goodchanges/trinity/pull/4 gate TIMEOUT pending
+11:20:08 verifier: test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: gate-pending: awaiting SonarQube analysis
+11:20:08 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: estimated verification 957266 ms from survey and solo timings
+11:20:08 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: diff policy passed (1) in 341 ms
+11:20:08 verifier: iteration 1 started, seed 951887460
+11:20:08 verifier: iteration 2 started, seed 238899598
+11:20:08 verifier: iteration 3 started, seed 3672571430
+11:20:08 verifier: iteration 4 started, seed 65309776
+11:20:19 verifier: iteration 4 done, 2 tests (1 passed, 1 failed, 0 error, 0 skipped), seed 65309776
+11:23:51 verifier: iteration 1 done, 1067 tests (1063 passed, 3 failed, 0 error, 1 skipped), seed 951887460
+11:24:11 verifier: iteration 3 done, 1067 tests (1063 passed, 3 failed, 0 error, 1 skipped), seed 3672571430
+11:24:12 verifier: iteration 2 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 238899598
+11:24:12 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: replay rejected (4) in 243825 ms — replay: failed: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome
+11:24:12 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: verify repair round 1
+11:24:12 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z:verify-1, attempt 1
+11:26:10 fixer: completed nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z:verify-1, attempt 1
+11:26:10 fixer: Tirion nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z:verify-1 attempt 1: completed, exit 0
+11:26:10 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: estimated verification 957266 ms from survey and solo timings
+11:26:11 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: diff policy passed (1) in 503 ms
+11:26:11 verifier: iteration 1 started, seed 951887460
+11:26:11 verifier: iteration 2 started, seed 238899598
+11:26:11 verifier: iteration 3 started, seed 3672571430
+11:26:11 verifier: iteration 4 started, seed 3049878557
+11:26:24 verifier: iteration 4 done, 2 tests (1 passed, 1 failed, 0 error, 0 skipped), seed 3049878557
+11:29:59 verifier: iteration 1 done, 1067 tests (1063 passed, 3 failed, 0 error, 1 skipped), seed 951887460
+11:30:25 verifier: iteration 2 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 238899598
+11:30:26 verifier: iteration 3 done, 1067 tests (1063 passed, 3 failed, 0 error, 1 skipped), seed 3672571430
+11:30:26 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-2026-12-22T04-42-35.248Z: replay rejected (4) in 255586 ms — replay: failed: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome
+11:30:26 verifier: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: rejected: replay: failed: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome
+11:30:26 nightjar: verify done
+11:30:26 nightjar: patrol running
+11:30:27 verifier: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z 7b8579a66412c7c96d3a4c5bc4e246421db582a8: PR https://github.com/goodchanges/trinity/pull/4 gate TIMEOUT pending
+11:30:27 scout: iteration 1 started, seed 1896655831
+11:33:53 scout: iteration 1 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1896655831
+11:33:53 scout: iteration 2 started, seed 3013525177
+11:37:20 scout: iteration 2 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3013525177
+11:37:20 nightjar: patrol done
+11:37:20 nightjar: report running
+11:39:20 verifier: nightjar/fix-test-login-rate-limit-split-py-testperipbucket-test-per-ip-locko-0bf261fed9fd-2026-12-22T04-42-35.248Z 7b8579a66412c7c96d3a4c5bc4e246421db582a8: PR https://github.com/goodchanges/trinity/pull/4 gate TIMEOUT pending
+11:41:02 verifier: test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: needs-human: verified locally; SonarQube never analysed this commit
+11:41:02 reporter: reserved 1 gemini-3.5-flash-lite requests for morning-intro, attempt 1
+11:41:10 reporter: completed morning-intro, attempt 1
+11:41:10 nightjar: report done
+11:41:10 nightjar: shift ended
+11:41:10 nightjar: 2026-12-22T04-42-35.248Z: shift ended; step report; survey 4/4 done, 0 in flight, 0 infra; 12 classified
