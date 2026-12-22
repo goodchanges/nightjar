@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { fix } from '../src/agents/fixer.ts';
 import { wilson } from '../src/agents/scout.ts';
-import { verify } from '../src/agents/verifier.ts';
+import { recheckPending, verify } from '../src/agents/verifier.ts';
 import { Night } from '../src/night.ts';
 import { pages } from '../src/report/pages.ts';
 import { GitHub } from '../src/tools/github.ts';
@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', 'synthetic-only');
   vi.stubEnv('SONARQUBE_TOKEN', 'synthetic-only');
 });
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.useRealTimers(); });
 
 async function setup(options: { single?: boolean; real?: boolean; rejectedDiff?: boolean } = {}) {
   const { root, git, commitSha } = checkout();
@@ -240,6 +240,97 @@ test('records publication failure without exposing the exception', async () => {
   expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', notes: expect.stringContaining('publication') });
   expect(ctx.gate).not.toHaveBeenCalled();
   expect(mirror(ctx.root, 'run.log')).not.toContain('secret-network-diagnostic');
+});
+
+async function pendingGate(status = 'TIMEOUT') {
+  const ctx = await setup();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  ctx.gate.mockResolvedValueOnce({ status, passed: false });
+  await ctx.verify();
+  expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'gate-pending', gate_status: status, pr_url: pull.url }));
+  expect(ctx.conclude).not.toHaveBeenCalled();
+  expect(ctx.issues).not.toHaveBeenCalled();
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+  expect(mirror(ctx.root, 'run.log')).not.toMatch(/gate repair round|gate \w+ failed/);
+  const until = Date.now() + 3600_000;
+  return { ...ctx, check: (final = false, cutoff = until) => recheckPending(ctx.scout, nightId, { final, until: cutoff }) };
+}
+
+test('late OK survives restart, respects the PR throttle and never repeats a passed stage, push or repair', async () => {
+  const ctx = await pendingGate();
+  const start = Date.now();
+  const sha = ctx.gate.mock.calls[0]![2];
+  await ctx.verify();
+  await ctx.check();
+  expect(ctx.gate).toHaveBeenCalledOnce();
+  vi.setSystemTime(start + 600_000);
+  ctx.gate.mockResolvedValueOnce({ status: 'UNAVAILABLE', passed: false });
+  await ctx.check();
+  expect(ctx.gate.mock.calls[1]).toEqual(['test_fork', pull.number, sha, ctx.target.signal, undefined, 60_000, true]);
+  await reopen(ctx);
+  vi.setSystemTime(start + 1_199_999);
+  await ctx.check();
+  expect(ctx.gate).toHaveBeenCalledTimes(2);
+  vi.setSystemTime(start + 1_200_000);
+  await ctx.check();
+  await ctx.check(true);
+  expect(ctx.gate.mock.calls.map(args => args[2])).toEqual([sha, sha, sha]);
+  expect(ctx.conclude).toHaveBeenCalledExactlyOnceWith(pull, expect.stringContaining('gate: `OK`'), true);
+  expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'ready-for-human', gate_status: 'OK', pr_url: pull.url }));
+  expect(ctx.scout.ledger.report.snapshot(nightId).findings.every(row => row.status === 'ready-for-human')).toBe(true);
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+  expect(ctx.publish).toHaveBeenCalledOnce();
+  expect(ctx.run).toHaveBeenCalledTimes(9);
+});
+
+test('late ERROR with time left spends exactly the first gate round and verifies the new commit', async () => {
+  const ctx = await pendingGate('HTTP_503');
+  vi.setSystemTime(Date.now() + 600_000);
+  ctx.gate.mockResolvedValueOnce({ status: 'ERROR', passed: false });
+  await ctx.check();
+  expect(ctx.conclude.mock.calls.map(args => args[2])).toEqual([false, true]);
+  expect(ctx.issues).toHaveBeenCalledOnce();
+  expect(ctx.tirion).toHaveBeenCalledTimes(2);
+  expect(ctx.run).toHaveBeenCalledTimes(18);
+  expect(ctx.rows()[0]).toMatchObject({ status: 'ready-for-human', gate_status: 'OK' });
+  expect(JSON.parse(ctx.rows()[0]!.notes).cursor.gate).toBe(1);
+  const [first, late, repaired] = ctx.gate.mock.calls.map(args => args[2]);
+  expect(late).toBe(first);
+  expect(ctx.git('rev-parse', `${repaired}^`)).toBe(first);
+});
+
+test.each(['ERROR', 'TIMEOUT', 'HTTP_502'])('final %s without time left explains the manual decision on the PR and in the ledger', async status => {
+  const ctx = await pendingGate('UNAVAILABLE');
+  ctx.gate.mockResolvedValueOnce({ status, passed: false });
+  await ctx.check(true, 0);
+  await ctx.check(true, 0);
+  expect(ctx.gate).toHaveBeenCalledTimes(2);
+  expect(ctx.gate.mock.calls[1]!.slice(5)).toEqual([120_000, false]);
+  const reason = status === 'ERROR' ? 'gate ERROR: no time for repair before shiftEnd' : 'verified locally; SonarQube never analysed this commit';
+  expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'needs-human', gate_status: status, notes: expect.stringContaining(reason) }));
+  expect(ctx.conclude).toHaveBeenCalledExactlyOnceWith(pull, expect.stringContaining(status === 'ERROR' ? 'gate: `ERROR`' : reason), false);
+  expect(ctx.issues).not.toHaveBeenCalled();
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+});
+
+test('a changed PR head during late approval fails closed without trying a repair', async () => {
+  const ctx = await pendingGate();
+  ctx.conclude.mockRejectedValueOnce(new Error('GitHub operation failed or unsafe'));
+  await ctx.check(true);
+  expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', notes: expect.stringContaining('late PR head check or update failed') });
+  expect(ctx.issues).not.toHaveBeenCalled();
+  expect(ctx.publish).toHaveBeenCalledOnce();
+});
+
+test('a crash after the late result reuses the decision but still reconciles the PR head and label', async () => {
+  const ctx = await pendingGate();
+  ctx.conclude.mockImplementationOnce(async () => { ctx.controller.abort(); ctx.controller.signal.throwIfAborted(); });
+  await expect(ctx.check(true)).rejects.toThrow(/abort/i);
+  await reopen(ctx);
+  await ctx.check(true);
+  expect(ctx.gate).toHaveBeenCalledTimes(2);
+  expect(ctx.conclude).toHaveBeenCalledTimes(2);
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
 });
 
 test('repairs redacted new issues on the same branch and repeats every check on the new SHA', async () => {

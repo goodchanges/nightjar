@@ -99,10 +99,11 @@ export class Repairs {
     return [...new Set([...traces, ...confirmed])].slice(0, 3);
   }
 
-  patched() {
+  patched(pending = false) {
+    const statuses = pending ? "'gate-pending'" : "'patched','diff-rejected'";
     return this.#db.prepare<[], { testId: string; branch: string; brief: string }>(`SELECT test_id AS testId,
       fix_branch AS branch, json_extract(notes, '$.brief') AS brief FROM flaky_tests
-      WHERE status IN ('patched','diff-rejected') AND test_id=${groupKey} ORDER BY rowid`).all();
+      WHERE status IN (${statuses}) AND test_id=${groupKey} ORDER BY rowid`).all();
   }
 
   briefs() {

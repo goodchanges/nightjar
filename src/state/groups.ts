@@ -34,7 +34,7 @@ function extendGroup(db: Database.Database, id: string, ids: string[]) {
   const prior = db.prepare<[string], { status: string; branch: string | null; url: string | null; notes: string }>(
     `SELECT status, fix_branch AS branch, pr_url AS url, notes FROM flaky_tests WHERE test_id=?`).get(id)!;
   const { brief, briefModel } = JSON.parse(prior.notes);
-  const reusable = brief && prior.branch && ['ready-for-human', 'patched'].includes(prior.status);
+  const reusable = brief && prior.branch && ['ready-for-human', 'patched', 'gate-pending'].includes(prior.status);
   if (!reusable) {
     db.prepare(`UPDATE flaky_tests SET status='needs-human', notes=json_set(notes, '$.decisionReason', 'prior group not reusable')
       WHERE ${groupKey}=? AND status='classified'`).run(id);

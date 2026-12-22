@@ -163,6 +163,17 @@ test('automatic analysis goes from absent, to listed, to stale, to a complete gr
   expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([2000, 4000, 8000]);
 });
 
+test('one patrol probe never waits for an absent or stale analysis and still requires both exact results', async () => {
+  const probe = () => pollGate(project, 7, sha, signal, undefined, 60_000, true);
+  send.mockResolvedValueOnce(scans()).mockResolvedValueOnce(scans({ ...scan, commit: { sha: 'b'.repeat(40) } }))
+    .mockResolvedValueOnce(scans(scan)).mockResolvedValueOnce(gate());
+  expect(await probe()).toEqual({ passed: false, status: 'TIMEOUT' });
+  expect(await probe()).toEqual({ passed: false, status: 'TIMEOUT' });
+  expect(await probe()).toEqual({ passed: true, status: 'OK' });
+  expect(calls()).toEqual([discovery, discovery, discovery, prGate]);
+  expect(sleep).not.toHaveBeenCalled();
+});
+
 test('a listed PR that never completes times out, with no premature gate lookup', async () => {
   fakeTimeouts();
   send.mockImplementation(async () => scans({ key: '7', status: {} }));

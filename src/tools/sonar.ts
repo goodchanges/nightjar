@@ -132,18 +132,19 @@ const analysis = z.object({
   commit: z.object({ sha: revision }), status: z.object({ qualityGateStatus: gateStatus }),
 });
 
-async function waitFor<T>(signal: AbortSignal, probe: () => Promise<T | undefined>): Promise<T> {
+async function waitFor<T>(signal: AbortSignal, once: boolean, probe: () => Promise<T | undefined>): Promise<T> {
   for (let delay = 2_000; ; delay = Math.min(30_000, delay * 2)) {
     signal.throwIfAborted();
     const value = await probe();
     if (value !== undefined) return value;
+    if (once) throw new Failure('timeout');
     await sleep(delay, undefined, { signal });
   }
 }
 
-function completedTask(project: string, pr: string, id: string, signal: AbortSignal) {
+function completedTask(project: string, pr: string, id: string, signal: AbortSignal, once: boolean) {
   const url = api('/api/ce/task', { id });
-  return waitFor(signal, async () => {
+  return waitFor(signal, once, async () => {
     const { task } = taskResult.parse(await request(url, signal));
     if (task.id !== id || task.componentKey !== project || (task.pullRequest && task.pullRequest !== pr)) {
       throw new Failure('invalid-response');
@@ -164,9 +165,9 @@ async function pendingRead(url: URL, signal: AbortSignal) {
   }
 }
 
-function analyzedGate(project: string, pr: string, sha: string, statusUrl: URL, signal: AbortSignal) {
+function analyzedGate(project: string, pr: string, sha: string, statusUrl: URL, signal: AbortSignal, once: boolean) {
   const url = api('/api/project_pull_requests/list', { project });
-  return waitFor(signal, async () => {
+  return waitFor(signal, once, async () => {
     const listing = prList.safeParse(await pendingRead(url, signal));
     if (!listing.success) return;
     const matches = listing.data.pullRequests.filter(row => row.key === pr);
@@ -182,7 +183,7 @@ function analyzedGate(project: string, pr: string, sha: string, statusUrl: URL, 
 
 /** Supply a CE task ID only from the scanner receipt for this PR and SHA, never from latest activity. */
 export async function pollGate(project: string, pr: number, sha: string, signal: AbortSignal,
-  ceTaskId?: string, timeoutMs = 600_000): Promise<{ passed: boolean; status: string }> {
+  ceTaskId?: string, timeoutMs = 600_000, once = false): Promise<{ passed: boolean; status: string }> {
   signal.throwIfAborted();
   if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 2_147_483_647) {
     return { passed: false, status: 'TIMEOUT' };
@@ -193,12 +194,12 @@ export async function pollGate(project: string, pr: number, sha: string, signal:
     revision.parse(sha);
     let params: Record<string, string> = { projectKey: key, pullRequest: number };
     if (ceTaskId !== undefined) {
-      const task = await completedTask(key, number, z.string().trim().min(1).parse(ceTaskId), deadline);
+      const task = await completedTask(key, number, z.string().trim().min(1).parse(ceTaskId), deadline, once);
       if (task.status !== 'SUCCESS') return `CE_${task.status}`;
       if (!task.analysisId) throw new Failure('invalid-response');
       params = { analysisId: task.analysisId };
     }
-    return analyzedGate(key, number, sha, api('/api/qualitygates/project_status', params), deadline);
+    return analyzedGate(key, number, sha, api('/api/qualitygates/project_status', params), deadline, once);
   }, timeoutMs);
   if (result.ok) return { passed: result.value === 'OK', status: result.value };
   const status = result.status ? `HTTP_${result.status}` : result.reason.toUpperCase().replaceAll('-', '_');

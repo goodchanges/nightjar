@@ -14,9 +14,15 @@ import { dispatch, treeFor, turnKey, type Feedback, type Tree } from './fixer.ts
 import type { Scout } from './scout.ts';
 import { estimateMs, initialEvidence, trials } from './trials.ts';
 
-type Group = { scout: Scout; tree: Tree; brief: FixBrief; members: Finding[]; project: string; scope: string };
+type Recheck = { until: number; final: boolean };
+type Group = { scout: Scout; tree: Tree; brief: FixBrief; members: Finding[]; project: string; scope: string; check?: Recheck };
 type Gate = { passed: boolean; status: string };
-type Published = { pull: Pull; gate: Gate };
+type Published = { pull: Pull; gate: Gate; nextCheck?: number };
+const unanalysed = 'verified locally; SonarQube never analysed this commit';
+
+function pending(gate: Gate) {
+  return ['TIMEOUT', 'UNAVAILABLE'].includes(gate.status) || /^HTTP_(?:404|408|429|5\d\d)$/.test(gate.status);
+}
 
 function note(scout: Scout, message: string) {
   scout.ledger.observe({ agent: 'verifier', step: 'verify', event: 'note', data: { message } });
@@ -66,31 +72,58 @@ async function verifyRound(group: Group, cursor: Cursor) {
   return proof;
 }
 
-async function publish(group: Group, proof: Evidence, round: number): Promise<Published> {
-  const { scout, tree, project, members, brief, scope } = group;
-  const { ledger, target } = scout;
+function remaining({ ledger: { effects } }: Scout, timer: string, ms: number) {
+  if (effects.start(timer, 'deadline')) effects.finish(timer, Date.now() + ms);
+  return Math.max(0, (effects.get<number>(timer) ?? 0) - Date.now());
+}
+
+async function readGate(group: Group, pull: Pull, sha: string, ms: number, once = false): Promise<Gate> {
+  const { scout, project, tree } = group;
+  const { target } = scout;
+  let task;
+  try { task = scannerTask(target.root, project, pull.number, sha); }
+  catch { return { passed: false, status: 'UNVERIFIED' }; }
+  const gate = await pollGate(project, pull.number, sha, target.signal, task, ms, once).catch(() => {
+    target.signal.throwIfAborted();
+    return { passed: false, status: 'UNAVAILABLE' };
+  });
+  const suffix = pending(gate) ? ' pending' : gate.passed ? '' : ' failed';
+  note(scout, `${tree.branch} ${sha}: PR ${pull.url} gate ${gate.status}${suffix}`);
+  return gate;
+}
+
+async function recheck(group: Group, sha: string, key: string, previous: Published) {
+  const { scout, check } = group;
+  const { ledger: { effects, verification } } = scout;
+  const { pull, nextCheck } = previous;
+  const receipt = `late:${key}`;
+  const saved = effects.get<Published>(receipt);
+  if (saved) return saved;
+  const now = Date.now();
+  if (!check?.final && (now < nextCheck! || !verification.claimGateCheck(pull.number, now))) return;
+  const ms = check?.final ? remaining(scout, `deadline:${receipt}`, 120_000) : 60_000;
+  const gate = await readGate(group, pull, sha, ms, !check?.final);
+  if (pending(gate) && !check?.final) return;
+  // Reconcile a crash between the result and the guarded GitHub write without polling again.
+  effects.start(receipt, 'analysis');
+  effects.finish(receipt, { pull, gate });
+  return { pull, gate };
+}
+
+async function publish(group: Group, proof: Evidence, round: number): Promise<Published | undefined> {
+  const { scout, tree, members, brief, scope, check } = group;
+  const { ledger } = scout;
   const key = `analysis:${scope}:${round}`;
   const previous = ledger.effects.get<Published>(key);
-  if (previous) return previous;
   const sha = proof.sha!;
+  if (previous) return check && pending(previous.gate) ? recheck(group, sha, key, previous) : previous;
   await assertClean(scout, tree, sha);
   const github = new GitHub(scout, tree.cwd, tree.branch, sha, pullTitle(members, brief));
   ledger.effects.start(key, 'analysis');
   const pull = await github.publish(pullBody(members, brief, proof, 'pending', ledger.report.pullHistory(tree.branch)));
   const timer = `gate-deadline:${scope}:${round}`;
-  if (ledger.effects.start(timer, 'deadline')) ledger.effects.finish(timer, Date.now() + 600_000);
-  const remaining = (ledger.effects.get<number>(timer) ?? 0) - Date.now();
-  let gate: Gate;
-  try {
-    const task = scannerTask(target.root, project, pull.number, sha);
-    gate = await pollGate(project, pull.number, sha, target.signal, task, remaining);
-  } catch {
-    target.signal.throwIfAborted();
-    // A PR already exists. Keep its link and label it even if the scanner handoff was unusable.
-    gate = { passed: false, status: 'UNVERIFIED' };
-  }
-  note(scout, `${tree.branch} ${sha}: PR ${pull.url} gate ${gate.status}${gate.passed ? '' : ' failed'}`);
-  ledger.effects.finish(key, { pull, gate });
+  const gate = await readGate(group, pull, sha, remaining(scout, timer, check?.final ? 120_000 : 600_000));
+  ledger.effects.finish(key, { pull, gate, nextCheck: Date.now() + 600_000 });
   return { pull, gate };
 }
 
@@ -113,7 +146,9 @@ async function conclude(group: Group, proof: Evidence, { gate, pull }: Published
   const { scout, members, brief, tree } = group;
   const ready = gate.passed && gate.status === 'OK' && proof.stages.length === 4 && proof.stages.every(s => s.passed);
   const github = new GitHub(scout, tree.cwd, tree.branch, proof.sha!, pullTitle(members, brief));
-  await github.conclude(pull, pullBody(members, brief, proof, gate.status, scout.ledger.report.pullHistory(tree.branch)), ready);
+  // GitHub.conclude re-reads the PR identity, headRefOid and remote branch before any edit.
+  const status = pending(gate) ? unanalysed : gate.status;
+  await github.conclude(pull, pullBody(members, brief, proof, status, scout.ledger.report.pullHistory(tree.branch)), ready);
   return ready;
 }
 
@@ -154,8 +189,13 @@ async function afterRejection(group: Group, cursor: Cursor, proof: Evidence) {
 
 async function afterGate(group: Group, cursor: Cursor, sha: string, published: Published) {
   const { gate, pull } = published;
+  if (pending(gate)) return unanalysed;
+  const planned = `repair:${turnKey(group.tree.branch, 'gate', cursor.gate + 1)}`;
+  const tooLate = () => group.check && Date.now() >= group.check.until && !group.scout.ledger.effects.get(planned);
+  if (tooLate()) return `gate ${gate.status}: no time for repair before shiftEnd`;
   if (cursor.gate >= group.scout.config.maxGateRounds) return `gate ${gate.status}: round limit`;
   const issues = await gateIssues(group, sha, pull);
+  if (tooLate()) return `gate ${gate.status}: no time for repair before shiftEnd`;
   if (!issues) return `gate ${gate.status}: no new issues to repair`;
   const next = await repair(group, cursor, sha, { kind: 'gate', round: cursor.gate + 1, issues }, published);
   return typeof next === 'string' ? `gate ${gate.status}: ${next}` : next;
@@ -185,7 +225,9 @@ async function processGroup(group: Group) {
       }
       phase = 'fork publication or gate lookup';
       published = await publish(group, proof, cursor.gate + cursor.verify);
-      phase = 'PR label or merge';
+      if (!published) return; // Already checked during the last ten minutes.
+      if (pending(published.gate) && !group.check?.final) return finish('gate-pending', 'awaiting SonarQube analysis');
+      phase = group.check ? 'late PR head check or update' : 'PR label or merge';
       if (await conclude(group, proof, published)) {
         return finish(config.autoMerge ? 'merged' : 'ready-for-human', 'verified; gate OK');
       }
@@ -200,9 +242,13 @@ async function processGroup(group: Group) {
   }
 }
 
-export async function verify(scout: Scout, nightId: string) {
+export function recheckPending(scout: Scout, nightId: string, check: Recheck) {
+  return verify(scout, nightId, check);
+}
+
+export async function verify(scout: Scout, nightId: string, check?: Recheck) {
   const { ledger, config, target } = scout;
-  for (const { testId, branch, brief: json } of ledger.repairs.patched()) {
+  for (const { testId, branch, brief: json } of ledger.repairs.patched(Boolean(check))) {
     target.signal.throwIfAborted();
     const members = ledger.repairs.members(testId);
     const ids = members.map(member => member.testId);
@@ -214,6 +260,6 @@ export async function verify(scout: Scout, nightId: string) {
       continue;
     }
     const scope = sha256(JSON.stringify([branch, ids]));
-    await processGroup({ scout, members, tree, brief, project, scope });
+    await processGroup({ scout, members, tree, brief, project, scope, ...(check && { check }) });
   }
 }

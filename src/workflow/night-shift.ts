@@ -8,8 +8,8 @@ import { investigate } from '../agents/detective.ts';
 import { fix } from '../agents/fixer.ts';
 import { renderReport, report } from '../agents/reporter.ts';
 import { classify, survey, type Scout } from '../agents/scout.ts';
-import { verify } from '../agents/verifier.ts';
-import { patrol } from './patrol.ts';
+import { recheckPending, verify } from '../agents/verifier.ts';
+import { patrol, shiftCutoff } from './patrol.ts';
 import { canonicalJson, sha256 } from '../log/hash.ts';
 import { Night } from '../night.ts';
 import { describe, steps, type Step } from '../state/shift.ts';
@@ -42,7 +42,10 @@ async function perform(name: Step, scout: Shift) {
   else if (name === 'fix') await fix(scout, scout.nightId);
   else if (name === 'verify') await verify(scout, scout.nightId);
   else if (name === 'patrol') await patrol(scout);
-  else await report(scout.night, scout.nightId, target.signal);
+  else {
+    await recheckPending(scout, scout.nightId, { until: shiftCutoff(scout), final: true });
+    await report(scout.night, scout.nightId, target.signal);
+  }
   target.signal.throwIfAborted();
   ledger.shift.step(name, 'done');
   return 'done';

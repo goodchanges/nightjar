@@ -146,6 +146,17 @@ test.each([
   expect(git('status', '--porcelain')).toBe('');
 }, 15_000);
 
+test('with patrol disabled the final gate check still precedes the report and is not repeated on finished resume', async () => {
+  const { root, cli, config } = setup();
+  writeFileSync(join(root, 'nightjar.config.json'), JSON.stringify({ ...config, shiftEnd: null }));
+  vi.spyOn(pytest, 'runPytest').mockResolvedValue({ results: [pass] });
+  const gates = vi.spyOn(verifier, 'recheckPending');
+  expect(await cli('start', nightId)).toBe(0);
+  expect(await cli('resume', nightId)).toBe(0);
+  expect(gates.mock.calls.map(call => call[2])).toEqual([{ final: true, until: 0 }]);
+  expect(mirror(root, 'morning-report.md')).toContain('Nightjar morning report');
+});
+
 test('verification crossing 07:00 finishes, launches no patrol seed and still writes both reports', async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-22T01:29:00Z'));

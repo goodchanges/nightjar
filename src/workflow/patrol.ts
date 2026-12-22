@@ -1,7 +1,7 @@
 import { investigate } from '../agents/detective.ts';
 import { fix } from '../agents/fixer.ts';
 import { classify, patrolSeed, type Scout } from '../agents/scout.ts';
-import { verify } from '../agents/verifier.ts';
+import { recheckPending, verify } from '../agents/verifier.ts';
 import type { Night } from '../night.ts';
 import { git } from '../tools/git.ts';
 
@@ -34,10 +34,14 @@ async function onBase({ target, config }: Scout) {
   return header?.split('...', 1)[0] === `## ${config.baseBranch}` && !changes.some(Boolean);
 }
 
+export function shiftCutoff({ config, ledger }: Scout) {
+  return config.shiftEnd === null ? 0 : deadline(ledger.shift.progress().created, config.timezone, config.shiftEnd);
+}
+
 export async function patrol(scout: Scout & { night: Night; nightId: string }) {
   const { target, config, commitSha, ledger, night, nightId } = scout;
   if (config.shiftEnd === null) return;
-  const until = deadline(ledger.shift.progress().created, config.timezone, config.shiftEnd);
+  const until = shiftCutoff(scout);
   const last = ledger.scout.lastPatrol(commitSha, target.selector);
   let index = last ?? 1;
   // A crash between committing a seed and completing its handoffs leaves the same cursor.
@@ -49,6 +53,7 @@ export async function patrol(scout: Scout & { night: Night; nightId: string }) {
       target.log('patrol refused: expected a clean base branch');
       return;
     }
+    if (Date.now() < until) await recheckPending(scout, nightId, { until, final: false });
     if (index !== last && Date.now() >= until) break;
     const key = `patrol:${index}`;
     ledger.effects.start(key, 'patrol');

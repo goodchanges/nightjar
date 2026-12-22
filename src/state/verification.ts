@@ -18,7 +18,7 @@ export type Evidence = {
 };
 export type Cursor = { gate: number; verify: number; parent: string; last: 'gate' | 'verify' };
 export type Resolution = {
-  status: 'rejected' | 'needs-human' | 'ready-for-human' | 'merged'; reason: string;
+  status: 'rejected' | 'needs-human' | 'ready-for-human' | 'merged' | 'gate-pending'; reason: string;
   url?: string; gate?: string;
 };
 type Selection = Pick<TestResult, 'testId' | 'outcome'>;
@@ -123,6 +123,13 @@ export class VerificationStore {
     });
   }
 
+  // Claim before contacting Cloud: even a crash during the read cannot defeat the patrol throttle.
+  claimGateCheck(pr: number, now: number) {
+    return Boolean(this.#db.prepare(`INSERT INTO side_effects VALUES (?, 'gate-check', 'done', ?, ?)
+      ON CONFLICT(idempotency_key) DO UPDATE SET result_json=excluded.result_json
+      WHERE CAST(result_json AS INTEGER)<=?`).run(`gate-check:${pr}`, String(now + 600_000), new Date(now).toISOString(), now).changes);
+  }
+
   cursor(leader: string, base: string): Cursor {
     const saved = this.#db.prepare<[string], string | null>(`SELECT json_extract(notes, '$.cursor') FROM flaky_tests
       WHERE test_id=?`).pluck().get(leader);
@@ -142,9 +149,10 @@ export class VerificationStore {
 
   // A rejected diff has no commit, so persist the actual parent instead of inferring it from a round number.
   advance(leader: string, next: Cursor, url?: string, gate?: string) {
-    const row = this.#db.prepare(`UPDATE flaky_tests SET status='patched', pr_url=coalesce(?,pr_url),
+    const row = this.#db.prepare(`UPDATE flaky_tests SET status=CASE WHEN status='gate-pending' THEN status ELSE 'patched' END,
+      pr_url=coalesce(?,pr_url),
       gate_status=coalesce(?,gate_status), notes=json_set(notes, '$.cursor', json(?))
-      WHERE ${groupKey}=? AND status IN ('patched','diff-rejected')`).run(url ?? null, gate ?? null, JSON.stringify(next), leader);
+      WHERE ${groupKey}=? AND status IN ('patched','diff-rejected','gate-pending')`).run(url ?? null, gate ?? null, JSON.stringify(next), leader);
     if (!row.changes) throw new Error('Stale verification group');
   }
 
@@ -152,7 +160,7 @@ export class VerificationStore {
     const leader = members[0]!.testId;
     this.#log.transaction(emit => {
       const update = this.#db.prepare(`UPDATE flaky_tests SET status=?, pr_url=coalesce(?,pr_url), gate_status=coalesce(?,gate_status),
-        notes=json_patch(notes, ?) WHERE test_id=? AND ${groupKey}=? AND status IN ('patched','diff-rejected')`);
+        notes=json_patch(notes, ?) WHERE test_id=? AND ${groupKey}=? AND status IN ('patched','diff-rejected','gate-pending')`);
       for (const { testId } of members) {
         const count = evidence.counts.find(row => row.testId === testId)!;
         const { stages, baseline, sha, session } = evidence;

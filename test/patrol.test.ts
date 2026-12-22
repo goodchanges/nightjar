@@ -56,6 +56,7 @@ test('new seeds on base discover a mixed test, run the handoffs, then stop launc
   const { shift, root, repo, run, seed } = setup();
   const fix = vi.spyOn(fixer, 'fix');
   const verify = vi.spyOn(verifier, 'verify');
+  const gates = vi.spyOn(verifier, 'recheckPending');
   const seeds: number[] = [];
   run.mockImplementation(async (target, mode) => {
     expect(target.repo).toBe(repo);
@@ -71,6 +72,8 @@ test('new seeds on base discover a mixed test, run the handoffs, then stop launc
   expect(new Set([seed, ...seeds]).size).toBe(3);
   expect(fix).toHaveBeenCalledTimes(2);
   expect(verify).toHaveBeenCalledTimes(2);
+  expect(gates.mock.calls.map(call => call[2])).toEqual(Array(2).fill({ until: start + 60_000, final: false }));
+  expect(gates.mock.invocationCallOrder[1]).toBeGreaterThan(verify.mock.invocationCallOrder[0]!);
   expect(run).toHaveBeenCalledTimes(7); // two suites and five fresh solos, no reclassification
   expect(query(root, `SELECT test_id, runs, failing_seeds, status FROM flaky_tests`)).toEqual([
     { test_id: testId, runs: 2, failing_seeds: JSON.stringify([seeds[0]]), status: 'needs-human' },
