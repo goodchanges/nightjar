@@ -4,6 +4,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { report } from '../src/agents/reporter.ts';
 import { Night } from '../src/night.ts';
+import { problems } from '../src/report/incidents.ts';
 import { verifyLog } from '../src/log/verify.ts';
 import { tirionResult } from '../src/tools/tirion.ts';
 import { config, key, mirror, nightId, query, workspace } from './helpers.ts';
@@ -64,7 +65,7 @@ test('both views use per-test ledger evidence, distinct accounting and one cache
   ledger.report.usage('invalid', -1);
   ledger.reserveModel('fixer', 'topic', config.budgets);
   const stdout = JSON.stringify({ usage: { session: { input_tokens: 543, output_tokens: 22, estimated_usd_micros: 5271 } } });
-  ledger.repairs.recordRun('topic', 1, tirionResult({ stdout, exitCode: 1, stderr: 'raw-diagnostic', timedOut: false, cancelled: false }));
+  ledger.repairs.recordRun('topic', 1, tirionResult({ stdout, exitCode: 1, stderr: 'raw-diagnostic\nprovider rejected request token=hidden', timedOut: false, cancelled: false }));
   send.mockResolvedValueOnce(reply(intro));
   await run();
   await run();
@@ -77,7 +78,8 @@ test('both views use per-test ledger evidence, distinct accounting and one cache
       '4/25 (16%)', '0/200 (0%)', '1/6 (16.7%)', '0.0003%', 'Wilson 95%', 'gemini-3.5-flash-lite', 'clock-timezone',
       'Stale clock', '75%', 'pair: failed (2)', 'baseline-id', 'cheating: skip', 'network', 'ERROR', `${pr}/checks`,
       'Tirion runs: 1', 'Tokens: 565', '$0.005271', 'Tokens: 150', '$0.025', 'tirion-failed']) expect(view).toContain(detail);
-    expect(view).not.toContain('raw-diagnostic');
+    expect(view).toContain('tirion-failed, exit 1: provider rejected request [REDACTED]');
+    expect(view).not.toMatch(/raw-diagnostic|hidden/);
   }
   expect(html()).toContain(`<a href="${pr}">`);
   expect(md()).toContain(`](${pr})`);
@@ -150,7 +152,61 @@ test('recovery timeline includes retries, infrastructure, rate limits, gate fail
   vi.stubEnv('GEMINI_API_KEY', '');
   await run();
   for (const line of ['Hours worked: 6.50', 'missing summary', 'process stopped', 'picked up again from step 3',
-    'iteration.retried', 'attempt 2/3', '1 failed', '429', '30000 ms', 'gate failed', 'diff rejected']) expect(md()).toContain(line);
+    '1 iteration repeated', 'attempt 2/3', '429', '30000 ms', 'gate failed', 'diff rejected']) expect(md()).toContain(line);
+  expect(md()).not.toMatch(/iteration\.retried|1 failed|iteration\.done/);
+  expect(md().indexOf('missing summary')).toBeLessThan(md().indexOf('process stopped'));
+});
+
+test('ordinary failures never enter the incident timeline, and overloads, fallbacks and pauses are grouped', () => {
+  const { ledger } = open();
+  const add = (agent: string, message: string) => ledger.observe({ agent, event: 'note', step: 'verify', data: { message } });
+  for (const phase of ['survey', 'solo', 'isolation', 'patrol', 'shuffled']) {
+    const work = ledger.beginIteration({ ...key, phase }, 'scout')!;
+    ledger.completeIteration(work.id, [{ testId: 'victim', outcome: 'error', durationMs: 1 }], { agent: 'scout' });
+  }
+  add('scout', 'victim: order-dependent, 1/4 failures; arbitrary tail');
+  add('verifier', 'fix: replay passed (3) in 10 ms');
+  add('fixer', 'Tirion branch attempt 1: completed, exit 0');
+  expect(problems(ledger.report.snapshot(nightId))).toEqual([]);
+  for (const i of [1, 2, 3]) {
+    add('detective', `gemini-3.8-flash attempt ${i} failed: HTTP 503 (provider overloaded)`);
+    add('detective', `switching to gemini-3.5-flash-lite (circuit open): test${i}`);
+    add('fixer', `Gemini quota pause ${i}/6 for branch: wait 59000 ms, 20 requests left`);
+    add('fixer', `Tirion quota resume ${i}/6 for branch after 59000 ms, 20 requests left`);
+  }
+  add('verifier', 'pre-existing on base: test_844 with seed 999');
+  add('verifier', 'branch: isolate rejected (200) in 9000 ms — isolate: isolation failed: victim');
+  add('verifier', 'branch: verify repair round 1');
+  add('verifier', 'branch abc: PR fork gate ERROR failed');
+  const incidents = problems(ledger.report.snapshot(nightId));
+  expect(incidents).toHaveLength(7);
+  for (const [i, fragment] of ['Gemini overloads (detective) (3)', 'detective fallbacks (3)', 'Gemini quota pauses (3)',
+    'pre-existing on base: test_844 with seed 999', 'isolate: isolation failed: victim', 'verify repair round 1', 'gate ERROR failed'].entries()) {
+    expect(incidents[i]).toContain(fragment);
+  }
+});
+
+test('late crashes, rejections and Tirion failures displace ordinary incidents while retaining chronological order', () => {
+  const { ledger } = open();
+  const add = (agent: string, message: string) => ledger.observe({ agent, event: 'note', step: 'verify', data: { message } });
+  for (let i = 1; i <= 30; i++) add('verifier', `pre-existing on base: test${i} with seed ${i}`);
+  add('nightjar', 'process stopped');
+  add('nightjar', 'picked up again from step 5 of 7');
+  add('verifier', 'branch: shuffled rejected (8) in 40 ms — shuffled: new failure: bad');
+  add('verifier', 'test: rejected: shuffled: new failure: bad');
+  add('fixer', 'Tirion branch attempt 1: tirion-failed, exit 1: bad argument');
+  const incidents = problems(ledger.report.snapshot(nightId));
+  expect(incidents).toHaveLength(26);
+  expect(incidents[21]).toContain('test22 with seed 22');
+  expect(incidents[22]).toMatch(/process stopped.*0 iterations repeated/);
+  expect(incidents[23]).toContain('shuffled: new failure: bad');
+  expect(incidents[24]).toContain('bad argument');
+  expect(incidents[25]).toBe('and 8 more in run.log');
+  for (let i = 1; i <= 28; i++) add('verifier', `diff rejected: unsafe-${i}`);
+  const crowded = problems(ledger.report.snapshot(nightId));
+  expect(crowded).toHaveLength(26);
+  expect(crowded.join('\n').match(/diff rejected:/g)).toHaveLength(28);
+  expect(crowded.at(-1)).toBe('and 30 more in run.log');
 });
 
 test('refuses model numbers, untrusted formatting and rate-limited replies; always falls back within the cap', async () => {

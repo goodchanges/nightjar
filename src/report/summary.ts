@@ -1,4 +1,3 @@
-import { readable, type LogEvent } from '../log/events.ts';
 import { boundedText } from '../log/redact.ts';
 import type { Finding, Snapshot } from '../state/report.ts';
 
@@ -45,50 +44,6 @@ export function evidence(row: Finding) {
   return [row.testId, before + interval, check ? rate(check.failures, runs) : 'not measured',
     runs && check ? percent(check.odds) : 'unknown', diagnosis(row), stages.join('; ') || '—',
     [row.status, row.decisionReason].filter(Boolean).join(': ')];
-}
-
-// Notes do not carry a severity. Omit known bookkeeping rather than assuming an unfamiliar note is harmless.
-function routine(message: string) {
-  return /^[a-z]+ (?:running|done)$/.test(message) || message === 'Discord report delivered'
-    || ['prompt chars:', 'briefed by ', 'repair group ', 'worktree ready:', 'polluter search for ']
-      .some(prefix => message.startsWith(prefix))
-    || /: (?:patched|merged|ready-for-human): |: completed, exit 0$/.test(message);
-}
-
-function relevant({ event, data, agent }: LogEvent): boolean {
-  switch (event) {
-    case 'subprocess': return data.exitCode !== 0;
-    case 'iteration.done': return Boolean(data.failed || data.error);
-    case 'iteration.started': return /attempt [2-9]/.test(String(data.label));
-    case 'budget.reserved': return Number(data.attempt) > 1;
-    case 'budget.done': case 'budget.reused': case 'shift.started': case 'shift.ended': return false;
-    case 'note': {
-      const message = String(data.message);
-      if (agent === 'verifier' && (message.includes(': estimated verification ') || /(?: passed \(\d+\)(?: in \d+ ms)?| gate OK)$/.test(message))) return false;
-      return !routine(message);
-    }
-    default: return true;
-  }
-}
-
-function incident(event: LogEvent) {
-  // readable omits subprocess output. Do not copy the Scout's polluter tail or Tirion's stderr cause.
-  let description = readable(event).slice(9).trimEnd();
-  if (event.agent === 'scout' && event.step === 'classify') description = description.split(';')[0]!;
-  if (event.agent === 'fixer') description = description.replace(/(, exit -?\d+):.*/, '$1');
-  const recovery = event.data.message === 'process stopped' ? ' (detected on restart; crash time unknown)' : '';
-  return `${event.ts} · #${event.seq} ${event.event} · ${description}${recovery}`;
-}
-
-export function problems(snapshot: Snapshot): string[] {
-  const incidents = snapshot.events.filter(relevant).map(incident);
-  for (const row of snapshot.findings) {
-    if (['rejected', 'needs-human'].includes(row.status)) {
-      incidents.push(`Decision · ${row.testId}: ${row.status} — ${row.decisionReason ?? 'reason not recorded'}`);
-    }
-  }
-  if (snapshot.discord === 'pending') incidents.push('Discord report delivery unconfirmed; not resending.');
-  return incidents;
 }
 
 function usage(label: string, counts: Snapshot['tirion']) {

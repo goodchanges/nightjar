@@ -82,9 +82,10 @@ export class VerificationStore {
     return { suite: times.suite ?? 0, solo: times.solo ?? test ?? 0, test: test ?? 0 };
   }
 
-  timing(branch: string, stage: Stage, start: number) {
+  timing(branch: string, stage: Stage, start: number, reason?: string) {
     const ms = Math.max(0, Date.now() - start);
-    const message = `${branch}: ${stage.name} ${stage.passed ? 'passed' : 'rejected'} (${stage.runs}) in ${ms} ms`;
+    const message = `${branch}: ${stage.name} ${stage.passed ? 'passed' : 'rejected'} (${stage.runs}) in ${ms} ms`
+      + (reason ? ` — ${reason}` : '');
     this.#log.transaction(emit => emit({ agent: 'verifier', step: 'verify', event: 'note', data: { message } }));
   }
 

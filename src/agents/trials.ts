@@ -221,7 +221,7 @@ function stageRunner(ctx: Context, branch: string, evidence: Evidence) {
     }
     entry.seeds = [...seeds.keys()].sort((a, b) => a - b).map(index => seeds.get(index)!);
     entry.passed = !evidence.reason;
-    scout.ledger.verification.timing(branch, entry, start);
+    scout.ledger.verification.timing(branch, entry, start, evidence.reason);
   };
 }
 

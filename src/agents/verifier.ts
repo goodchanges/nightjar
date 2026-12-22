@@ -51,7 +51,7 @@ async function verifyRound(group: Group, cursor: Cursor) {
   const start = Date.now();
   const commit = await checkedCommit(scout, tree, brief, cursor.parent, round, cursor.last);
   policy.passed = 'sha' in commit;
-  ledger.verification.timing(tree.branch, policy, start);
+  ledger.verification.timing(tree.branch, policy, start, 'reason' in commit ? commit.reason : undefined);
   if ('reason' in commit) {
     proof.reason = commit.reason;
     proof.rejection = { stage: policy.name, failingTestIds: members.map(row => row.testId),
