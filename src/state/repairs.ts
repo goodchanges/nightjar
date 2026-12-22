@@ -3,6 +3,7 @@ import type { RunLog } from '../log/runlog.ts';
 import type { Config } from '../config.ts';
 import { completedModel, detectiveFunded, overloadOnly, pauseFixer, resumeFixer, settleModel, type Grant, type Pause } from './budget.ts';
 import type { TirionResult } from '../tools/tirion.ts';
+import type { Target } from '../tools/pytest.ts';
 import { boundedText, localIdentity } from '../log/redact.ts';
 import type { Finding } from './scout.ts';
 import { assignGroups, groupKey } from './groups.ts';
@@ -24,7 +25,7 @@ export class Repairs {
     this.#log = log;
   }
 
-  group() { assignGroups(this.#db, this.#log); }
+  group(target: Target, allowProductEdits = false) { assignGroups(this.#db, this.#log, target, allowProductEdits); }
 
   members(id: string) { return this.#findings(`${groupKey}=?`, localIdentity(id)); }
 

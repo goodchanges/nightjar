@@ -1,6 +1,9 @@
 import type Database from 'better-sqlite3';
 import type { RunLog } from '../log/runlog.ts';
 import type { Finding } from './scout.ts';
+import { permittedFiles } from '../guardrails/diff-policy.ts';
+import { surveyedFile } from '../tools/evidence.ts';
+import type { Target } from '../tools/pytest.ts';
 
 export const groupKey = `coalesce(json_extract(notes, '$.groupId'), test_id)`;
 type Member = Pick<Finding, 'testId' | 'signatures' | 'commitSha'> & { polluter: string | null; groupId: string | null };
@@ -30,22 +33,26 @@ function components(rows: Member[]) {
 
 // Patrol may discover a sibling after publication. Recheck the existing patch, never buy another
 // diagnosis or open a second PR. Don't retroactively credit a merged or unsuccessful repair.
-function extendGroup(db: Database.Database, id: string, ids: string[]) {
+function extendGroup(db: Database.Database, id: string, ids: string[], target: Target, allowProductEdits: boolean) {
   const prior = db.prepare<[string], { status: string; branch: string | null; url: string | null; notes: string }>(
     `SELECT status, fix_branch AS branch, pr_url AS url, notes FROM flaky_tests WHERE test_id=?`).get(id)!;
   const { brief, briefModel } = JSON.parse(prior.notes);
-  const reusable = brief && prior.branch && ['ready-for-human', 'patched', 'gate-pending'].includes(prior.status);
-  if (!reusable) {
+  // Patrol skips Detective for an existing repair. Rebuild its member scope from the same pinned selection.
+  const files = ids.map(testId => surveyedFile(target, testId));
+  const reusable = Array.isArray(brief?.filesToTouch) && prior.branch && ['ready-for-human', 'patched', 'gate-pending'].includes(prior.status);
+  if (!reusable || !files.every(file => file !== undefined)) {
     db.prepare(`UPDATE flaky_tests SET status='needs-human', notes=json_set(notes, '$.decisionReason', 'prior group not reusable')
       WHERE ${groupKey}=? AND status='classified'`).run(id);
     return;
   }
+  const memberTestFiles = [...new Set(files)];
+  const filesToTouch = permittedFiles([...new Set<string>([...brief.filesToTouch, ...memberTestFiles])], allowProductEdits);
   db.prepare(`UPDATE flaky_tests SET status='patched', fix_branch=?, pr_url=?, gate_status=NULL,
     notes=json_patch(notes, ?) WHERE ${groupKey}=?`).run(prior.branch, prior.url,
-    JSON.stringify({ brief: { ...brief, testIds: ids }, briefModel, verification: null }), id);
+    JSON.stringify({ brief: { ...brief, testIds: ids, memberTestFiles, filesToTouch }, briefModel, verification: null }), id);
 }
 
-export function assignGroups(db: Database.Database, log: RunLog) {
+export function assignGroups(db: Database.Database, log: RunLog, target: Target, allowProductEdits: boolean) {
   const rows = db.prepare<[], Omit<Member, 'signatures'> & { signatures: string }>(`SELECT test_id AS testId, polluter,
     json_extract(notes, '$.groupId') AS groupId, json_extract(notes, '$.signatures') AS signatures,
     json_extract(notes, '$.commitSha') AS commitSha FROM flaky_tests WHERE kind!='infra' ORDER BY rowid`).all();
@@ -60,7 +67,7 @@ export function assignGroups(db: Database.Database, log: RunLog) {
       const id = previous.values().next().value ?? members[0]!.testId;
       const ids = members.map(row => row.testId);
       for (const item of added) save.run(id, item.testId);
-      if (previous.size === 1) extendGroup(db, id, ids);
+      if (previous.size === 1) extendGroup(db, id, ids, target, allowProductEdits);
       if (previous.size > 1) {
         db.prepare(`UPDATE flaky_tests SET status='needs-human', notes=json_set(notes,'$.decisionReason','ambiguous prior groups')
           WHERE ${groupKey}=? AND status='classified'`).run(id);

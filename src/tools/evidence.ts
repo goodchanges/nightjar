@@ -14,12 +14,17 @@ export function safeFile(path: string): boolean {
 }
 
 // Reportlog IDs are relative to pytest's rootdir, not necessarily the launch directory.
-function resolveTest(target: Target, id: string) {
+export function surveyedFile(target: Target, id: string): string | undefined {
   const suffix = id.split('::', 1)[0]!;
   const matches = target.files.map(name => relative(target.repo, join(target.cwd, name)))
     .filter(name => name === suffix || name.endsWith(`/${suffix}`));
   const file = matches[0];
-  if (matches.length !== 1 || !file || !safeFile(file) || !file.endsWith('.py')) throw new Error('Unknown test source');
+  if (matches.length === 1 && file && safeFile(file) && file.endsWith('.py')) return file;
+}
+
+function resolveTest(target: Target, id: string) {
+  const file = surveyedFile(target, id);
+  if (!file) throw new Error('Unknown test source');
   return file;
 }
 

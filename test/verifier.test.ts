@@ -68,7 +68,7 @@ async function setup(options: { single?: boolean; real?: boolean; rejectedDiff?:
   ledger.scout.record(finding);
   if (!options.single) ledger.scout.record({ ...finding, testId: sibling, failures: 1, ...wilson(1, 4), failingSeeds: [seeds[0]!],
     polluter: '', reason: 'fails when run alone: needs state that an earlier test sets up' });
-  ledger.repairs.group();
+  ledger.repairs.group(target);
   ledger.repairs.decide('detective', testId, { status: 'briefed', brief });
   const tirion = vi.spyOn(LocalSandbox.prototype, 'run').mockImplementation(async cmd => {
     const path = join(cmd.cwd!, file);
@@ -414,7 +414,7 @@ test.each([true, false])('a late sibling reuses the branch, checking previous fu
   ledger.effects.finish(key, pull);
   ledger.scout.record({ ...ctx.finding, testId: sibling, failures: 1, failingSeeds: [ctx.seeds[0]!],
     polluter: '', reason: 'fails when run alone' });
-  ledger.repairs.group();
+  ledger.repairs.group(ctx.target);
   await fix(ctx.scout, nightId);
   await ctx.verify();
   expect(ctx.tirion).toHaveBeenCalledOnce();
@@ -423,6 +423,24 @@ test.each([true, false])('a late sibling reuses the branch, checking previous fu
   expect(ctx.run).toHaveBeenCalledTimes(passes ? 9 : 6);
   expect(ctx.publish).toHaveBeenCalledTimes(passes ? 2 : 1);
 }, 15_000);
+
+test.each([true, false])('late cross-file members extend only a resolvable surveyed scope (selected=%s)', async selected => {
+  const ctx = await setup({ single: true });
+  await ctx.verify();
+  const { ledger } = ctx.scout;
+  const other = selected ? 'test_classification.py::test_prepare' : 'test_unknown.py::test_other';
+  ledger.scout.record({ ...ctx.finding, testId: other });
+  ledger.repairs.group(ctx.target);
+  if (selected) {
+    const files = [file, 'tests/unit/test_classification.py'];
+    const saved = ledger.repairs.patched()[0]!.brief;
+    expect(JSON.parse(saved)).toMatchObject({ testIds: [testId, other], memberTestFiles: files, filesToTouch: files });
+  } else {
+    expect(ledger.repairs.patched()).toEqual([]);
+    expect(ctx.rows().map(row => row.status)).toEqual(['ready-for-human', 'needs-human']);
+  }
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+});
 
 test('no new issues means no speculative Fixer work, even with autoMerge enabled', async () => {
   const ctx = await setup();

@@ -113,7 +113,7 @@ test('one Tirion prompt, budget reservation and worktree cover every group membe
   const { ledger, config } = night;
   const sibling = 'test_order.py::test_other';
   ledger.scout.record({ ...finding, testId: sibling });
-  ledger.repairs.group();
+  ledger.repairs.group(target);
   ledger.repairs.decide('detective', testId, { status: 'briefed', brief });
   const invoke = vi.spyOn(LocalSandbox.prototype, 'run').mockImplementation(async cmd => {
     const path = join(cmd.cwd!, file);

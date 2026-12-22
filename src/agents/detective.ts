@@ -228,7 +228,7 @@ async function investigatePass(night: Night, target: Target, stage: 'classified'
 }
 
 export async function investigate(night: Night, target: Target) {
-  night.ledger.repairs.group();
+  night.ledger.repairs.group(target, night.config.allowProductEdits);
   await investigatePass(night, target, 'classified');
   const { repairs } = night.ledger;
   const { signal } = target;
