@@ -49,7 +49,8 @@ test('a setup error in all five fresh processes needs earlier state; repeats dis
   for (const name of ['self_polluting', 'second_victim']) {
     expect(finding(name)).toMatchObject({ kind: 'order-dependent', polluter: id('prepare') });
   }
-  expect(JSON.parse(finding('self_polluting').notes).evidence).toContain('self-polluting: leaks state into its own reruns');
+  expect(JSON.parse(finding('self_polluting').notes).evidence).toContain('not rerunnable in one process on base: every fresh solo and repeat 1 passed; every later repeat failed');
+  expect(finding('self_polluting').notes).not.toContain('leaks state');
   expect(finding('second_victim').notes).not.toContain('self-polluting');
   expect(search).toHaveBeenCalledTimes(1);
   expect(search.mock.calls[0]![1]).toBe(id('second_victim'));
@@ -59,7 +60,7 @@ test('a setup error in all five fresh processes needs earlier state; repeats dis
     { iteration, test_id: id('prepare'), outcome: 'passed' },
     { iteration, test_id: id('self_polluting'), outcome: 'failed' },
   ]));
-  expect(mirror(root, 'run.log')).toContain('confirmed by direct pair run; self-polluting: leaks state into its own reruns');
+  expect(mirror(root, 'run.log')).toContain('confirmed by direct pair run; not rerunnable in one process on base');
   expect(mirror(root, 'run.log')).toContain(`solo run 3/5 of ${id('needs_setup')}: error`);
   const head = ledger.head;
   await classify(scout);

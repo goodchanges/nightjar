@@ -13,6 +13,7 @@ export type Sample = {
   id: number; testId: string; seed: number; outcome: TestResult['outcome']; errorSignature: string | null;
 };
 export const selfPollutionMarker = 'self-polluting: leaks state into its own reruns';
+export const unrepeatableMarker = 'not rerunnable in one process on base: every fresh solo and repeat 1 passed; every later repeat failed';
 
 export type Finding = {
   testId: string; commitSha: string; runs: number; failures: number; failingSeeds: number[];
@@ -72,8 +73,8 @@ export class ScoutStore {
   }
 
   outcomes(phase: 'solo' | 'isolation' | 'pair', commitSha: string, selector: string) {
-    return this.#db.prepare<[string, string, string], Pick<Sample, 'testId' | 'outcome' | 'errorSignature'>>(`
-      SELECT test_id AS testId, outcome, error_signature AS errorSignature FROM iterations JOIN test_results USING(iteration_id)
+    return this.#db.prepare<[string, string, string], Pick<Sample, 'testId' | 'outcome' | 'errorSignature'> & { iteration: number }>(`
+      SELECT test_id AS testId, outcome, error_signature AS errorSignature, iteration FROM iterations JOIN test_results USING(iteration_id)
       WHERE phase = ? AND commit_sha = ? AND test_selector = ? AND status = 'done' ORDER BY iteration, position`)
       .all(phase, localIdentity(commitSha), localIdentity(selector));
   }

@@ -125,7 +125,7 @@ test('same-commit mixed outcomes alone qualify; isolation, infra, signatures and
     { test_id: 'e', kind: 'infra' },
   ]);
   expect(JSON.parse(findings[1]!.notes)).toMatchObject({ signatures: ['ValueError'], commitSha: 'abc', ...wilson(1, 2),
-    evidence: ['self-polluting: leaks state into its own reruns', `search seed ${first.seed}: confirmed`] });
+    evidence: ['not rerunnable in one process on base: every fresh solo and repeat 1 passed; every later repeat failed', `search seed ${first.seed}: confirmed`] });
   expect(mirror(root, 'run.log')).toContain('no polluter found: timeout');
 }, 15_000);
 

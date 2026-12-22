@@ -61,7 +61,7 @@ export function buildPrompt(evidence: DetectiveInput, instructions: string, corr
   if (size(input) > available) compact(input, available);
   const prompt = JSON.stringify(input);
   if (prompt.length > available) return; // Never split an identifier, send malformed JSON or reserve a wasted turn.
-  const fields = ['finding', 'test', 'group', 'selfPollution', 'polluter', 'fixtures', 'tracebacks', 'gitLog', 'sonar'] as const;
+  const fields = ['finding', 'test', 'group', 'selfPollution', 'unrepeatable', 'polluter', 'fixtures', 'tracebacks', 'gitLog', 'sonar'] as const;
   const parts = fields.map(name => `${name}=${input[name] === undefined ? 0 : size(input[name])}`);
   if (correction) parts.push(`correction=${size(correction)}`);
   const perFixture = input.fixtures.map(({ source }, i) => `fixture${i + 1}=${size(source)}`);

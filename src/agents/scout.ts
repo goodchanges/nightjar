@@ -2,7 +2,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { LoadedConfig } from '../config.ts';
 import { pairRuns, soloRuns, type IterationKey } from '../state/iterations.ts';
 import type { Ledger } from '../state/ledger.ts';
-import { selfPollutionMarker, type Finding, type Sample } from '../state/scout.ts';
+import { selfPollutionMarker, unrepeatableMarker, type Finding, type Sample } from '../state/scout.ts';
+import { repeatedId } from '../tools/reportlog.ts';
 import { commitOf } from '../tools/git.ts';
 import { findPolluter, runPytest, type Mode, type Target } from '../tools/pytest.ts';
 
@@ -151,6 +152,17 @@ async function screen(scout: Scout, victim: Suspect): Promise<Diagnosis | Pendin
   return repeat(scout, victim);
 }
 
+/** Only completed Scout observations on the pinned base can change verification mode. */
+export function notRerunnable({ ledger, commitSha, config }: Scout, id: string) {
+  const n = config.isolationRepeats;
+  const solos = ledger.scout.outcomes('solo', commitSha, id);
+  if (n < 2 || solos.length !== soloRuns || !solos.every((row, i) =>
+    row.iteration === i + 1 && row.testId === id && row.outcome === 'passed')) return false;
+  const repeats = ledger.scout.outcomes('isolation', commitSha, id);
+  return repeats.length === n && !hasInfra(repeats) && repeats.every((row, i) =>
+    row.iteration === 1 && row.testId === repeatedId(id, i, n) && (i === 0 ? row.outcome === 'passed' : failed(row)));
+}
+
 async function repeat(scout: Scout, victim: Suspect): Promise<Diagnosis | Pending> {
   const { commitSha, ledger, config } = scout;
   const testId = victim.testId;
@@ -161,6 +173,7 @@ async function repeat(scout: Scout, victim: Suspect): Promise<Diagnosis | Pendin
   if (repeats.length !== config.isolationRepeats || repeats.some(item => item.outcome === 'skipped')) {
     return { kind: 'infra', reason: 'inconclusive isolation' };
   }
+  if (notRerunnable(scout, testId)) return { victim, evidence: [unrepeatableMarker] };
   const leaks = repeats[0]?.outcome === 'passed' && repeats.slice(1).some(failed);
   return { victim, evidence: leaks ? [selfPollutionMarker] : [] };
 }

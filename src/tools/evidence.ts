@@ -3,7 +3,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { boundedText, redact } from '../log/redact.ts';
-import { selfPollutionMarker, type Finding } from '../state/scout.ts';
+import { selfPollutionMarker, unrepeatableMarker, type Finding } from '../state/scout.ts';
 import { git } from './git.ts';
 import type { Target } from './pytest.ts';
 import { lookupReason, type Sonar, type SonarIssue, type SonarResult } from './sonar.ts';
@@ -58,8 +58,15 @@ export function excerpt(text: string, id: string, limit: number) {
   return `${start ? '…\n' : ''}${text.slice(start, start + limit).toWellFormed()}\n…`;
 }
 
+export function isolationAdvice(members: Finding[]) {
+  const ids = members.filter(row => row.evidence?.[0] === unrepeatableMarker).map(row => row.testId);
+  return ids.length ? `Not rerunnable in one process on the unpatched base: ${JSON.stringify(ids)}. `
+    + 'This is a separate property even without the flake. Fix the cause of the failing suite orders, not same-process repetition.' : '';
+}
+
 export type DetectiveInput = {
   selfPollution?: string;
+  unrepeatable?: string;
   group?: { testId: string; file: string; failures: number; runs: number; polluter?: string; source?: string }[];
   finding: Finding; test: { file: string; source: string }; fixtures: { file: string; source: string }[];
   polluter?: { file: string; source: string }; tracebacks: string[]; gitLog: string;
@@ -97,11 +104,12 @@ export async function collectEvidence(
     return { testId, file, failures, runs, ...(polluter && { polluter }),
       ...(file !== test && { source: excerpt(redact(sources.get(file)!), testId, 2000) }) };
   });
+  const unrepeatable = isolationAdvice(members);
   const leaking = members.filter(row => row.evidence?.[0] === selfPollutionMarker);
   const victims = leaking.map(row => row.testId).join(', ');
   const selfPollution = `Self-pollution in ${victims}: the first fresh run passes but later in-process repeats fail, so look for state to reset in setup or teardown, not just an earlier polluter.`;
   return {
-    ...(leaking.length && { selfPollution }),
+    ...(leaking.length && { selfPollution }), ...(unrepeatable && { unrepeatable }),
     ...(group.length > 1 && { group }), finding, test: { file: test, source: redact(sources.get(test)!) },
     fixtures: fixtures.flatMap(file => selected[file] ? [{ file, source: redact(selected[file]) }] : []),
     ...(polluter && { polluter: { file: polluter, source: excerpt(redact(sources.get(polluter)!), finding.polluter!, 8000) } }),

@@ -7,6 +7,7 @@ import { fixerPrompt } from '../src/agents/fixer.ts';
 import * as delays from '../src/agents/jitter.ts';
 import { collectEvidence, type DetectiveInput } from '../src/tools/evidence.ts';
 import { Sonar } from '../src/tools/sonar.ts';
+import { unrepeatableMarker } from '../src/state/scout.ts';
 import { Night } from '../src/night.ts';
 import { mirror, nightId, query } from './helpers.ts';
 import { brief, budgets, file, modelBrief, project, testId } from './repair-helpers.ts';
@@ -73,7 +74,8 @@ test('a shared polluter and a same-file signature form one durable transitive gr
   const other = 'test_classification.py::test_other';
   night.ledger.scout.record({ ...finding, testId: sibling, polluter: 'test_order.py::test_polluter',
     evidence: ['self-polluting: leaks state into its own reruns', 'unrelated search output'] });
-  night.ledger.scout.record({ ...finding, testId: other, signatures: ['ValueError'], polluter: 'test_order.py::test_polluter' });
+  night.ledger.scout.record({ ...finding, testId: other, signatures: ['ValueError'], polluter: 'test_order.py::test_polluter',
+    evidence: [unrepeatableMarker] });
   night.ledger.scout.record({ ...finding, testId: 'test_classification.py::test_unrelated', polluter: '' });
   vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
   send.mockResolvedValueOnce(reply(modelBrief)).mockResolvedValueOnce(reply(modelBrief));
@@ -85,6 +87,9 @@ test('a shared polluter and a same-file signature form one durable transitive gr
   expect(payload.group[2].source).toContain('test_prepare');
   expect(payload.selfPollution).toBe(`Self-pollution in ${sibling}: the first fresh run passes but later in-process repeats fail, so look for state to reset in setup or teardown, not just an earlier polluter.`);
   expect(payload.selfPollution).not.toContain('unrelated search output');
+  expect(payload.unrepeatable).toContain(`Not rerunnable in one process on the unpatched base: ["${other}"]`);
+  expect(payload.unrepeatable).toContain('Fix the cause of the failing suite orders');
+  expect(payload.unrepeatable).not.toMatch(/reset|leaks state/);
   await night.stop();
   const next = resume(root);
   await investigate(next, target);

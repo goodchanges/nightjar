@@ -3,6 +3,7 @@ import { existsSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { fix } from '../src/agents/fixer.ts';
+import { unrepeatableMarker } from '../src/state/scout.ts';
 import { mirror, nightId, query } from './helpers.ts';
 import { brief, file, project, testId } from './repair-helpers.ts';
 
@@ -112,7 +113,7 @@ test('one Tirion prompt, budget reservation and worktree cover every group membe
   const { night, finding, root, target, commitSha } = project();
   const { ledger, config } = night;
   const sibling = 'test_order.py::test_other';
-  ledger.scout.record({ ...finding, testId: sibling });
+  ledger.scout.record({ ...finding, testId: sibling, evidence: [unrepeatableMarker] });
   ledger.repairs.group(target);
   ledger.repairs.decide('detective', testId, { status: 'briefed', brief });
   const invoke = vi.spyOn(LocalSandbox.prototype, 'run').mockImplementation(async cmd => {
@@ -123,6 +124,8 @@ test('one Tirion prompt, budget reservation and worktree cover every group membe
   await fix({ ledger, config, target, commitSha }, nightId);
   expect(invoke).toHaveBeenCalledOnce();
   expect(invoke.mock.calls[0]![0].stdin).toContain(JSON.stringify([testId, sibling]));
+  expect(invoke.mock.calls[0]![0].stdin).toContain(`Not rerunnable in one process on the unpatched base: ["${sibling}"]`);
+  expect(invoke.mock.calls[0]![0].stdin).toContain('Fix the cause of the failing suite orders');
   expect(query(root, `SELECT status, count(DISTINCT fix_branch) AS branches FROM flaky_tests GROUP BY status`))
     .toEqual([{ status: 'patched', branches: 1 }]);
   expect(query(root, `SELECT kind FROM side_effects WHERE kind='model'`)).toHaveLength(1);
