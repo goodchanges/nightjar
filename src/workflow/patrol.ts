@@ -29,7 +29,10 @@ export function deadline(created: string, timeZone: string, end: string): number
 }
 
 async function onBase({ target, config }: Scout) {
-  const status = await git(target.repo, target.signal, ['status', '--porcelain=v1', '--branch', '-z']);
+  const status = await git(target.repo, target.signal, ['status', '--porcelain=v1', '--branch', '-z']).catch(error => {
+    if (!target.signal.aborted) target.log('patrol refused: cannot read Git status after three attempts');
+    throw error;
+  });
   const [header, ...changes] = status.split('\0');
   return header?.split('...', 1)[0] === `## ${config.baseBranch}` && !changes.some(Boolean);
 }

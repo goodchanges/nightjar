@@ -95,14 +95,15 @@ function setup(autoMerge = false) {
   const root = workspace({ autoMerge, forkRemote: 'fork', targetSonarProjectKey: 'goodchanges_trinity' });
   const config = loadConfig(join(root, 'nightjar.config.json'));
   const controller = new AbortController();
-  const target = targetFor(root, config, controller.signal, () => {});
+  const log = vi.fn();
+  const target = targetFor(root, config, controller.signal, log);
   // Rejected endpoints should not even need a database. Where effects are reached use real SQLite.
   let ledger: ReturnType<typeof writer> | undefined;
   const scout = { get ledger() { ledger ??= writer(root); return ledger; }, config, target, commitSha: '0'.repeat(40) };
   const server = new Server();
   exec.mockImplementation(server.transport.bind(server));
   const client = (oid = sha, name = branch) => new GitHub(scout, '/fixture', name, oid, title);
-  return { root, server, client, controller, config };
+  return { root, server, client, controller, config, log };
 }
 
 beforeEach(() => {
@@ -354,11 +355,12 @@ test.each(updates)('resumes pending %s from the remote postcondition, not anothe
 }, 30_000);
 
 test('does not duplicate an unconfirmed create; never invents a successful URL', async () => {
-  const { client, server } = setup();
+  const { client, server, log } = setup();
   server.fail = 'pr create';
   await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
   await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
   expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create']);
+  expect(log).toHaveBeenCalledExactlyOnceWith('GitHub transport: gh write unconfirmed; checking remote state');
   server.rows.push({ ...initial });
   expect(await client().publish('initial')).toEqual(pr);
 });
@@ -443,7 +445,7 @@ test.each([true, false])('startup retries transient gh errors only, with closed 
 });
 
 test('requires credentials, retries reads with backoff, hides raw errors and honors cancellation', async () => {
-  const { client, server, controller } = setup();
+  const { client, server, controller, log } = setup();
   vi.stubEnv('GH_TOKEN', '');
   vi.stubEnv('GITHUB_TOKEN', '');
   await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
@@ -451,6 +453,7 @@ test('requires credentials, retries reads with backoff, hides raw errors and hon
   server.fail = 'repo view';
   await expect(client().publish('initial')).rejects.toThrow(/^GitHub operation failed or unsafe$/);
   expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([250, 500]);
+  expect(log.mock.calls).toEqual([1, 2, 3].map(n => [`GitHub transport: gh lookup failed (attempt ${n}/3)`]));
   server.fail = '';
   server.after = command => { if (command === 'repo view') controller.abort(); };
   await expect(client().publish('initial')).rejects.toThrow(/abort/i);

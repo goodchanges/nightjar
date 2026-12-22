@@ -42,7 +42,14 @@ function suspects(samples: Iterable<Sample>) {
 }
 
 async function checkCommit({ target, commitSha }: Scout) {
-  if (await commitOf(target.repo, target.signal) !== commitSha) throw new Error('Target commit changed');
+  const current = await commitOf(target.repo, target.signal).catch(error => {
+    if (!target.signal.aborted) target.log('Scout could not read target commit after three Git attempts');
+    throw error;
+  });
+  if (current !== commitSha) {
+    target.log('Scout stopped: target commit changed');
+    throw new Error('Target commit changed');
+  }
 }
 
 async function iteration(scout: Scout, key: IterationKey, mode?: Mode) {

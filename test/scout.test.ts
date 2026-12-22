@@ -69,6 +69,15 @@ test('the infra cap survives interruption, keeps every attempt, and reports only
   expect(query(root, 'SELECT * FROM test_results')).toEqual([]);
 });
 
+test('an unavailable Git revision stops the survey with a safe failure record', async () => {
+  const scout = setup();
+  scout.config.surveyConcurrency = 1;
+  vi.mocked(commitOf).mockRejectedValue(new Error('Cannot read target commit'));
+  await expect(survey(scout)).rejects.toThrow('Cannot read target commit');
+  expect(scout.target.log).toHaveBeenCalledExactlyOnceWith('Scout could not read target commit after three Git attempts');
+  expect(runPytest).not.toHaveBeenCalled();
+});
+
 test('a changed commit stops all workers and cannot be committed as the old commit', async () => {
   const scout = setup();
   vi.mocked(commitOf).mockResolvedValue('different');

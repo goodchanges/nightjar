@@ -99,8 +99,10 @@ export function recoverGitHubHomes(root: string) {
 class Transport {
   readonly #home: string;
   readonly #signal: AbortSignal;
-  constructor(root: string, signal: AbortSignal) {
+  readonly #log: (message: string) => void;
+  constructor({ root, signal, log }: Scout['target']) {
     this.#signal = signal;
+    this.#log = log;
     const state = privateDirectory(join(root, 'state'));
     requireSafe(!state.includes(delimiter)); // Git interprets the ceiling as a path list.
     this.#home = mkdtempSync(join(state, `nightjar-gh-${process.pid}-`));
@@ -122,6 +124,11 @@ class Transport {
         child.stdin?.on('error', () => {}).end(input);
       });
       this.#signal.throwIfAborted();
+      if (result === undefined) {
+        // Do not log argv, environment, or either stream: any of them can contain credentials.
+        const action = write ? 'write unconfirmed; checking remote state' : `lookup failed (attempt ${i + 1}/3)`;
+        this.#log(`GitHub transport: ${program} ${action}`);
+      }
       // A write may have succeeded even on timeout. Only the remote postcondition can confirm it.
       if (write) return '';
       if (result !== undefined) return result;
@@ -203,11 +210,11 @@ export class GitHub {
   }
 
   async #run<T>(body: string, fn: (io: Transport, evidence: string) => Promise<T>) {
-    const { signal, root } = this.#scout.target;
+    const { signal } = this.#scout.target;
     signal.throwIfAborted();
     let io: Transport | undefined;
     try {
-      io = new Transport(root, signal);
+      io = new Transport(this.#scout.target);
       const evidence = text(redact(body));
       requireSafe(evidence && evidence.length < 60_000);
       requireSafe(this.#title && this.#title.length <= 255 && !/[\p{Cc}\u2028\u2029]/u.test(this.#title));

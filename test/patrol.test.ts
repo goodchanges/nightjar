@@ -99,6 +99,14 @@ test.each(['seed', 'pipeline'])('an interruption in the patrol %s resumes pendin
   expect(resumed.ledger.effects.get('patrol:1')).toBe(true);
 });
 
+test('exhausted Git reads during patrol are recorded before any pytest job', async () => {
+  const { shift, repo, run, log } = setup();
+  shift.target.repo = join(repo, 'missing');
+  await expect(patrol(shift)).rejects.toThrow('Git operation failed');
+  expect(log).toHaveBeenCalledWith('patrol refused: cannot read Git status after three attempts');
+  expect(run).not.toHaveBeenCalled();
+});
+
 test.each(['wrong branch', 'dirty'])('refuses a %s checkout, and never switches or changes it', async mode => {
   const { repo, run, log, git, shift } = setup();
   if (mode === 'dirty') writeFileSync(join(repo, 'local'), 'keep');
