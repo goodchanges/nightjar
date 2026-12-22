@@ -2,7 +2,8 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
-import { diagnose, fixBriefSchema, investigate } from '../src/agents/detective.ts';
+import { diagnose, fixBriefSchema, investigate, validatedBrief } from '../src/agents/detective.ts';
+import { fixerPrompt } from '../src/agents/fixer.ts';
 import * as delays from '../src/agents/jitter.ts';
 import { collectEvidence, type DetectiveInput } from '../src/tools/evidence.ts';
 import { Sonar } from '../src/tools/sonar.ts';
@@ -61,7 +62,7 @@ test('uses the surveyed commit, linked conftests, polluter, three distinct redac
   for (const fragment of ['test_victim', 'def test_prepare(', 'Introduce fixture',
     'avoid races', '"tracebacks":["a [REDACTED]","b","c"]']) expect(evidence).toContain(fragment);
   expect(evidence).not.toMatch(/private|dirty content/);
-  expect(JSON.parse(ledger.repairs.briefs()[0]!.brief)).toEqual({ ...brief, plannedFix: 'Restore [REDACTED]' });
+  expect(JSON.parse(ledger.repairs.briefs()[0]!.brief)).toEqual({ ...brief, memberTestFiles: [file], plannedFix: 'Restore [REDACTED]' });
   expect(mirror(root, 'run.jsonl')).not.toContain('private');
   expect(query(root, 'SELECT status FROM flaky_tests')).toEqual([{ status: 'briefed' }]);
 });
@@ -91,7 +92,15 @@ test('a shared polluter and a same-file signature form one durable transitive gr
   expect(next.ledger.repairs.members(testId).map(row => row.testId)).toEqual(ids);
   const briefs = next.ledger.repairs.briefs();
   expect(briefs).toHaveLength(2);
-  expect(JSON.parse(briefs[0]!.brief)).toEqual({ ...brief, testIds: ids });
+  const files = [file, 'tests/unit/test_classification.py'];
+  expect(JSON.parse(briefs[0]!.brief)).toEqual({ ...brief, testIds: ids, filesToTouch: files, memberTestFiles: files });
+  const stored = validatedBrief(briefs[0]!.brief, ids)!;
+  const prompt = fixerPrompt(stored, 'test_fork', 'main', false);
+  expect(prompt).toContain(`Surveyed member test files: ${JSON.stringify(files)}`);
+  for (const text of [requests()[0].messages[0].content, prompt]) {
+    expect(text).toContain('any test order and when each file runs alone');
+  }
+  expect(requests()[0].response_format.json_schema.schema.properties).not.toHaveProperty('memberTestFiles');
 });
 
 test('does not invent unavailable issue results or read an unselected path', async () => {

@@ -26,6 +26,8 @@ export function fixerPrompt(brief: FixBrief, project: string, branch: string, re
     'issueStatuses=["OPEN"]. Introduce no new issues. Do not change issue or hotspot status or scanner settings.',
     'Do not skip, skipif, xfail, mark flaky, retry, rerun, delete tests or loosen assertions. Do not just increase waits.',
     'Edit only the files in filesToTouch. A change to any other file is rejected automatically.',
+    `Surveyed member test files: ${JSON.stringify(brief.memberTestFiles ?? brief.filesToTouch)}.`,
+    'The fix must hold in any test order and when each file runs alone.',
     'Apply one repair for all tests in this brief. Edit this worktree only. Do not commit, push, or open a PR.',
     retry ? 'Inspect existing changes before continuing. Preserve completed work; do not repeat edits from the disconnected turn.' : '',
     JSON.stringify(brief),
