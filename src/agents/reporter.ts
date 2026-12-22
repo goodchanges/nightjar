@@ -87,8 +87,8 @@ async function introduction(night: Night, signal: AbortSignal): Promise<string> 
 export function renderReport(night: Night, nightId: string) {
   const store = night.ledger.report;
   const snapshot = store.snapshot(nightId);
-  const { markdown, html } = pages(snapshot, greeting(store.greeting()) ?? fallback);
-  store.write(markdown, html);
+  const { markdown, html, failures } = pages(snapshot, greeting(store.greeting()) ?? fallback);
+  store.write(markdown, html, failures);
   return { snapshot, markdown };
 }
 

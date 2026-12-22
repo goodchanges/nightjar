@@ -66,8 +66,6 @@ function page(snapshot: Snapshot, intro: string, html: boolean): string {
     return `${action}: ${link(subject, prUrl(finding))} — ${text(finding.decisionReason ?? finding.status)}`;
   });
   const findings = [row(columns, 'th'), html ? '</thead><tbody>' : row(columns.map(() => '---')), ...table].join('\n');
-  const inconclusive = snapshot.events.filter(event => event.agent === 'verifier' && event.event === 'note'
-    && String(event.data.message).startsWith('inconclusive: '));
   const body = [
     html ? `<h1>${heading}</h1>` : `# ${heading}`, text(snapshot.nightId), paragraph(intro),
     section('Flake forecast'), paragraph(forecast(snapshot.findings)), paragraph(caveat),
@@ -75,9 +73,7 @@ function page(snapshot: Snapshot, intro: string, html: boolean): string {
     html ? `<div><table><thead>${findings}</tbody></table></div>` : findings, paragraph(odds),
     section('Shift ledger'), list(accounting(snapshot).map(text)),
     section('What went wrong'), list(problems(snapshot).map(text)),
-    section('Verification failures'), ...inconclusive.map(event => text(String(event.data.message))),
-    ...snapshot.diagnostics.map(detail => failureBlock(detail, html)),
-    ...(snapshot.diagnostics.length ? [] : ['None recorded.']),
+    link('Verification details and tracebacks', 'verification-failures.md'),
   ].join('\n\n');
   if (!html) return body + '\n';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -87,5 +83,10 @@ function page(snapshot: Snapshot, intro: string, html: boolean): string {
 }
 
 export function pages(snapshot: Snapshot, intro: string) {
-  return { markdown: page(snapshot, intro, false), html: page(snapshot, intro, true) };
+  const inconclusive = snapshot.events.filter(event => event.agent === 'verifier' && event.event === 'note'
+    && String(event.data.message).startsWith('inconclusive: '));
+  const failures = ['# Verification failures', code(snapshot.nightId),
+    ...inconclusive.map(event => code(String(event.data.message))),
+    ...(snapshot.diagnostics.length ? snapshot.diagnostics.map(failureBlock) : ['None recorded.'])].join('\n\n') + '\n';
+  return { markdown: page(snapshot, intro, false), html: page(snapshot, intro, true), failures };
 }

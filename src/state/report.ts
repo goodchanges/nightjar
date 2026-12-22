@@ -151,8 +151,8 @@ export class ReportStore {
       diagnostics: this.#diagnostics() };
   }
 
-  write(markdown: string, html: string): void {
-    this.#log.writeReport(markdown, html);
+  write(markdown: string, html: string, failures: string): void {
+    this.#log.writeReport(markdown, html, failures);
   }
 
   // A kill after claiming may have delivered the message. Never repeat a pending POST on resume.

@@ -110,7 +110,7 @@ test('escapes table separators, HTML, control characters, inline links, and cred
   await run();
   expect(send).not.toHaveBeenCalled();
   for (const view of [md(), html()]) {
-    expect(view).not.toMatch(/\n## forged|<script>|javascript:|local-secret-value|hidden|untrusted-query-value|private-|href=/);
+    expect(view.replace('href="verification-failures.md"', '')).not.toMatch(/\n## forged|<script>|javascript:|local-secret-value|hidden|untrusted-query-value|private-|href=/);
     expect(view).toContain('tirion exited 1');
     expect(view).toContain('not measured');
     expect(view).toContain('Cost: unknown');
@@ -119,18 +119,21 @@ test('escapes table separators, HTML, control characters, inline links, and cred
   expect(html()).toContain('&lt;script&gt;');
 });
 
-test('malicious pytest text stays inside an inert block in both reports', async () => {
-  const { ledger, run, md, html } = open();
+test('both reports link only to the local evidence file where malicious pytest text stays inert', async () => {
+  const { root, ledger, run, md, html } = open();
   vi.stubEnv('GEMINI_API_KEY', '');
   const work = ledger.beginIteration({ ...key, phase: 'replay' }, 'verifier')!;
   ledger.verification.record(work.id, { infra: 'interrupted' }, { failures: [
     { testId: 'test_case', outcome: 'error', traceback: '```\n## forged\n</pre><script>alert(1)</script>\n```' },
   ], summary: 'pytest interrupted' });
   await run();
-  expect(md()).toContain('\n    ## forged\n');
-  expect(md()).not.toContain('\n## forged');
-  expect(html()).toContain('&lt;/pre&gt;&lt;script&gt;');
-  expect(html()).not.toContain('<script>');
+  const evidence = mirror(root, 'verification-failures.md');
+  expect(evidence).toContain('\n    ## forged\n    </pre><script>alert(1)</script>');
+  expect(evidence).not.toContain('\n## forged');
+  expect(md()).toContain('](verification-failures.md)');
+  expect(html()).toContain('href="verification-failures.md"');
+  for (const view of [md(), html()]) expect(view).not.toMatch(/Verification failures|forged|<script>|alert\(1\)|pytest interrupted/);
+  expect(verifyLog(join(root, 'runs', nightId))).toMatchObject({ ok: true, head: ledger.head });
 });
 
 test('recovery timeline includes retries, infrastructure, rate limits, gate failures and elapsed hours', async () => {
@@ -257,6 +260,7 @@ test('files precede Discord, even with witnesses off; retries only explicit thro
   finding(root, 'private-id @everyone token=sensitive', 'ready-for-human', notes, pr);
   const atPost: string[] = [];
   send.mockImplementationOnce(async () => {
+    expect(mirror(root, 'verification-failures.md')).toContain('None recorded.');
     atPost.push(md(), html());
     return new Response(null, { status: 429 });
   }).mockResolvedValueOnce(new Response(null, { status: 204 }));

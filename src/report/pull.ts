@@ -72,6 +72,6 @@ export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, g
     '', '### Other failures observed on the base (not caused by this patch)',
     ...baseline.map(id => `- ${inline(id)}`), ...(baseline.length ? [] : ['None.']),
     '', '### Verification failures (including earlier attempts)', '',
-    ...(history?.failures.length ? history.failures.flatMap(detail => [failureBlock(detail, false), '']) : ['None']),
+    ...(history?.failures.length ? history.failures.flatMap(detail => [failureBlock(detail), '']) : ['None']),
   ]);
 }

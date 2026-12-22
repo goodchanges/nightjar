@@ -41,7 +41,7 @@ export function postReport(webhook: string, snapshot: Snapshot, markdown: string
   const ready = new Set(snapshot.findings.filter(test => test.status === 'ready-for-human' && test.pr).map(test => test.pr));
   const content = ['Nightjar morning report', `Flake forecast: ${forecast(snapshot.findings)}`,
     `Needs you: ${ready.size} PRs to review · Tirion runs: ${snapshot.tirion.runs}`,
-    'See morning-report.md for evidence, failures and recovery.'].join('\n');
+    'See morning-report.md for evidence and recovery. Tracebacks are in the local verification-failures.md.'].join('\n');
   const body = new FormData();
   body.set('payload_json', JSON.stringify({ content: redact(content), allowed_mentions: { parse: [] } }));
   body.set('files[0]', new Blob([redact(markdown)], { type: 'text/markdown' }), 'morning-report.md');

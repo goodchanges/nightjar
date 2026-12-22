@@ -101,8 +101,9 @@ export class RunLog {
   }
 
   /** Derived views are replaceable on resume; they are never inputs to the evidence chain. */
-  writeReport(markdown: string, html: string): void {
+  writeReport(markdown: string, html: string, failures: string): void {
     const dir = dirname(this.#jsonl);
+    atomicWrite(join(dir, 'verification-failures.md'), failures);
     atomicWrite(join(dir, 'morning-report.md'), markdown);
     atomicWrite(join(dir, 'morning-report.html'), html);
   }

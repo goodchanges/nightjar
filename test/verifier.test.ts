@@ -508,8 +508,12 @@ test('self-pollution: 199/200 failures give the same useful evidence to repair, 
   const pattern = 'repeat 1 passed, repeats 2-200 failed (199/200); the test leaks state into its own reruns; reset that state in setup or teardown';
   expect(output).toBe([...[2, 3, 4].map(i => `${testId}[${i}-200] — failed\nassert previous is None\nE shared state\n[REDACTED]`), pattern, message].join('\n'));
   const { ledger } = ctx.scout;
-  const { markdown, html } = pages(ledger.report.snapshot(nightId), 'Good morning. Coffee. Birds.');
-  for (const page of [ctx.publish.mock.calls[0]![0], ctx.conclude.mock.calls[0]![1], markdown, html]) {
+  const { markdown, html, failures } = pages(ledger.report.snapshot(nightId), 'Good morning. Coffee. Birds.');
+  for (const view of [markdown, html]) {
+    expect(view).toContain('verification-failures.md');
+    expect(view).not.toMatch(/assert previous is None|private|synthetic-only|\[5-200\]/);
+  }
+  for (const page of [ctx.publish.mock.calls[0]![0], ctx.conclude.mock.calls[0]![1], failures]) {
     expect(page.replaceAll('\n    ', '\n')).toContain(output);
     expect(page).not.toMatch(/private|synthetic-only|\[5-200\]/);
   }
@@ -534,18 +538,21 @@ test.each(['pre-existing', 'inconclusive'])('a %s bystander gets evidence but no
     expect(page).not.toMatch(/Assertion failure in|base-check|synthetic-only|private/);
   }
   const snapshot = ctx.scout.ledger.report.snapshot(nightId);
-  const { html, markdown } = pages(snapshot, 'Good morning. Coffee. Birds.');
+  const { html, markdown, failures } = pages(snapshot, 'Good morning. Coffee. Birds.');
   for (const view of [html, markdown]) {
-    expect(view).toContain(`Assertion failure in ${prepare}`);
-    expect(view).toContain(decision);
-    expect(view).not.toMatch(/private|synthetic-only/);
+    expect(view).toContain('verification-failures.md');
+    expect(view).not.toMatch(/Assertion failure in|private|synthetic-only/);
   }
+  expect(failures).toContain(`Assertion failure in ${prepare}`);
+  expect(failures).not.toMatch(/private|synthetic-only/);
   if (decision === 'pre-existing') {
     expect(snapshot.findings).toContainEqual(expect.objectContaining({ testId: prepare, status: 'awaiting patrol', runs: 3, failures: 1 }));
     expect(body).toContain(`- \`${prepare}\``);
     expect(body).not.toContain('pre-existing on base:');
-    expect(markdown).toContain('base-check');
+    expect(failures).toContain('base-check');
+    for (const view of [html, markdown]) expect(view).toContain('pre-existing');
   } else {
+    expect(failures).toContain('inconclusive');
     expect(body).toContain(`inconclusive with seed ${ctx.seeds[0]}`);
     expect(snapshot.findings.map(row => row.testId)).not.toContain(prepare);
     expect(body).toContain('0/9');
