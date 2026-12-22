@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { diagnose, fixBriefSchema, investigate } from '../src/agents/detective.ts';
+import * as delays from '../src/agents/jitter.ts';
 import { collectEvidence, type DetectiveInput } from '../src/tools/evidence.ts';
 import { Sonar } from '../src/tools/sonar.ts';
 import { Night } from '../src/night.ts';
@@ -171,7 +172,7 @@ test('schema retry includes only known field names, never invalid values or extr
 
 test('a 429 without a hint backs off as overload, and a settled result is replayed without a request', async () => {
   const { run, root } = setup();
-  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  vi.spyOn(delays, 'jitter').mockImplementation(window => window / 2);
   send.mockImplementationOnce(async () => new Response(null, { status: 429 })).mockResolvedValueOnce(reply(modelBrief));
   const decision = await run();
   expect(decision).toEqual({ status: 'briefed', brief });
@@ -189,7 +190,7 @@ function resume(root: string) {
 
 test('two 503s back off with jitter, then one strict Flash Lite brief replays on restart without a charge', async () => {
   const { run, night, root, input } = setup();
-  vi.spyOn(Math, 'random').mockReturnValue(0.5);
+  vi.spyOn(delays, 'jitter').mockImplementation(window => window / 2);
   send.mockResolvedValueOnce(new Response(null, { status: 503 }))
     .mockResolvedValueOnce(new Response(null, { status: 503 })).mockResolvedValueOnce(reply(modelBrief));
   const decision = await run();
@@ -224,9 +225,26 @@ test('two 503s back off with jitter, then one strict Flash Lite brief replays on
   expect(print).toHaveBeenCalledWith(expect.stringContaining(`\`${testId}\` — \`${lite}\``));
 });
 
+test.each([
+  { failure: 'overload', min: [30_000, 120_000, 120_000], max: [32_999, 131_999, 131_999] },
+  { failure: 'invalid', min: [100, 200, 400], max: [199, 399, 799] },
+  { failure: 'server', min: [1000, 2000, 4000], max: [1999, 3999, 7999] },
+])('the $failure retry window includes its first and last whole millisecond', async ({ failure, min, max }) => {
+  const random = vi.spyOn(delays, 'jitter');
+  for (const bounds of [min, max]) {
+    const { run } = setup();
+    vi.mocked(sleep).mockClear();
+    random.mockImplementation(window => bounds === min ? 0 : window - 1);
+    send.mockImplementation(async () => failure === 'invalid' ? reply('{')
+      : new Response(null, { status: failure === 'overload' ? 503 : 500 }));
+    expect(await run()).toMatchObject({ status: 'needs-human' });
+    expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual(bounds);
+  }
+});
+
 test('a second Lite grant succeeds after three overloads, with no extra requests on either route', async () => {
   const { run } = setup();
-  vi.spyOn(Math, 'random').mockReturnValue(0);
+  vi.spyOn(delays, 'jitter').mockReturnValue(0);
   for (let i = 0; i < 3; i++) send.mockResolvedValueOnce(new Response(null, { status: 503 }));
   send.mockResolvedValueOnce(reply(modelBrief));
   expect(await run()).toEqual({ status: 'briefed', brief });
@@ -294,7 +312,7 @@ test('aborting overload backoff does not charge a retry or send another request'
 test('two direct Lite failures are terminal for the first pass even if Flash returns on restart', async () => {
   const { run, night, input, root } = setup();
   night.config.budgets.pools[flash] = 0;
-  vi.spyOn(Math, 'random').mockReturnValue(0);
+  vi.spyOn(delays, 'jitter').mockReturnValue(0);
   send.mockImplementation(async () => new Response(null, { status: 503 }));
   expect(await run()).toEqual({ status: 'needs-human', reason: 'HTTP 503' });
   await night.stop();

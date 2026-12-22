@@ -6,6 +6,7 @@ import {
 import { z } from 'zod';
 import { flash, lite } from '../config.ts';
 import { attemptLimit, ProviderOverload, type Grant, type ModelOutcome } from '../state/budget.ts';
+import { jitter } from './jitter.ts';
 import { buildPrompt } from './prompt.ts';
 import type { Night } from '../night.ts';
 import { collectEvidence, safeFile, type DetectiveInput } from '../tools/evidence.ts';
@@ -111,9 +112,12 @@ function failure(error: unknown, attempt: number): Failure {
   if (error instanceof ProviderOverload) {
     if (error.retryAfterMs !== undefined) return { reason: error.message, delay: Math.min(error.retryAfterMs, 300_000) };
     const base = attempt === 1 ? 30_000 : 120_000;
-    return { reason: error.message, delay: base + Math.floor(Math.random() * base / 10) };
+    return { reason: error.message, delay: base + jitter(base / 10) };
   }
-  const backoff = (base: number) => base * 2 ** (attempt - 1) * (1 + Math.random());
+  const backoff = (base: number) => {
+    const delay = base * 2 ** (attempt - 1);
+    return delay + jitter(delay);
+  };
   if (error instanceof InvalidBrief || (error instanceof Error && error.name === 'OmegaRunLimitExceededError')) {
     const detail = error instanceof InvalidBrief ? error.message : 'invalid JSON';
     return { reason: `invalid-brief: ${detail}`, delay: backoff(100),

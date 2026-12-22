@@ -10,6 +10,7 @@ import type { Rejection } from '../state/verification.ts';
 import { git } from '../tools/git.ts';
 import { runTirion, tirionResult, type TirionResult } from '../tools/tirion.ts';
 import { validatedBrief, type FixBrief } from './detective.ts';
+import { jitter } from './jitter.ts';
 import type { Scout } from './scout.ts';
 
 function slug(id: string) {
@@ -87,8 +88,7 @@ function quotaPause(grant: Grant, run: TirionResult): Pause | string {
   if (result.model_steps === undefined) return 'Gemini per-minute quota: missing request count';
   const remaining = grant.maxModelRequests - Math.max(1, result.model_steps);
   if (remaining <= 0) return 'Gemini per-minute quota: request cap reached';
-  const jitter = 1 + Math.floor(Math.random() * Math.max(1, quota.delayMs / 10));
-  const waitMs = Math.min(120_000, quota.delayMs + jitter);
+  const waitMs = Math.min(120_000, quota.delayMs + 1 + jitter(quota.delayMs / 10));
   return { sessionId, count, remaining, waitMs, resumeAt: Date.now() + waitMs };
 }
 

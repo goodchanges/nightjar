@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { fix } from '../src/agents/fixer.ts';
+import * as delays from '../src/agents/jitter.ts';
 import { Night } from '../src/night.ts';
 import { tirionResult } from '../src/tools/tirion.ts';
 import { mirror, nightId, query } from './helpers.ts';
@@ -116,6 +117,16 @@ test('a restart waits only the unexpired delay and preserves the session, pause 
   expect(charges()).toEqual([{ status: 'done', requests: 40, pauses: 2 }]);
   expect(mirror(root, 'run.log').match(/quota (?:pause|resume)/g)).toHaveLength(4);
   expect(mirror(root, 'run.log')).not.toContain('remains charged');
+});
+
+test('quota waits add at least 1 ms, include the 10% upper edge and cap the combined delay at 120 seconds', async () => {
+  const { run } = setup();
+  const jitter = vi.spyOn(delays, 'jitter').mockReturnValueOnce(0).mockImplementation(window => window - 1);
+  vi.spyOn(LocalSandbox.prototype, 'run').mockResolvedValueOnce(failed()).mockResolvedValueOnce(failed())
+    .mockResolvedValueOnce(failed(message.replace('59.7s', '119s'))).mockResolvedValueOnce(failed('unrelated failure'));
+  await run();
+  expect(jitter.mock.calls).toEqual([[5970], [5970], [11_900]]);
+  expect(vi.mocked(sleep).mock.calls.map(call => call[0])).toEqual([59_701, 65_670, 120_000]);
 });
 
 test('the seventh per-minute error ends the turn instead of buying a fresh allowance', async () => {
