@@ -4,6 +4,7 @@ import { redact } from '../log/redact.ts';
 import type { Finding } from '../state/scout.ts';
 import type { Evidence } from '../state/verification.ts';
 import { failureBlock } from './failures.ts';
+import { freshCheck } from './summary.ts';
 import { oddsExplanation, shortOdds, survival } from './survival.ts';
 
 function plain(value: string) {
@@ -62,7 +63,8 @@ export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, g
     '## Nightjar verification', '', `Commit: ${inline(proof.sha ?? 'not committed')}`,
     `Tirion session: ${inline(proof.session ?? 'unknown')}`, `SonarQube PR gate: ${inline(gate)}`,
     '', `Detective hypothesis (${brief.rootCause}): ${hypothesis(brief.hypothesis)}`, '',
-    '### Stages', ...stages, ...(proof.reason ? [`- Rejected: ${inline(proof.reason)}`] : []), '',
+    '### Stages', ...stages, ...(proof.reason ? [`- Rejected: ${inline(proof.reason)}`] : []),
+    ...proof.counts.flatMap(({ testId, freshInstead }) => freshInstead === undefined ? [] : [`- ${inline(testId)}: ${freshCheck(freshInstead)}`]), '',
     '| Test | Failures before | Failures after | Survival odds | Original failing seeds |',
     '|---|---:|---:|---:|---|', ...rows, '',
     oddsExplanation, example,

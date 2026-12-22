@@ -79,11 +79,18 @@ function checked(row: Finding) {
   return check ? check.passes + check.failures : 0;
 }
 
+export function freshCheck(runs: number) {
+  const checked = runs ? `checked in ${runs} fresh ${runs === 1 ? 'process' : 'processes'} instead` : 'no fresh checks completed';
+  return `Could not run twice in one process on the unpatched base; ${checked}.`;
+}
+
 export function memberDetail(row: Finding) {
   const { lower95, upper95 } = row;
   const interval = lower95 === undefined || upper95 === undefined ? '' : ` · Wilson 95%: ${percent(lower95)}–${percent(upper95)}`;
   const after = rate(row.verification?.failures ?? 0, checked(row));
-  return `${row.testId} — before ${rate(row.failures, row.runs)}${interval}; after ${after}; ${shortOdds(lower95, checked(row))}`;
+  const fresh = row.verification?.freshInstead;
+  return `${row.testId} — before ${rate(row.failures, row.runs)}${interval}; after ${after}; ${shortOdds(lower95, checked(row))}`
+    + (fresh === undefined ? '' : ` · ${freshCheck(fresh)}`);
 }
 
 function verification(row: Finding) {

@@ -1,7 +1,8 @@
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, test, vi } from 'vitest';
-import { classify, survey } from '../src/agents/scout.ts';
+import { classify, survey, type Scout } from '../src/agents/scout.ts';
+import { initialEvidence, trials } from '../src/agents/trials.ts';
 import * as pytest from '../src/tools/pytest.ts';
 import { mirror, query, workspace, writer } from './helpers.ts';
 import { fixture } from './pytest-helpers.ts';
@@ -19,6 +20,34 @@ function project(file: string, surveyIterations: number) {
   const target = pytest.targetFor(root, config, new AbortController().signal, vi.fn());
   const ledger = writer(root);
   return { root, ledger, config, target, commitSha: 'test' };
+}
+
+async function checkOrderFix(scout: Scout, id: string) {
+  const members = scout.ledger.repairs.members(id);
+  const tree = { cwd: join(scout.target.root, 'patch'), branch: 'nightjar/fix-order' };
+  cpSync(scout.target.repo, tree.cwd, { recursive: true });
+  const file = join(tree.cwd, 'tests/unit/test_classification.py');
+  const source = readFileSync(file, 'utf8');
+  scout.config.verifyUnrepeatableFreshRuns = 3;
+  scout.config.verifyShuffledSuites = 2;
+  const wrong = initialEvidence(members);
+  writeFileSync(file, source.replace('prepared = True', 'prepared = bool(1)'));
+  await trials(scout, tree, 'wrong', members, wrong);
+  expect(wrong.reason).toContain(`replay: failed: ${id}`);
+  expect(wrong.stages.map(stage => stage.name)).toEqual(['replay']);
+  expect(wrong.counts[0]!.freshInstead).toBe(0);
+
+  // Restore the polluter's state after its test. The victim still cannot run twice in one interpreter.
+  writeFileSync(file, source.replace('def test_prepare():\n    global prepared\n    prepared = True',
+    "def test_prepare(monkeypatch):\n    monkeypatch.setitem(globals(), 'prepared', True)"));
+  const fixed = initialEvidence(members);
+  await trials(scout, tree, 'fixed', members, fixed);
+  expect(fixed.reason).toBeUndefined();
+  const replay = members[0]!.failingSeeds.length + 1; // Includes the direct pair.
+  expect(fixed.stages.map(stage => [stage.name, stage.runs, stage.passed])).toEqual([
+    ['replay', replay, true], ['isolate', 3, true], ['shuffled', 2, true],
+  ]);
+  expect(fixed.counts[0]).toMatchObject({ passes: replay + 5, failures: 0, freshInstead: 3 });
 }
 
 test('a setup error in all five fresh processes needs earlier state; repeats distinguish self and external pollution', async () => {
@@ -65,6 +94,7 @@ test('a setup error in all five fresh processes needs earlier state; repeats dis
   const head = ledger.head;
   await classify(scout);
   expect(ledger.head).toEqual(head);
+  await checkOrderFix(scout, id('self_polluting'));
 }, 90_000);
 
 test('mixed outcomes across five fresh processes are intrinsic, with no repeat or bisection', async () => {

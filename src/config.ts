@@ -35,6 +35,7 @@ export const configSchema = z.strictObject({
   isolationRepeats: positive.default(50),
   verifyRepeats: positive.default(200),
   verifyFreshRuns: positive.default(20),
+  verifyUnrepeatableFreshRuns: positive.default(60),
   verifyShuffledSuites: positive.default(20),
   shiftEnd: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/).nullable().default('07:00'),
   timezone: text.refine(validTimezone),

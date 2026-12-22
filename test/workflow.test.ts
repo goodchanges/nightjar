@@ -181,6 +181,9 @@ test('refuses a changed plan and wrong-night checkpoint, never reports a survey 
   expect(await cli('start', nightId)).toBe(1);
   expect(await cli('status', nightId)).toBe(0);
   expect(print).toHaveBeenLastCalledWith(expect.stringContaining('0/2 done, 0 in flight, 2 infra'));
+  writeFileSync(join(root, 'nightjar.config.json'), JSON.stringify({ ...config, verifyUnrepeatableFreshRuns: 61 }));
+  expect(await cli('resume', nightId)).toBe(1);
+  expect(print).toHaveBeenLastCalledWith('Night plan changed');
   writeFileSync(join(root, 'nightjar.config.json'), JSON.stringify({ ...config, targetTestPaths: ['other.py'] }));
   expect(await cli('resume', nightId)).toBe(1);
   expect(print).toHaveBeenLastCalledWith('Night plan changed');

@@ -20,7 +20,7 @@ const details = z.object({
   briefModel: z.string().nullish(), decisionReason: z.string().optional(), reason: z.string().optional(),
   lower95: probability.optional(), upper95: probability.optional(),
   verification: z.object({
-    passes: count, failures: count, odds: probability,
+    passes: count, failures: count, odds: probability, freshInstead: count.optional(),
     stages: z.array(z.object({ name: z.string(), passed: z.boolean(), runs: count })), baseline: z.array(z.string()),
   }).nullish(),
 });

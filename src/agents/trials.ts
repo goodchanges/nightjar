@@ -7,7 +7,7 @@ import { repeatedId } from '../tools/reportlog.ts';
 import { diagnosticText, failed } from '../tools/diagnostics.ts';
 import { compare, execute, sameOrder, type Context } from './attribution.ts';
 import { boundedText } from '../log/redact.ts';
-import type { Scout } from './scout.ts';
+import { notRerunnable, type Scout } from './scout.ts';
 
 export function initialEvidence(members: Finding[]): Evidence {
   return { counts: members.map(({ testId }) => ({ testId, passes: 0, failures: 0, odds: 1 })),
@@ -22,6 +22,7 @@ function isolationResult({ results }: Trial, mode: Extract<Mode, { count: number
   let failure: string | undefined;
   for (const [i, result] of results.entries()) {
     if (result.testId !== repeatedId(mode.testId, i, mode.count)) return 'wrong isolated test';
+    if (tally.freshInstead !== undefined && result.outcome !== 'skipped') tally.freshInstead++;
     if (result.outcome === 'passed') tally.passes++;
     else {
       if (result.outcome !== 'skipped') tally.failures++;
@@ -124,15 +125,24 @@ async function assessSuite(ctx: Context, trial: Trial, mode: Mode | undefined, e
   reject(evidence, stage, captured ? trial : confirmation, `new failure: ${confirmed[0]}`, confirmed);
 }
 
-function needsFresh(member: Finding) {
-  return member.reason?.startsWith('fails when run alone');
+function isolationPlan(base: Scout, members: Finding[]) {
+  const { verifyFreshRuns, verifyUnrepeatableFreshRuns } = base.config;
+  return members.map(({ testId, reason }) => {
+    const instead = notRerunnable(base, testId);
+    const fresh = instead ? verifyUnrepeatableFreshRuns : reason?.startsWith('fails when run alone') ? verifyFreshRuns : 0;
+    return { testId, instead, fresh };
+  });
 }
 
-function* isolation(members: Finding[], { verifyRepeats, verifyFreshRuns }: Scout['config']): Generator<Job> {
-  for (const { testId } of members) yield { iteration: 1, mode: { testId, count: verifyRepeats } };
-  const fresh = members.filter(needsFresh);
-  for (let i = 1; i <= verifyFreshRuns; i++) {
-    for (const { testId } of fresh) yield { iteration: i + 1, mode: { testId, count: 1 } };
+function* isolation(plan: ReturnType<typeof isolationPlan>, repeats: number): Generator<Job> {
+  for (const { testId, instead } of plan) {
+    if (!instead) yield { iteration: 1, mode: { testId, count: repeats } };
+  }
+  const total = Math.max(0, ...plan.map(row => row.fresh));
+  for (let i = 1; i <= total; i++) {
+    for (const { testId, fresh, instead } of plan) {
+      if (i <= fresh) yield { iteration: instead ? i : i + 1, mode: { testId, count: 1 } };
+    }
   }
 }
 
@@ -233,8 +243,10 @@ export function estimateMs({ config, ledger, commitSha, target }: Scout, members
   const pairs = members.filter(row => row.kind === 'order-dependent' && row.polluter).length;
   const batches = (jobs: number) => Math.ceil(jobs / config.surveyConcurrency);
   const suites = batches(replays) + batches(config.verifyShuffledSuites);
-  const singles = batches(pairs) + batches(config.verifyFreshRuns * members.filter(needsFresh).length);
-  return Math.round(suites * suite + singles * solo + batches(members.length) * (solo + test * (config.verifyRepeats - 1)));
+  const plan = isolationPlan({ config, ledger, commitSha, target }, members);
+  const singles = batches(pairs) + batches(plan.reduce((sum, row) => sum + row.fresh, 0));
+  const repeated = batches(plan.filter(row => !row.instead).length);
+  return Math.round(suites * suite + singles * solo + repeated * (solo + test * (config.verifyRepeats - 1)));
 }
 
 /** The survey selection, base failure set and recorded order are immutable verification inputs. */
@@ -260,8 +272,12 @@ export async function trials(base: Scout, tree: { cwd: string; branch: string },
     maxCount: config.verifyRepeats, verification: true } };
   const priority = (id: string) => wanted.has(id) ? 0 : baseline.has(id) ? 2 : 1;
   const stage = stageRunner({ base, patch: scout, baseline, priority }, branch, evidence);
+  const plan = isolationPlan(base, members);
+  for (const [i, row] of plan.entries()) {
+    if (row.instead) evidence.counts[i]!.freshInstead = 0;
+  }
   await stage('replay', replays(base, members, orders));
-  if (!evidence.reason) await stage('isolate', isolation(members, config));
+  if (!evidence.reason) await stage('isolate', isolation(plan, config.verifyRepeats));
   if (!evidence.reason) await stage('shuffled', freshSuites(config.verifyShuffledSuites));
   for (const [i, count] of evidence.counts.entries()) {
     const member = members[i]!;

@@ -8,7 +8,7 @@ import { groupKey } from './groups.ts';
 import { baseSample, type Finding } from './scout.ts';
 
 export type Stage = { name: string; passed: boolean; runs: number; seeds: number[] };
-export type Counts = { testId: string; passes: number; failures: number; odds: number };
+export type Counts = { testId: string; passes: number; failures: number; odds: number; freshInstead?: number };
 export type Rejection = PolicyDetails & { stage: string; failingTestIds: string[]; reason: string; seed?: number; output?: string; reasons?: Reason[] };
 export type Attribution = { testId: string; seed: number; decision: 'pre-existing' | 'inconclusive' | 'regression' };
 export type Evidence = {

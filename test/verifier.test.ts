@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { fix } from '../src/agents/fixer.ts';
 import { wilson } from '../src/agents/scout.ts';
+import { estimateMs } from '../src/agents/trials.ts';
 import { recheckPending, verify } from '../src/agents/verifier.ts';
 import { Night } from '../src/night.ts';
 import { pages } from '../src/report/pages.ts';
@@ -131,6 +132,72 @@ test('replays every failing seed once in the patch, checks pair, isolated member
   }
   expect(gate.mock.calls[0]!.slice(0, 3)).toEqual(['test_fork', 17, evidence.sha]);
   expect(query(root, `SELECT seed FROM iterations WHERE phase='replay' ORDER BY iteration LIMIT 2`)).toEqual(seeds.map(seed => ({ seed })));
+});
+
+function baseRepeats(ctx: Awaited<ReturnType<typeof setup>>, pattern: boolean[], solos = 5, sha = ctx.scout.commitSha) {
+  const { ledger, config } = ctx.scout;
+  config.isolationRepeats = pattern.length;
+  const key = { testSelector: testId, commitSha: sha };
+  for (let iteration = 1; iteration <= solos; iteration++) {
+    const job = ledger.beginIteration({ ...key, phase: 'solo', iteration }, 'scout')!;
+    ledger.completeIteration(job.id, [pass(testId)], { agent: 'scout' });
+  }
+  const job = ledger.beginIteration({ ...key, phase: 'isolation', iteration: 1 }, 'scout')!;
+  const rows = pattern.map((ok, i) => (ok ? pass : fail)(`${testId}[${i + 1}-${pattern.length}]`));
+  ledger.completeIteration(job.id, rows, { agent: 'scout' });
+}
+
+test('only the qualifying group member gets 60 fresh processes, with actual counts in the ledger, PR and reports', async () => {
+  const ctx = await setup();
+  baseRepeats(ctx, [true, false, false]);
+  const { ledger } = ctx.scout;
+  vi.spyOn(ledger.verification, 'timings').mockReturnValue({ suite: 100, solo: 10, test: 1 });
+  // Two replays + two shuffles, one pair, 60 replacement solos, two additional solos and a strict double.
+  expect(estimateMs(ctx.scout, ledger.repairs.members(testId))).toBe(4 * 100 + 63 * 10 + 11);
+  await ctx.verify();
+  const modes = ctx.run.mock.calls.flatMap(([, mode]) => 'count' in mode ? [mode] : []);
+  expect(modes.filter(mode => mode.testId === testId)).toEqual(Array(60).fill({ testId, count: 1 }));
+  expect(modes.filter(mode => mode.testId === sibling).map(mode => mode.count)).toEqual([2, 1, 1]);
+  const verified = JSON.parse(ctx.rows()[0]!.notes).verification;
+  expect(verified).toMatchObject({ freshInstead: 60, passes: 65, failures: 0, odds: (1 - ctx.finding.lower95) ** 65 });
+  expect(JSON.parse(ctx.rows()[1]!.notes).verification).not.toHaveProperty('freshInstead');
+  const { markdown, html } = pages(ledger.report.snapshot(nightId), 'Morning.');
+  for (const body of [ctx.publish.mock.calls[0]![0], ctx.conclude.mock.calls[0]![1], markdown, html]) {
+    expect(body).toContain('Could not run twice in one process on the unpatched base; checked in 60 fresh processes instead.');
+    expect(body).toContain('0/65');
+    expect(body).toContain('0/8');
+  }
+});
+
+test.each(['intermittent', 'rerunnable', 'missing solo', 'other commit', 'one observation'])('%s base evidence never excuses patch repeat failures', async mode => {
+  const ctx = await setup({ single: true });
+  const pattern = mode === 'one observation' ? [true] : [true, mode === 'rerunnable', ['rerunnable', 'intermittent'].includes(mode)];
+  baseRepeats(ctx, pattern, mode === 'missing solo' ? 4 : 5, mode === 'other commit' ? 'other' : ctx.scout.commitSha);
+  ctx.scout.config.verifyRepeats = 200;
+  ctx.scout.config.maxVerifyRepairRounds = 0;
+  const original = ctx.run.getMockImplementation()!;
+  ctx.run.mockImplementation((target, job) => 'count' in job ? Promise.resolve({ results: Array.from({ length: job.count },
+    (_, i) => (i ? fail : pass)(`${testId}[${i + 1}-${job.count}]`)) }) : original(target, job));
+  await ctx.verify();
+  expect(ctx.run.mock.calls.at(-1)![1]).toEqual({ testId, count: 200 });
+  expect(ctx.rows()[0]).toMatchObject({ status: 'rejected', notes: expect.stringContaining('isolation failed') });
+  expect(JSON.parse(ctx.rows()[0]!.notes).verification).toMatchObject({ passes: 4, failures: 199 });
+  expect(ctx.publish).not.toHaveBeenCalled();
+});
+
+test('replacement solos stop on a failure and count only completed trials', async () => {
+  const ctx = await setup({ single: true });
+  baseRepeats(ctx, [true, false, false]);
+  ctx.scout.config.maxVerifyRepairRounds = 0;
+  const original = ctx.run.getMockImplementation()!;
+  ctx.run.mockImplementation((target, job) => ctx.run.mock.calls.length === 5
+    ? Promise.resolve({ results: [fail(testId)] }) : original(target, job));
+  await ctx.verify();
+  expect(ctx.rows()[0]!.status).toBe('rejected');
+  expect(ctx.run).toHaveBeenCalledTimes(5);
+  expect(JSON.parse(ctx.rows()[0]!.notes).verification).toMatchObject({ passes: 4, failures: 1, freshInstead: 2,
+    odds: (1 - ctx.finding.lower95) ** 5 });
+  expect(ctx.publish).not.toHaveBeenCalled();
 });
 
 test('four survey observations and 230 clean checks use one conservative Wilson sentence in all three views', async () => {
