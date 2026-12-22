@@ -23,9 +23,10 @@ export function attemptLimit(role: ModelStep, budgets: Budgets) {
   return role === 'detective' ? Math.min(flashAttempts + 2, limit ?? 4) : limit ?? 3;
 }
 export type ModelResult = string | number | boolean | null | readonly ModelResult[] | { [key: string]: ModelResult };
+export type Pause = { count: number; sessionId: string; waitMs: number; resumeAt: number; remaining: number };
 export type Grant = {
   status: 'granted'; attempt: number; model: keyof Budgets['pools']; maxModelRequests: number; timeoutSec?: number;
-  lastLite?: true; overloadPass?: true;
+  lastLite?: true; overloadPass?: true; pause?: Pause;
 };
 export type Done = { status: 'done'; result: ModelResult };
 export type Settlement = Done | { status: 'failed'; overloaded?: boolean; hinted?: boolean };
@@ -140,6 +141,41 @@ function turnFlags(
   return {};
 }
 
+// A paused process has exited with a known request count. Unlike an in-flight dispatch,
+// it is safe to leave the grant charged but resumable when the writer is replaced.
+export function pauseFixer(db: Database.Database, key: string, attempt: number, pause: Pause, emit: Emit) {
+  const row = db.prepare(`UPDATE side_effects SET status='paused', result_json=json_set(result_json,'$.pause',json(?))
+    WHERE idempotency_key=? AND kind='model' AND status='reserved'`)
+    .run(JSON.stringify(pause), prefix('fixer', key) + attempt);
+  if (!row.changes) throw new Error('Stale Fixer pause');
+  emit({ agent: 'fixer', step: 'fix', event: 'note', data: {
+    message: `Gemini quota pause ${pause.count}/6 for ${key}: wait ${pause.waitMs} ms, ${pause.remaining} requests left`,
+  } });
+}
+
+export function resumeFixer(db: Database.Database, key: string, grant: Grant, emit: Emit) {
+  const pause = grant.pause!;
+  const row = db.prepare(`UPDATE side_effects SET status='reserved'
+    WHERE idempotency_key=? AND status='paused' AND json_extract(result_json,'$.pause.count')=?`)
+    .run(prefix('fixer', key) + grant.attempt, pause.count);
+  if (!row.changes) throw new Error('Stale Fixer resume');
+  emit({ agent: 'fixer', step: 'fix', event: 'note', data: {
+    message: `Tirion quota resume ${pause.count}/6 for ${key} after ${pause.waitMs} ms, ${pause.remaining} requests left`,
+  } });
+}
+
+function fixerContinuation(db: Database.Database, status?: string, previous?: Stored): Reservation | undefined {
+  if (db.prepare(`SELECT 1 FROM side_effects WHERE idempotency_key='quota:fixer:daily'`).get()) {
+    return { status: 'budget-reached' };
+  }
+  if (!previous?.pause) return;
+  // A kill *during* an active continuation loses its provider counter. Never silently refill it.
+  if (status === 'interrupted') return { status: 'attempts-exhausted' };
+  if (status !== 'paused') return;
+  const { model, attempt, timeoutSec, pause } = previous;
+  return { status: 'granted', model, attempt, timeoutSec: timeoutSec!, pause, maxModelRequests: pause.remaining };
+}
+
 export function reserveModel(
   db: Database.Database, role: ModelStep, workKey: string, limits: Budgets, emit: Emit,
 ): Reservation {
@@ -155,6 +191,8 @@ export function reserveModel(
     emit({ ...context, event: 'budget.reused', data: { workKey, model: previous.model, attempt: previous.attempt } });
     return { status: 'done', result: previous.result };
   }
+  const continuation = role === 'fixer' && fixerContinuation(db, row?.status, previous);
+  if (continuation) return continuation;
   const attempt = (previous?.attempt ?? 0) + 1;
   const flags = previous ? turnFlags(db, role, workKey, budgets, previous) : {};
   if (!flags) {

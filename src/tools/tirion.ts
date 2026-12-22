@@ -21,6 +21,7 @@ function profile(cwd: string, grant: Grant, tirionPath: string) {
   return createShellSubagentProfile({
     command: tirionPath, cwd, timeoutMs: grant.timeoutSec * 1000 + 15_000,
     args: [
+      ...(grant.pause ? ['--resume', grant.pause.sessionId, '--no-resume-picker'] : []),
       '--prompt', '-', '--format', 'result-json', '--mode', 'build', '-C', cwd,
       '--build-provider-profile', provider, '--build-base-model', model,
       '--prompt-permission-mode', 'fail-on-ask', '--no-memory-auto-save', '--no-subagents',
@@ -41,7 +42,7 @@ const sessionCost = z.object({ input_tokens: counter, output_tokens: counter, es
 const usage = z.object({ session: sessionCost, session_incomplete: z.null().optional() })
   .transform(({ session }) => ({ session })).optional().catch(undefined);
 const aggregate = z.object({
-  usage,
+  usage, model_steps: counter,
   session_id: value, provider: value, configured_model: value, effective_model: value, final_text: value, error: value,
   exit_code: z.int().nullable().catch(null), exit_classification: value,
   outcome: z.object({ status: value, reason: value }).catch({ status: '', reason: '' }),
@@ -103,7 +104,19 @@ function failureCause(status: ReturnType<typeof classification>, run: Execution,
   return detail.replaceAll(/[\p{Cc}\u2028\u2029]/gu, ' ').slice(0, 256).toWellFormed();
 }
 
-export function tirionResult(run: Execution, prompt = '') {
+// A generic 429, a rate limit on another resource, and provider outages are not TPM/RPM.
+// Google may include a short retry hint even for a daily limit: the daily metric wins.
+function quotaError(text: string) {
+  if (!/RESOURCE_EXHAUSTED|quota exceeded|limit exceeded|\b429\b/i.test(text)) return;
+  if (/per[ _-]?day|daily|\b(?:rpd|tpd)\b|\/(?:day|d)\b/i.test(text)) return { kind: 'day' } as const;
+  if (!/(?:input[ _-]?tokens?|requests?)(?:[ _-]?count)?[ _-]?per[ _-]?minute|\b(?:rpm|tpm)\b/i.test(text)) return;
+  const hint = /retry(?: in|Delay["']?\s*:)[\s"']*(\d+(?:\.\d+)?)\s*(ms|s|m)/i.exec(text);
+  const unit = hint?.[2]?.toLowerCase();
+  const ms = hint ? Number(hint[1]) * (unit === 'ms' ? 1 : unit === 'm' ? 60_000 : 1000) : 60_000;
+  return { kind: 'minute', delayMs: Math.min(120_000, Math.ceil(ms)) } as const;
+}
+
+export function tirionResult(run: Execution, prompt = '', expectedSession?: string) {
   let raw: Record<string, unknown> = {};
   try {
     raw = z.record(z.string(), z.unknown()).parse(JSON.parse(run.stdout, (_, value) =>
@@ -111,8 +124,11 @@ export function tirionResult(run: Execution, prompt = '') {
   } catch { /* Startup failures can have only stderr. Never echo a JSON parser excerpt. */ }
   const result = aggregate.parse(raw);
   const stderr = withoutPrompt(run.stderr, prompt);
-  const status = classification({ ...run, stderr }, result, raw);
-  const receipt = { status, exitCode: run.exitCode, sessionId: result.session_id || null, result };
+  const status = expectedSession && result.session_id && result.session_id !== expectedSession
+    ? 'invalid-result' : classification({ ...run, stderr }, result, raw);
+  const quota = status === 'tirion-failed' && run.exitCode === 1
+    ? quotaError([stderr, JSON.stringify(raw.error), result.outcome.reason].join('\n')) : undefined;
+  const receipt = { status, exitCode: run.exitCode, sessionId: result.session_id || null, result, quota };
   if (status === 'completed') return receipt;
   const stderrTail = tail(stderr);
   return { ...receipt, stderrTail, cause: failureCause(status, run, stderrTail, result) };
@@ -129,7 +145,7 @@ export async function runTirion(
     const run = await new CommandSubagentRunner().run({
       task: prompt, profile: shell, sandbox, signal, traceValueFree: true, previewChars: 0,
     });
-    return tirionResult(run, prompt);
+    return tirionResult(run, prompt, grant.pause?.sessionId);
   } finally {
     await sandbox.dispose();
   }

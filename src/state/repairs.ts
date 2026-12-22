@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
 import type { RunLog } from '../log/runlog.ts';
 import type { Config } from '../config.ts';
-import { completedModel, detectiveFunded, overloadOnly, settleModel } from './budget.ts';
+import { completedModel, detectiveFunded, overloadOnly, pauseFixer, resumeFixer, settleModel, type Grant, type Pause } from './budget.ts';
 import type { TirionResult } from '../tools/tirion.ts';
 import { boundedText, localIdentity } from '../log/redact.ts';
 import type { Finding } from './scout.ts';
@@ -149,6 +149,14 @@ export class Repairs {
     return saved ? JSON.parse(saved) : undefined;
   }
 
+  pause(key: string, attempt: number, pause: Pause) {
+    this.#log.transaction(emit => pauseFixer(this.#db, key, attempt, pause, emit));
+  }
+
+  resume(key: string, grant: Grant) {
+    this.#log.transaction(emit => resumeFixer(this.#db, key, grant, emit));
+  }
+
   // Settle the charge and the CLI receipt together, including failures and retryable disconnects.
   recordRun(branch: string, attempt: number, run: TirionResult) {
     const success = run.status === 'completed';
@@ -158,6 +166,14 @@ export class Repairs {
       if (settled.status === 'stale') throw new Error('Stale Tirion result');
       this.#db.prepare(`INSERT INTO side_effects VALUES (?, 'tirion', ?, ?, ?)`)
         .run(`tirion:${branch}:${attempt}`, success ? 'done' : 'failed', JSON.stringify(run), new Date().toISOString());
+      if (run.quota?.kind === 'day') {
+        const stop = this.#db.prepare(`INSERT INTO side_effects VALUES ('quota:fixer:daily','quota','done','true',?)
+          ON CONFLICT DO NOTHING`).run(new Date().toISOString());
+        if (stop.changes) emit({ agent: 'fixer', step: 'fix', event: 'note', data: {
+          message: `Tirion ${branch} attempt ${attempt}: Gemini daily quota exhausted; no more Fixer turns this night`,
+        } });
+        return;
+      }
       emit({ agent: 'fixer', step: 'fix', event: 'note', data: {
         message: `Tirion ${branch} attempt ${attempt}: ${run.status}, exit ${run.exitCode}`
           + ('cause' in run ? `: ${run.cause}` : ''),

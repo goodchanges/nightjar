@@ -4,11 +4,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { reviewWorktree } from '../guardrails/diff-policy.ts';
 import { sha256 } from '../log/hash.ts';
 import { redact } from '../log/redact.ts';
-import { attemptLimit } from '../state/budget.ts';
+import { attemptLimit, type Grant, type Pause } from '../state/budget.ts';
 import { isNightId } from '../state/database.ts';
 import type { Rejection } from '../state/verification.ts';
 import { git } from '../tools/git.ts';
-import { runTirion, tirionResult } from '../tools/tirion.ts';
+import { runTirion, tirionResult, type TirionResult } from '../tools/tirion.ts';
 import { validatedBrief, type FixBrief } from './detective.ts';
 import type { Scout } from './scout.ts';
 
@@ -74,35 +74,78 @@ function repairPrompt(feedback?: Feedback) {
     + JSON.stringify(feedback.rejection, (_, value) => typeof value === 'string' ? redact(value) : value);
 }
 
+function quotaPause(grant: Grant, run: TirionResult): Pause | string {
+  const { sessionId, quota, result } = run;
+  const count = (grant.pause?.count ?? 0) + 1;
+  if (count > 6) return 'Gemini per-minute quota: six pauses exhausted';
+  if (!sessionId || !/^[\da-z][\w.-]{0,127}$/i.test(sessionId) || quota?.kind !== 'minute') {
+    return 'Gemini per-minute quota: no safe session ID to resume';
+  }
+  // Tirion caps each --prompt independently. Never issue another full allowance for --resume.
+  if (result.model_steps === undefined) return 'Gemini per-minute quota: missing request count';
+  const remaining = grant.maxModelRequests - Math.max(1, result.model_steps);
+  if (remaining <= 0) return 'Gemini per-minute quota: request cap reached';
+  const jitter = 1 + Math.floor(Math.random() * Math.max(1, quota.delayMs / 10));
+  const waitMs = Math.min(120_000, quota.delayMs + jitter);
+  return { sessionId, count, remaining, waitMs, resumeAt: Date.now() + waitMs };
+}
+
+async function startTurn(scout: Scout, tree: Tree, id: string, key: string, grant: Grant) {
+  const { ledger, target: { signal } } = scout;
+  if (grant.pause) {
+    const remaining = grant.pause.resumeAt - Date.now();
+    if (remaining > 0) await sleep(remaining, undefined, { signal });
+    signal.throwIfAborted();
+    ledger.repairs.resume(key, grant);
+  }
+  // No branch or worktree claim until the entire turn is funded. Recheck the same checkout after waiting.
+  try {
+    if (grant.pause || key !== tree.branch) await verifyTree(scout, tree);
+    else await prepareTree(scout, tree, id);
+    return true;
+  } catch {
+    signal.throwIfAborted();
+    if (key !== tree.branch) ledger.settleModel('fixer', key, grant.attempt, { status: 'failed' });
+    else ledger.repairs.treeFailed(tree.branch, grant.attempt);
+    return false;
+  }
+}
+
+function recordTurn(scout: Scout, key: string, grant: Grant, run: TirionResult) {
+  const { repairs } = scout.ledger;
+  if (run.quota?.kind === 'minute') {
+    const pause = quotaPause(grant, run);
+    if (typeof pause !== 'string') {
+      repairs.pause(key, grant.attempt, pause);
+      return 'paused';
+    }
+    repairs.recordRun(key, grant.attempt, { ...run, cause: pause });
+  } else repairs.recordRun(key, grant.attempt, run);
+  return run.quota?.kind === 'day' ? 'budget-reached' : run.status;
+}
+
 export async function dispatch(scout: Scout, tree: Tree, brief: FixBrief, project: string, feedback?: Feedback) {
   const { branch, cwd } = tree;
   const key = feedback ? turnKey(branch, feedback.kind, feedback.round) : branch;
   const { ledger, config, target } = scout;
   const { signal } = target;
   const last = ledger.repairs.lastRun(key);
-  if (last && last.status !== 'retry') return last.status;
+  if (last && last.status !== 'retry') return last.quota?.kind === 'day' ? 'budget-reached' : last.status;
   for (;;) {
     signal.throwIfAborted();
     const grant = ledger.reserveModel('fixer', key, config.budgets);
     if (grant.status !== 'granted') return grant.status;
-    // No directory, branch or worktree claim until the entire turn is funded. Also reverify on retry.
-    try {
-      if (feedback) await verifyTree(scout, tree);
-      else await prepareTree(scout, tree, brief.testId);
-    } catch {
-      signal.throwIfAborted();
-      if (feedback) ledger.settleModel('fixer', key, grant.attempt, { status: 'failed' });
-      else ledger.repairs.treeFailed(branch, grant.attempt);
-      return 'worktree-unavailable';
-    }
+    if (!await startTurn(scout, tree, brief.testId, key, grant)) return 'worktree-unavailable';
     signal.throwIfAborted();
-    const prompt = fixerPrompt(brief, project, config.baseBranch, grant.attempt > 1) + repairPrompt(feedback);
+    const prompt = grant.pause ? 'Continue the same repair after the quota pause. Inspect existing changes and preserve completed work.'
+      : fixerPrompt(brief, project, config.baseBranch, grant.attempt > 1) + repairPrompt(feedback);
     const run = await runTirion(cwd, prompt, grant, signal, config.tirionPath).catch(() => tirionResult({
       exitCode: -1, stdout: '', stderr: 'Tirion launch failed', timedOut: false, cancelled: signal.aborted,
     }));
-    ledger.repairs.recordRun(key, grant.attempt, run);
+    const status = recordTurn(scout, key, grant, run);
     signal.throwIfAborted();
-    if (run.status !== 'retry') return run.status;
+    if (status === 'paused') continue;
+    if (status !== 'retry') return status;
     if (grant.attempt >= attemptLimit('fixer', config.budgets)) return 'attempts-exhausted';
     await sleep(Math.min(30_000, 500 * 2 ** (grant.attempt - 1)), undefined, { signal });
   }
