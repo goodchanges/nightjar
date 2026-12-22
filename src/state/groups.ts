@@ -39,7 +39,7 @@ function extendGroup(db: Database.Database, id: string, ids: string[], target: T
   const { brief, briefModel } = JSON.parse(prior.notes);
   // Patrol skips Detective for an existing repair. Rebuild its member scope from the same pinned selection.
   const files = ids.map(testId => surveyedFile(target, testId));
-  const reusable = Array.isArray(brief?.filesToTouch) && prior.branch && ['ready-for-human', 'patched', 'gate-pending'].includes(prior.status);
+  const reusable = Array.isArray(brief?.filesToTouch) && prior.branch && ['ready-for-human', 'patched', 'gate-pending', 'github-pending'].includes(prior.status);
   if (!reusable || !files.every(file => file !== undefined)) {
     db.prepare(`UPDATE flaky_tests SET status='needs-human', notes=json_set(notes, '$.decisionReason', 'prior group not reusable')
       WHERE ${groupKey}=? AND status='classified'`).run(id);

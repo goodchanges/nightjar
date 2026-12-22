@@ -18,7 +18,8 @@ export type Evidence = {
 };
 export type Cursor = { gate: number; verify: number; parent: string; last: 'gate' | 'verify' };
 export type Resolution = {
-  status: 'rejected' | 'needs-human' | 'ready-for-human' | 'merged' | 'gate-pending'; reason: string;
+  status: 'rejected' | 'needs-human' | 'ready-for-human' | 'merged' | 'gate-pending' | 'github-pending'; reason: string;
+  github?: 'unpublished' | 'unconfirmed' | 'update';
   url?: string; gate?: string;
 };
 // A transport error or unreadable response is not an analysis of this patch.
@@ -135,6 +136,13 @@ export class VerificationStore {
       WHERE CAST(result_json AS INTEGER)<=?`).run(`gate-check:${pr}`, String(now + 600_000), new Date(now).toISOString(), now).changes);
   }
 
+  // Claim before contacting GitHub, so a restart during a retry cannot bypass the interval.
+  claimPublication(leader: string, now: number) {
+    return Boolean(this.#db.prepare(`UPDATE flaky_tests SET notes=json_set(notes,'$.githubRetryAt',?)
+      WHERE test_id=? AND status='github-pending' AND json_extract(notes,'$.githubRetryAt')<=?`)
+      .run(now + 600_000, leader, now).changes);
+  }
+
   cursor(leader: string, base: string): Cursor {
     const saved = this.#db.prepare<[string], string | null>(`SELECT json_extract(notes, '$.cursor') FROM flaky_tests
       WHERE test_id=?`).pluck().get(leader);
@@ -154,24 +162,26 @@ export class VerificationStore {
 
   // A rejected diff has no commit, so persist the actual parent instead of inferring it from a round number.
   advance(leader: string, next: Cursor, url?: string, gate?: string) {
-    const row = this.#db.prepare(`UPDATE flaky_tests SET status=CASE WHEN status='gate-pending' THEN status ELSE 'patched' END,
+    const row = this.#db.prepare(`UPDATE flaky_tests SET status=CASE WHEN status IN ('gate-pending','github-pending') THEN 'gate-pending' ELSE 'patched' END,
       pr_url=coalesce(?,pr_url),
       gate_status=coalesce(?,gate_status), notes=json_set(notes, '$.cursor', json(?))
-      WHERE ${groupKey}=? AND status IN ('patched','diff-rejected','gate-pending')`).run(url ?? null, gate ?? null, JSON.stringify(next), leader);
+      WHERE ${groupKey}=? AND status IN ('patched','diff-rejected','gate-pending','github-pending')`).run(url ?? null, gate ?? null, JSON.stringify(next), leader);
     if (!row.changes) throw new Error('Stale verification group');
   }
 
   finish(members: Finding[], evidence: Evidence, result: Resolution) {
     const leader = members[0]!.testId;
     this.#log.transaction(emit => {
-      const update = this.#db.prepare(`UPDATE flaky_tests SET status=?, pr_url=coalesce(?,pr_url), gate_status=coalesce(?,gate_status),
-        notes=json_patch(notes, ?) WHERE test_id=? AND ${groupKey}=? AND status IN ('patched','diff-rejected','gate-pending')`);
+      const update = this.#db.prepare(`UPDATE flaky_tests SET status=?, pr_url=coalesce(?,pr_url),
+        gate_status=CASE WHEN ? THEN NULL ELSE coalesce(?,gate_status) END,
+        notes=json_patch(notes, ?) WHERE test_id=? AND ${groupKey}=? AND status IN ('patched','diff-rejected','gate-pending','github-pending')`);
       for (const { testId } of members) {
         const count = evidence.counts.find(row => row.testId === testId)!;
         const { stages, baseline, sha, session } = evidence;
-        const data = { decisionReason: boundedText(result.reason),
+        const data = { decisionReason: boundedText(result.reason), github: result.github ?? null,
+          githubRetryAt: result.status === 'github-pending' ? Date.now() + 600_000 : null,
           verification: { ...count, stages, baseline, sha, session } };
-        const row = update.run(result.status, result.url ?? null, result.gate ?? null,
+        const row = update.run(result.status, result.url ?? null, Number(result.github !== undefined && !result.gate), result.gate ?? null,
           JSON.stringify(data, (_, value) => typeof value === 'string' ? boundedText(value) : value), testId, leader);
         if (!row.changes) throw new Error('Stale verification group');
       }

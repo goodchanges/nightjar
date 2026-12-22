@@ -18,9 +18,14 @@ function hasFix(test: Finding) {
 }
 
 function localOnly(groups: Finding[][]) {
-  const count = groups.filter(group => group.length && group.every(row => verifiedLocally(row)
+  const local = groups.filter(group => group.length && group.every(verifiedLocally));
+  const unpublished = local.filter(group => group.every(row => row.github === 'unpublished' || row.github === 'unconfirmed')).length;
+  const updates = local.filter(group => group.every(row => row.github === 'update')).length;
+  const unanalysed = local.filter(group => group.every(row => !row.github
     && ['gate-pending', 'needs-human'].includes(row.status) && row.gate && missingAnalysis(row.gate))).length;
-  return count ? `${count} verified locally but never analysed by SonarQube` : '';
+  return [unpublished && `${unpublished} verified locally but no PR confirmed on GitHub`,
+    updates && `${updates} verified locally but GitHub PR update unconfirmed`,
+    unanalysed && `${unanalysed} verified locally but never analysed by SonarQube`].filter(Boolean).join(', ');
 }
 
 export function forecast(findings: Finding[]) {

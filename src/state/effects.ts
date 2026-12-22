@@ -12,6 +12,11 @@ export class Effects {
       ON CONFLICT(idempotency_key) DO NOTHING`).run(localIdentity(key), kind, new Date().toISOString()).changes);
   }
 
+  pending(key: string): boolean {
+    return Boolean(this.#db.prepare(`SELECT 1 FROM side_effects WHERE idempotency_key=? AND status='pending'`)
+      .get(localIdentity(key)));
+  }
+
   get<T>(key: string): T | undefined {
     const value = this.#db.prepare<[string], string>(`SELECT result_json FROM side_effects
       WHERE idempotency_key=? AND status='done'`).pluck().get(localIdentity(key));

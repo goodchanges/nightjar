@@ -15,7 +15,7 @@ const branchCommits = `SELECT json_extract(result_json, '$') FROM side_effects W
 const count = z.int().nonnegative();
 const probability = z.number().min(0).max(1);
 const details = z.object({
-  groupId: z.string().optional(),
+  groupId: z.string().optional(), github: z.enum(['unpublished', 'unconfirmed', 'update']).optional(),
   brief: z.object({ rootCause: z.string(), hypothesis: z.string(), confidence: probability.optional() }).optional(),
   briefModel: z.string().nullish(), decisionReason: z.string().optional(), reason: z.string().optional(),
   lower95: probability.optional(), upper95: probability.optional(),

@@ -7,7 +7,7 @@ import { wilson } from '../src/agents/scout.ts';
 import { recheckPending, verify } from '../src/agents/verifier.ts';
 import { Night } from '../src/night.ts';
 import { pages } from '../src/report/pages.ts';
-import { GitHub } from '../src/tools/github.ts';
+import { GitHub, GitHubUnavailable } from '../src/tools/github.ts';
 import * as pytest from '../src/tools/pytest.ts';
 import * as sonar from '../src/tools/sonar.ts';
 import { nightId, query, mirror } from './helpers.ts';
@@ -240,6 +240,134 @@ test('records publication failure without exposing the exception', async () => {
   expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', notes: expect.stringContaining('publication') });
   expect(ctx.gate).not.toHaveBeenCalled();
   expect(mirror(ctx.root, 'run.log')).not.toContain('secret-network-diagnostic');
+  await recheckPending(ctx.scout, nightId, { final: false, until: Infinity });
+  await recheckPending(ctx.scout, nightId, { final: true, until: 0 });
+  expect(ctx.publish).toHaveBeenCalledOnce();
+});
+
+async function pendingGitHub(step: 'publish' | 'conclude') {
+  const ctx = await setup();
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const start = Date.now();
+  ctx[step].mockRejectedValueOnce(new GitHubUnavailable());
+  await ctx.verify();
+  expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'github-pending',
+    pr_url: step === 'publish' ? null : pull.url, gate_status: step === 'publish' ? null : 'OK' }));
+  const proof = JSON.parse(ctx.rows()[0]!.notes).verification;
+  expect(proof).toMatchObject({ passes: 7, failures: 0, sha: expect.stringMatching(/^[a-f0-9]{40}$/) });
+  const check = (final = false) => recheckPending(ctx.scout, nightId, { final, until: final ? 0 : start + 3600_000 });
+  return { ...ctx, proof, check, start };
+}
+
+test.each(['publish', 'conclude'] as const)('%s: retry survives restart and patrol uses the same proof at most once per ten minutes', async step => {
+  const ctx = await pendingGitHub(step);
+  await reopen(ctx);
+  await ctx.verify();
+  vi.setSystemTime(ctx.start + 599_999);
+  await ctx.check();
+  expect(ctx[step]).toHaveBeenCalledOnce();
+  ctx[step].mockRejectedValueOnce(new GitHubUnavailable());
+  vi.setSystemTime(ctx.start + 600_000);
+  await ctx.check();
+  expect(ctx[step]).toHaveBeenCalledTimes(2);
+  expect(ctx.rows()[0]!.status).toBe('github-pending');
+  vi.setSystemTime(ctx.start + 1_199_999);
+  await ctx.check();
+  expect(ctx[step]).toHaveBeenCalledTimes(2);
+  vi.setSystemTime(ctx.start + 1_200_000);
+  await ctx.check();
+  await ctx.check(true);
+  expect(ctx[step]).toHaveBeenCalledTimes(3);
+  expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'ready-for-human', gate_status: 'OK', pr_url: pull.url }));
+  expect(JSON.parse(ctx.rows()[0]!.notes).verification).toEqual(ctx.proof);
+  expect(ctx.gate).toHaveBeenCalledOnce();
+  expect(ctx.gate.mock.calls[0]![2]).toBe(ctx.proof.sha);
+  if (step === 'conclude') expect(ctx.publish).toHaveBeenCalledOnce();
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+  expect(ctx.run).toHaveBeenCalledTimes(9);
+  expect(ctx.issues).not.toHaveBeenCalled();
+});
+
+test.each(['publish', 'conclude'] as const)('%s: final check bypasses patrol throttle once and can recover', async step => {
+  const ctx = await pendingGitHub(step);
+  await ctx.check(true);
+  await ctx.check(true);
+  expect(ctx[step]).toHaveBeenCalledTimes(2);
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+  expect(ctx.gate).toHaveBeenCalledOnce();
+  if (step === 'publish') expect(ctx.gate.mock.calls[0]![5]).toBe(120_000);
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+  expect(ctx.run).toHaveBeenCalledTimes(9);
+});
+
+test.each(['publish', 'conclude'] as const)('%s: final outage reports the local branch and counts the group once, never ready', async step => {
+  const ctx = await pendingGitHub(step);
+  const { branch } = ctx.scout.ledger.repairs.patched(true)[0]!;
+  ctx[step].mockRejectedValueOnce(new GitHubUnavailable());
+  await ctx.check(true);
+  await ctx.check(true);
+  expect(ctx[step]).toHaveBeenCalledTimes(2);
+  const reason = step === 'publish' ? 'no PR was opened' : 'PR update unconfirmed';
+  expect(ctx.rows()).toMatchObject(Array(2).fill({ status: 'needs-human',
+    notes: expect.stringContaining(`verified locally; GitHub was unreachable, ${reason}; local branch ${branch}`) }));
+  const views = pages(ctx.scout.ledger.report.snapshot(nightId), 'Morning.');
+  const detail = step === 'publish' ? 'no PR confirmed on GitHub' : 'GitHub PR update unconfirmed';
+  for (const page of [views.markdown, views.html]) {
+    expect(page).toContain(`0 fixes ready for review, 1 verified locally but ${detail}`);
+    expect(page).toContain(`2 without a gate-confirmed fix. Repair groups: 1 verified locally but ${detail}.`);
+    expect(page).toContain(branch);
+    expect(page).not.toMatch(/Review PR:|No fixes tonight|never analysed/);
+  }
+  expect(ctx.tirion).toHaveBeenCalledOnce();
+});
+
+test('a crash inside a patrol retry keeps the claim until the next slot or the final pass', async () => {
+  const ctx = await pendingGitHub('publish');
+  const interrupted = async () => {
+    ctx.controller.abort();
+    throw new Error('stopped');
+  };
+  vi.setSystemTime(ctx.start + 600_000);
+  ctx.publish.mockImplementationOnce(interrupted);
+  await expect(ctx.check()).rejects.toThrow(/abort/i);
+  await reopen(ctx);
+  await ctx.check();
+  expect(ctx.publish).toHaveBeenCalledTimes(2);
+  await ctx.check(true);
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+  expect(ctx.publish).toHaveBeenCalledTimes(3);
+});
+
+test('a restart cannot extend the final GitHub deadline or claim an ambiguous create never arrived', async () => {
+  const ctx = await pendingGitHub('publish');
+  const { branch } = ctx.scout.ledger.repairs.patched(true)[0]!;
+  ctx.publish.mockImplementationOnce(async () => {
+    ctx.scout.ledger.effects.start(`pr-create:${branch}:main`, 'pr-create');
+    ctx.controller.abort();
+    throw new Error('stopped');
+  });
+  await expect(ctx.check(true)).rejects.toThrow(/abort/i);
+  await reopen(ctx);
+  vi.setSystemTime(ctx.start + 120_001);
+  await ctx.check(true);
+  expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', notes: expect.stringContaining('PR creation unconfirmed') });
+  expect(ctx.publish).toHaveBeenCalledTimes(2);
+  expect(ctx.gate).not.toHaveBeenCalled();
+});
+
+test('a transport failure after a late OK retries only the conclusion; identity refusal on retry stays final', async () => {
+  const ctx = await pendingGate();
+  vi.setSystemTime(Date.now() + 600_000);
+  ctx.conclude.mockRejectedValueOnce(new GitHubUnavailable()).mockRejectedValueOnce(new Error('unsafe'));
+  await ctx.check();
+  expect(ctx.rows()[0]).toMatchObject({ status: 'github-pending', gate_status: 'OK' });
+  vi.setSystemTime(Date.now() + 600_000);
+  await ctx.check();
+  await ctx.check(true);
+  expect(ctx.rows()[0]).toMatchObject({ status: 'needs-human', notes: expect.stringContaining('late PR head check or update failed') });
+  expect(ctx.conclude).toHaveBeenCalledTimes(2);
+  expect(ctx.gate).toHaveBeenCalledTimes(2);
+  expect(ctx.publish).toHaveBeenCalledOnce();
 });
 
 async function pendingGate(status = 'TIMEOUT') {

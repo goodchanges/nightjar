@@ -101,8 +101,8 @@ export class Repairs {
   }
 
   patched(pending = false) {
-    const statuses = pending ? "'gate-pending'" : "'patched','diff-rejected'";
-    return this.#db.prepare<[], { testId: string; branch: string; brief: string }>(`SELECT test_id AS testId,
+    const statuses = pending ? "'gate-pending','github-pending'" : "'patched','diff-rejected'";
+    return this.#db.prepare<[], { testId: string; branch: string; brief: string; status: string }>(`SELECT test_id AS testId, status,
       fix_branch AS branch, json_extract(notes, '$.brief') AS brief FROM flaky_tests
       WHERE status IN (${statuses}) AND test_id=${groupKey} ORDER BY rowid`).all();
   }
