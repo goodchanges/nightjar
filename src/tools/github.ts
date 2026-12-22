@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute } from 'node:path';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Scout } from '../agents/scout.ts';
 import { sha256 } from '../log/hash.ts';
 import { redact } from '../log/redact.ts';
+import { isPrivateDirectory, privateDirectory } from './private-directory.ts';
 
 export type Pull = { number: number; url: string };
 const fork = 'goodchanges/trinity';
@@ -59,22 +60,43 @@ function text(body: string) {
   return body.replaceAll('\r\n', '\n').trim();
 }
 
+// Called under the workspace writer lock. Probe only positive PIDs with signal zero;
+// a reused PID or an inaccessible process is not proof that the owner is gone.
+export function recoverGitHubHomes(root: string) {
+  const state = privateDirectory(join(root, 'state'));
+  for (const entry of readdirSync(state, { withFileTypes: true })) {
+    const match = /^nightjar-gh-([1-9]\d{0,6})-[A-Za-z0-9]{6}$/.exec(entry.name);
+    if (!match || !entry.isDirectory()) continue;
+    const home = join(state, entry.name);
+    if (!isPrivateDirectory(home)) continue;
+    try {
+      process.kill(Number(match[1]), 0);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ESRCH') rmSync(home, { recursive: true, force: true });
+    }
+  }
+}
+
 /** Never launch credentialed commands in a target checkout or with its Git configuration. */
 class Transport {
-  readonly #home = mkdtempSync('/tmp/nightjar-gh-');
+  readonly #home: string;
   readonly #signal: AbortSignal;
-  constructor(signal: AbortSignal) {
+  constructor(root: string, signal: AbortSignal) {
     this.#signal = signal;
+    const state = privateDirectory(join(root, 'state'));
+    requireSafe(!state.includes(delimiter)); // Git interprets the ceiling as a path list.
+    this.#home = mkdtempSync(join(state, `nightjar-gh-${process.pid}-`));
   }
 
   close() {
-    rmSync(this.#home, { recursive: true, force: true });
+    if (isPrivateDirectory(dirname(this.#home))) rmSync(this.#home, { recursive: true, force: true });
   }
 
   async #run(program: string, args: string[], env: NodeJS.ProcessEnv, cwd: string, write: boolean, input?: string) {
     for (let i = 0; ; i++) {
       if (i) await sleep(250 * 2 ** (i - 1), undefined, { signal: this.#signal });
       this.#signal.throwIfAborted();
+      if (env.GH_TOKEN) requireSafe(isPrivateDirectory(dirname(this.#home)) && isPrivateDirectory(this.#home));
       const result = await new Promise<string | undefined>(resolve => {
         const child = execFile(program, args, { cwd, env, signal: this.#signal, timeout: 30_000,
           killSignal: 'SIGKILL', maxBuffer: 1024 ** 2, encoding: 'utf8' },
@@ -94,7 +116,7 @@ class Transport {
     requireSafe(token && token.length >= 8);
     return { PATH: path, HOME: this.#home, GH_TOKEN: token, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1',
       GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_TERMINAL_PROMPT: '0', GIT_ALLOW_PROTOCOL: 'https', GIT_CEILING_DIRECTORIES: '/tmp',
+      GIT_TERMINAL_PROMPT: '0', GIT_ALLOW_PROTOCOL: 'https', GIT_CEILING_DIRECTORIES: dirname(this.#home),
       GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.followRedirects', GIT_CONFIG_VALUE_0: 'false' };
   }
 
@@ -162,10 +184,11 @@ export class GitHub {
   }
 
   async #run<T>(body: string, fn: (io: Transport, evidence: string) => Promise<T>) {
-    const { signal } = this.#scout.target;
+    const { signal, root } = this.#scout.target;
     signal.throwIfAborted();
-    const io = new Transport(signal);
+    let io: Transport | undefined;
     try {
+      io = new Transport(root, signal);
       const evidence = text(redact(body));
       requireSafe(evidence && evidence.length < 60_000);
       requireSafe(this.#title && this.#title.length <= 255 && !/[\p{Cc}\u2028\u2029]/u.test(this.#title));
@@ -175,7 +198,7 @@ export class GitHub {
       signal.throwIfAborted();
       // Neither process output nor parser exceptions (which may quote untrusted input) escape.
       throw new Error('GitHub operation failed or unsafe');
-    } finally { io.close(); }
+    } finally { io?.close(); }
   }
 
   async #list(io: Transport) {

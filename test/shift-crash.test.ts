@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, onTestFinished, test } from 'vitest';
@@ -94,6 +94,18 @@ test('SIGKILL: real Omega and pytest redo all four in-flight seeds once, never t
   expect(before.filter(row => row.status === 'done')).toMatchObject([{ seed: allowed }]);
   const status = execFileSync(process.execPath, [cli, 'status'], { cwd: root, timeout: 5000, encoding: 'utf8' });
   expect(status).toContain('1/5 done, 4 in flight');
+  // Simulate a transport interrupted with this writer. Only its exact private directory is stale.
+  const state = join(root, 'state');
+  const prefix = `nightjar-gh-${first.child.pid}-`;
+  const stale = join(state, prefix + 'aB0123');
+  const preserved = [join(state, `nightjar-gh-${process.pid}-active`), join(state, prefix + 'abcdef.bak'),
+    join(state, prefix + 'short'), join(state, 'nightjar-gh-0-abcdef'), join(root, prefix + 'abcdef')];
+  for (const path of [stale, ...preserved]) mkdirSync(path, { mode: 0o700 });
+  const link = join(state, prefix + 'symlnk');
+  const regular = join(state, prefix + 'reg123');
+  writeFileSync(regular, 'keep');
+  symlinkSync(preserved[0]!, link);
+  symlinkSync(preserved[0]!, join(stale, 'nested'));
   expect(first.child.kill('SIGKILL')).toBe(true);
   expect(await first.closed).toEqual([null, 'SIGKILL']);
   expect(rows()).toEqual(before);
@@ -104,6 +116,10 @@ test('SIGKILL: real Omega and pytest redo all four in-flight seeds once, never t
   const second = launch(root, 'resume');
   const exit = await second.closed;
   expect(exit, second.output()).toEqual([0, null]);
+  expect(existsSync(stale)).toBe(false);
+  for (const path of preserved) expect(lstatSync(path).isDirectory()).toBe(true);
+  expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  expect(readFileSync(regular, 'utf8')).toBe('keep');
   expect(rows()).toEqual(before.map(row => ({ ...row, status: 'done' })));
   const all = attempts();
   expect(all).toHaveLength(9);

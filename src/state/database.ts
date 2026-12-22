@@ -1,6 +1,6 @@
-import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
+import { privateDirectory } from '../tools/private-directory.ts';
 
 const schema = `
   CREATE TABLE IF NOT EXISTS shift_plan (
@@ -70,8 +70,7 @@ export function isNightId(nightId: string): boolean {
 
 export function openState(root: string, nightId: string) {
   if (!isNightId(nightId)) throw new Error('Invalid night ID');
-  const state = join(root, 'state');
-  mkdirSync(state, { recursive: true, mode: 0o700 });
+  const state = privateDirectory(join(root, 'state'));
   const lock = acquireWriter(state);
   let db: Database.Database | undefined;
   try {

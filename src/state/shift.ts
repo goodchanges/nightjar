@@ -1,8 +1,9 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import type { RunLog } from '../log/runlog.ts';
 import { localIdentity } from '../log/redact.ts';
+import { isPrivateDirectory } from '../tools/private-directory.ts';
 import { isNightId } from './database.ts';
 
 export const steps = ['survey', 'classify', 'investigate', 'fix', 'verify', 'patrol', 'report'] as const;
@@ -33,7 +34,7 @@ function progress(db: Database.Database): Progress | undefined {
 
 export function readProgress(root: string, nightId?: string): Progress | undefined {
   const dir = join(root, 'state');
-  if (!existsSync(dir)) return;
+  if (!isPrivateDirectory(dir)) return;
   let latest: Progress | undefined;
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.db')) continue;

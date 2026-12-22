@@ -14,6 +14,7 @@ import { canonicalJson, sha256 } from '../log/hash.ts';
 import { Night } from '../night.ts';
 import { describe, steps, type Step } from '../state/shift.ts';
 import { commitOf } from '../tools/git.ts';
+import { recoverGitHubHomes } from '../tools/github.ts';
 import { recoverRuns } from '../tools/process.ts';
 import { targetFor } from '../tools/pytest.ts';
 
@@ -83,6 +84,7 @@ export async function nightShift(root: string, nightId: string, signal: AbortSig
   const log = (message: string) => ledger.observe({ agent: 'nightjar', step: 'shift', event: 'note', data: { message } });
   let started = false;
   try {
+    recoverGitHubHomes(root);
     const recovered = await recoverRuns(root, log);
     if (recovered) log(`removed ${recovered} interrupted pytest workspaces`);
     const path = join(root, 'state', `${nightId}.checkpoint.json`);

@@ -1,8 +1,10 @@
-import { join } from 'node:path';
+import type * as ChildProcess from 'node:child_process';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadConfig } from '../src/config.ts';
-import { GitHub, publishingToken } from '../src/tools/github.ts';
+import { GitHub, publishingToken, recoverGitHubHomes } from '../src/tools/github.ts';
 import { targetFor } from '../src/tools/pytest.ts';
 import { query, workspace, writer } from './helpers.ts';
 
@@ -109,6 +111,7 @@ beforeEach(() => {
   vi.stubEnv('GEMINI_API_KEY', 'model-credential');
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.clearAllMocks();
 });
@@ -141,7 +144,12 @@ test('isolates every credentialed call, pins both remotes and submits only the v
       continue;
     }
     expect(env).toMatchObject({ GH_PROMPT_DISABLED: '1', GH_HOST: 'github.com', GH_TOKEN: secret,
-      GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'https' });
+      GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_ALLOW_PROTOCOL: 'https',
+      GIT_CEILING_DIRECTORIES: join(root, 'state') });
+    expect(dirname(env.HOME!)).toBe(join(root, 'state'));
+    expect(basename(env.HOME!)).toMatch(new RegExp(`^nightjar-gh-${process.pid}-[A-Za-z0-9]{6}$`));
+    expect(cwd).toBe(args.includes('push') ? join(env.HOME!, 'outgoing.git') : env.HOME);
+    expect(existsSync(env.HOME!)).toBe(false);
     if (program === 'gh' && args[0] !== 'repo') expect(flag(args, '-R')).toBe(fork);
     if (args.includes('push')) expect(env.GIT_OBJECT_DIRECTORY).toBe('/fixture/.git/objects');
     if (args[0] === 'pr' && args[1] === 'list') {
@@ -150,6 +158,68 @@ test('isolates every credentialed call, pins both remotes and submits only the v
       expect(args).not.toContain('--base');
     }
   }
+});
+
+test('real Git cannot discover the enclosing project from a live credentialed HOME', async () => {
+  const { spawnSync } = await vi.importActual<typeof ChildProcess>('node:child_process');
+  const { root, client, server } = setup();
+  const options = { encoding: 'utf8' as const, timeout: 5000 };
+  expect(spawnSync('git', ['init', '-q'], { ...options, cwd: root, env: { PATH: '/usr/bin:/bin' } }).status).toBe(0);
+  const probes: number[] = [];
+  server.after = command => {
+    if (command !== 'repo view' || probes.length) return;
+    const { cwd, env } = exec.mock.calls.at(-1)![2] as Options;
+    for (const dir of [cwd, dirname(cwd)]) {
+      const stat = lstatSync(dir);
+      expect(stat.isDirectory()).toBe(true);
+      expect(stat.uid).toBe(process.getuid!());
+      expect(stat.mode & 0o7777).toBe(0o700);
+    }
+    const git = (variables: NodeJS.ProcessEnv) => spawnSync('git', ['rev-parse', '--show-toplevel'],
+      { ...options, cwd, env: variables });
+    const control = git({ ...env, GIT_CEILING_DIRECTORIES: undefined });
+    expect(control.stdout.trim()).toBe(root);
+    const isolated = git(env);
+    expect(isolated.stderr).toContain('not a git repository');
+    probes.push(control.status!, isolated.status!);
+  };
+  await client().publish('evidence');
+  expect(probes).toEqual([0, 128]);
+});
+
+test.each(['permissions', 'owner', 'file', 'symlink'])('unsafe state directory (%s) blocks publication and cleanup before use', async kind => {
+  const { root, client } = setup();
+  const state = join(root, 'state');
+  const other = workspace();
+  if (kind === 'symlink') symlinkSync(other, state);
+  else if (kind === 'file') writeFileSync(state, 'not a directory');
+  else mkdirSync(state, { mode: 0o700 });
+  if (kind === 'permissions') chmodSync(state, 0o750);
+  if (kind === 'owner') vi.spyOn(process, 'getuid').mockReturnValue(process.getuid!() + 1);
+  await expect(client().publish('evidence')).rejects.toThrow(/unsafe/);
+  expect(() => recoverGitHubHomes(root)).toThrow(/private directory/);
+  expect(exec).not.toHaveBeenCalled();
+  expect(readdirSync(other)).toEqual(['nightjar.config.json']);
+  if (kind === 'permissions') expect(lstatSync(state).mode & 0o777).toBe(0o750);
+});
+
+test('a permissions change during local remote checks stops the first token-bearing command', async () => {
+  const { root, client, server } = setup();
+  const state = join(root, 'state');
+  server.after = command => { if (command === 'remote') chmodSync(state, 0o755); };
+  await expect(client().publish('x')).rejects.toThrow(/unsafe/);
+  expect(exec.mock.calls.map(call => call[2].env.GH_TOKEN)).toEqual([undefined, undefined]);
+  expect(server.writes).toEqual([]);
+});
+
+test('cleanup preserves an inaccessible process and never sends a nonzero signal', () => {
+  const root = workspace();
+  const home = join(root, 'state', 'nightjar-gh-12345-abc123');
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const probe = vi.spyOn(process, 'kill').mockImplementation(() => { throw Object.assign(new Error(), { code: 'EPERM' }); });
+  recoverGitHubHomes(root);
+  expect(probe).toHaveBeenCalledExactlyOnceWith(12345, 0);
+  expect(existsSync(home)).toBe(true);
 });
 
 test.each([
