@@ -36,16 +36,34 @@ function configuredToken() {
 /** Startup only. Never refresh (and thereby persist) a credential or expose command diagnostics. */
 export async function publishingToken(signal: AbortSignal): Promise<string | undefined> {
   const { GH_CONFIG_DIR, XDG_CONFIG_HOME, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS } = process.env;
-  const token = configuredToken() || await new Promise<string>(resolve => {
+  const configured = configuredToken();
+  if (configured) return validToken(configured);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await sleep(250 * 2 ** (attempt - 1), undefined, { signal });
+    signal.throwIfAborted();
+    const result = await lookupToken(signal, { GH_CONFIG_DIR, XDG_CONFIG_HOME, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS });
+    signal.throwIfAborted();
+    if (result !== undefined) return validToken(result);
+  }
+}
+
+function validToken(token: string) {
+  return token.length >= 8 && !/[\s\0]/.test(token) ? token : undefined;
+}
+
+// Only retry a transient launch failure or timeout, never a refused or malformed credential.
+function lookupToken(signal: AbortSignal, config: NodeJS.ProcessEnv) {
+  return new Promise<string | undefined>(resolve => {
     const child = execFile('/usr/bin/gh', ['auth', 'token', '--hostname', 'github.com', '--no-refresh'], {
       cwd: homedir(), signal, timeout: 10_000, killSignal: 'SIGKILL', maxBuffer: 8192, encoding: 'utf8',
       env: { PATH: path, HOME: homedir(), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0',
-        GH_CONFIG_DIR, XDG_CONFIG_HOME, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS },
-    }, (error, stdout) => resolve(error ? '' : stdout.trim()));
+        ...config },
+    }, (error, stdout) => {
+      if (error?.killed || error?.code === 'EAGAIN') resolve(undefined);
+      else resolve(error ? '' : stdout.trim());
+    });
     child.stdin?.on('error', () => {}).end();
   }).catch(() => '');
-  signal.throwIfAborted();
-  return token.length >= 8 && !/[\s\0]/.test(token) ? token : undefined;
 }
 
 function requireSafe(ok: unknown): asserts ok {
@@ -116,12 +134,13 @@ class Transport {
     requireSafe(token && token.length >= 8);
     return { PATH: path, HOME: this.#home, GH_TOKEN: token, GH_HOST: 'github.com', GH_PROMPT_DISABLED: '1',
       GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_TERMINAL_PROMPT: '0', GIT_ALLOW_PROTOCOL: 'https', GIT_CEILING_DIRECTORIES: dirname(this.#home),
+      GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/bin/false', GIT_EDITOR: '/bin/false', GH_PAGER: 'cat',
+      GIT_ALLOW_PROTOCOL: 'https', GIT_CEILING_DIRECTORIES: dirname(this.#home),
       GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'http.followRedirects', GIT_CONFIG_VALUE_0: 'false' };
   }
 
   local(cwd: string, ...args: string[]) {
-    return this.#run('git', args, { PATH: path, HOME: homedir(), GIT_TERMINAL_PROMPT: '0' }, cwd, false);
+    return this.#run('git', args, { PATH: path, HOME: homedir(), GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/bin/false' }, cwd, false);
   }
 
   async read(args: string[]): Promise<unknown> {

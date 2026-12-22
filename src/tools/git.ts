@@ -7,11 +7,13 @@ export async function git(repo: string, signal: AbortSignal, args: string[]): Pr
     if (attempt) await sleep(200 * 2 ** attempt, undefined, { signal });
     signal.throwIfAborted();
     try {
-      const { stdout } = await promisify(execFile)('git', ['--literal-pathspecs', ...args], {
-        cwd: repo, timeout: 15_000, signal, maxBuffer: 8 * 1024 ** 2,
-        env: { PATH: '/usr/bin:/bin', GIT_TERMINAL_PROMPT: '0' },
+      const run = promisify(execFile)('/usr/bin/git', ['--literal-pathspecs', ...args], {
+        cwd: repo, timeout: 15_000, killSignal: 'SIGKILL', signal, maxBuffer: 8 * 1024 ** 2,
+        env: { PATH: '/usr/bin:/bin', GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '/bin/false', GIT_EDITOR: '/bin/false' },
       });
-      return stdout;
+      // No local operation takes input. Even a helper reading stdin must see EOF immediately.
+      run.child.stdin?.on('error', () => {}).end();
+      return (await run).stdout;
     } catch (error) {
       signal.throwIfAborted();
       // --no-index reports differences with exit 1, even when the patch was read successfully.

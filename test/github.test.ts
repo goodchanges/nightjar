@@ -138,6 +138,7 @@ test('isolates every credentialed call, pins both remotes and submits only the v
     expect(signal).toBeInstanceOf(AbortSignal);
     expect(args.join(' ')).not.toContain(secret);
     expect(env.GIT_TERMINAL_PROMPT).toBe('0');
+    expect(env.GIT_ASKPASS).toBe('/bin/false');
     expect(env.GEMINI_API_KEY).toBeUndefined();
     if (cwd === '/fixture') {
       expect(env.GH_TOKEN).toBeUndefined();
@@ -423,6 +424,22 @@ test.each(['success', 'failed', 'blank', 'multiline'])('startup uses a single no
   expect(exec).toHaveBeenCalledWith('/usr/bin/gh', ['auth', 'token', '--hostname', 'github.com', '--no-refresh'],
     expect.objectContaining({ timeout: 10_000, env: expect.objectContaining({ GH_PROMPT_DISABLED: '1' }) }), expect.any(Function));
   expect(exec.mock.calls[0]![2].env).not.toHaveProperty('GEMINI_API_KEY');
+});
+
+test.each([true, false])('startup retries transient gh errors only, with closed input and a fixed cap (recovered=%s)', async recovered => {
+  vi.stubEnv('GH_TOKEN', '');
+  vi.stubEnv('GITHUB_TOKEN', '');
+  const end = vi.fn();
+  exec.mockReset().mockImplementation((_cmd, _args, options, callback) => {
+    expect(options.killSignal).toBe('SIGKILL');
+    const success = recovered && exec.mock.calls.length === 3;
+    callback(success ? null : { killed: true }, success ? secret : 'untrusted-partial');
+    return { stdin: { on: () => ({ end }) } };
+  });
+  expect(await publishingToken(new AbortController().signal)).toBe(recovered ? secret : undefined);
+  expect(exec).toHaveBeenCalledTimes(3);
+  expect(end).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([250, 500]);
 });
 
 test('requires credentials, retries reads with backoff, hides raw errors and honors cancellation', async () => {
