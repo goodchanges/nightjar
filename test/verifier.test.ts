@@ -382,6 +382,13 @@ test.each([
   const mode = ctx.run.mock.calls[at - 1]![1];
   expect(detail).toMatchObject({ stage, failingTestIds: ids, seed: 'seed' in mode ? mode.seed : expect.any(Number) });
   expect(detail.output).toBe([...ids.map(id => `${id} — failed\nAssertion failure in ${id}\n[REDACTED]\n[REDACTED]`), summary].join('\n'));
+  for (const body of [ctx.publish.mock.calls[0]![0], ctx.conclude.mock.calls[0]![1]]) {
+    const history = body.split('### Verification failures (including earlier attempts)')[1]!;
+    for (const id of ids) expect(history).toContain(`Assertion failure in ${id}`);
+    expect(history).not.toContain(always);
+    expect(history).not.toContain('base-check');
+    expect(body).toContain(`- \`${always}\``);
+  }
   const checked = at + (stage === 'shuffled' ? 2 : 0);
   expect(ctx.run).toHaveBeenCalledTimes(checked + 9);
   expect(ctx.run.mock.calls[checked]![1]).toEqual({ seed: ctx.seeds[0] });
@@ -415,7 +422,7 @@ test('self-pollution: 199/200 failures give the same useful evidence to repair, 
     expect(page.replaceAll('\n    ', '\n')).toContain(output);
     expect(page).not.toMatch(/private|synthetic-only|\[5-200\]/);
   }
-  expect(ledger.report.diagnostics('nightjar/different-group')).toEqual([]);
+  expect(ledger.report.pullHistory('nightjar/different-group')).toEqual({ baseline: [], failures: [] });
   expect(query(ctx.root, `SELECT count(*) AS n FROM verification_diagnostics JOIN iterations USING(iteration_id) WHERE phase='isolate'`)).toEqual([{ n: 1 }]);
   expect(query(ctx.root, `SELECT count(traceback) AS n FROM test_results JOIN iterations USING(iteration_id) WHERE phase='isolate'`)).toEqual([{ n: 0 }]);
 }, 20_000);
@@ -429,18 +436,26 @@ test.each(['pre-existing', 'inconclusive'])('a %s bystander gets evidence but no
   expect(ctx.rows()[0]!.status).toBe('ready-for-human');
   expect(ctx.publish).toHaveBeenCalledOnce();
   const body = ctx.publish.mock.calls[0]![0];
-  expect(body).toContain(`${decision === 'pre-existing' ? 'pre-existing on base' : decision} with seed ${ctx.seeds[0]}`);
+  for (const page of [body, ctx.conclude.mock.calls[0]![1]]) {
+    expect(page).toContain('### Other failures observed on the base (not caused by this patch)');
+    expect(page).toContain(`- \`${always}\``);
+    expect(page).toMatch(/### Verification failures \(including earlier attempts\)\n\nNone$/);
+    expect(page).not.toMatch(/Assertion failure in|base-check|synthetic-only|private/);
+  }
   const snapshot = ctx.scout.ledger.report.snapshot(nightId);
   const { html, markdown } = pages(snapshot, 'Good morning. Coffee. Birds.');
-  for (const view of [body, html, markdown]) {
+  for (const view of [html, markdown]) {
     expect(view).toContain(`Assertion failure in ${prepare}`);
     expect(view).toContain(decision);
     expect(view).not.toMatch(/private|synthetic-only/);
   }
   if (decision === 'pre-existing') {
     expect(snapshot.findings).toContainEqual(expect.objectContaining({ testId: prepare, status: 'awaiting patrol', runs: 3, failures: 1 }));
-    expect(body).toContain('base-check');
+    expect(body).toContain(`- \`${prepare}\``);
+    expect(body).not.toContain('pre-existing on base:');
+    expect(markdown).toContain('base-check');
   } else {
+    expect(body).toContain(`inconclusive with seed ${ctx.seeds[0]}`);
     expect(snapshot.findings.map(row => row.testId)).not.toContain(prepare);
     expect(body).toContain('0/9');
     expect(body).toContain('0/10');

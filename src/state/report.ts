@@ -6,6 +6,11 @@ import type { RunLog } from '../log/runlog.ts';
 import { completedModel } from './budget.ts';
 import { baseSample } from './scout.ts';
 import { diagnosticText, type Diagnostic } from '../tools/diagnostics.ts';
+import { boundedText } from '../log/redact.ts';
+import { repeatedId } from '../tools/reportlog.ts';
+
+const branchCommits = `SELECT json_extract(result_json, '$') FROM side_effects WHERE kind='commit' AND status='done'
+  AND substr(idempotency_key,1,length(?))=?`;
 
 const count = z.int().nonnegative();
 const probability = z.number().min(0).max(1);
@@ -71,24 +76,49 @@ export class ReportStore {
       });
   }
 
-  // Keep a rejected attempt visible even after a successful repair has replaced its per-test totals.
-  // A PR sees only that branch's candidate commits and their matched base checks, never other groups.
-  diagnostics(branch?: string) {
-    const prefix = branch ? `commit:${branch}:` : '';
+  // Scope regressions to the exact source or confirmation, not just a name seen somewhere
+  // on this branch. A failed repeat has a different node ID for each position.
+  #attributable(id: number, members: Set<string>, isolation?: string) {
+    const regressions = this.#db.prepare<[number, number], string>(`SELECT test_id FROM verification_attribution
+      WHERE decision='regression' AND (source_id=? OR confirmation_id=?)`).pluck().all(id, id);
+    const allowed = new Set([...members, ...regressions.map(boundedText)]);
+    if (!isolation?.startsWith('[')) return allowed;
+    const [, mode] = JSON.parse(isolation);
+    if (!members.has(boundedText(mode.testId))) return allowed;
+    const positions = this.#db.prepare<[number], number>(`SELECT position FROM test_results
+      WHERE iteration_id=? AND outcome IN ('failed','error')`).pluck().all(id);
+    for (const pos of positions) allowed.add(boundedText(repeatedId(mode.testId, pos, mode.count)));
+    return allowed;
+  }
+
+  // Full diagnostics stay in the morning report. Only a candidate's own attributable
+  // failures belong in a PR, even when a bystander failed in the very same iteration.
+  #diagnostics(prefix = '', members?: Set<string>) {
     const rows = this.#db.prepare<[string, string, string], {
-      phase: string; seed: number; sha: string; output: string; infra: string | null;
-    }>(`SELECT i.phase, i.seed, i.commit_sha AS sha, d.output, d.infra
+      id: number; phase: string; seed: number; sha: string; selector: string; output: string; infra: string | null;
+    }>(`SELECT i.iteration_id AS id, i.phase, i.seed, i.commit_sha AS sha, i.test_selector AS selector, d.output, d.infra
       FROM verification_diagnostics d JOIN iterations i USING(iteration_id)
-      LEFT JOIN iterations source ON i.phase='base-check' AND i.iteration=source.iteration_id
-      WHERE json_valid(d.output) AND (?='' OR coalesce(source.commit_sha, i.commit_sha) IN (
-        SELECT json_extract(result_json, '$') FROM side_effects WHERE kind='commit' AND status='done'
-        AND substr(idempotency_key,1,length(?))=?))
+      WHERE json_valid(d.output) AND (?='' OR (i.phase!='base-check' AND i.commit_sha IN (${branchCommits})))
       ORDER BY i.iteration_id`).all(prefix, prefix, prefix);
-    return rows.map(({ phase, seed, sha, output, infra }) => {
+    return rows.flatMap(({ id, phase, seed, sha, selector, output, infra }) => {
       const detail: Diagnostic = JSON.parse(output);
+      if (members) {
+        const allowed = this.#attributable(id, members, phase === 'isolate' ? selector : undefined);
+        detail.failures = detail.failures.filter(row => allowed.has(row.testId));
+        if (!detail.failures.length) return [];
+      }
       const title = `${phase} · ${sha.slice(0, 12)} · seed ${seed}`;
-      return `${title}${infra ? ` · infrastructure: ${infra}` : ''}\n${diagnosticText(detail)}`;
+      return [`${title}${infra ? ` · infrastructure: ${infra}` : ''}\n${diagnosticText(detail)}`];
     });
+  }
+
+  pullHistory(branch: string) {
+    const prefix = `commit:${branch}:`;
+    const members = this.#db.prepare<[string], string>('SELECT test_id FROM flaky_tests WHERE fix_branch=?').pluck().all(branch);
+    const baseline = this.#db.prepare<[string, string], string>(`SELECT DISTINCT item.value FROM side_effects s,
+      json_each(s.result_json,'$.baseline') item WHERE s.kind='verification' AND s.status='done'
+      AND json_extract(s.result_json,'$.sha') IN (${branchCommits})`).pluck().all(prefix, prefix);
+    return { baseline, failures: this.#diagnostics(prefix, new Set(members.map(boundedText))) };
   }
 
   #events() {
@@ -118,7 +148,7 @@ export class ReportStore {
     const discord = this.#db.prepare<[], Delivery>(`SELECT status FROM side_effects
       WHERE idempotency_key='discord:report'`).pluck().get();
     return { nightId, findings: this.#findings(nightId), events: this.#events(), omega, tirion, discord,
-      diagnostics: this.diagnostics() };
+      diagnostics: this.#diagnostics() };
   }
 
   write(markdown: string, html: string): void {

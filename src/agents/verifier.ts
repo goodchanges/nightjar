@@ -76,7 +76,7 @@ async function publish(group: Group, proof: Evidence, round: number): Promise<Pu
   await assertClean(scout, tree, sha);
   const github = new GitHub(scout, tree.cwd, tree.branch, sha, pullTitle(members, brief));
   ledger.effects.start(key, 'analysis');
-  const pull = await github.publish(pullBody(members, brief, proof, 'pending', ledger.report.diagnostics(tree.branch)));
+  const pull = await github.publish(pullBody(members, brief, proof, 'pending', ledger.report.pullHistory(tree.branch)));
   const timer = `gate-deadline:${scope}:${round}`;
   if (ledger.effects.start(timer, 'deadline')) ledger.effects.finish(timer, Date.now() + 600_000);
   const remaining = (ledger.effects.get<number>(timer) ?? 0) - Date.now();
@@ -113,7 +113,7 @@ async function conclude(group: Group, proof: Evidence, { gate, pull }: Published
   const { scout, members, brief, tree } = group;
   const ready = gate.passed && gate.status === 'OK' && proof.stages.length === 4 && proof.stages.every(s => s.passed);
   const github = new GitHub(scout, tree.cwd, tree.branch, proof.sha!, pullTitle(members, brief));
-  await github.conclude(pull, pullBody(members, brief, proof, gate.status, scout.ledger.report.diagnostics(tree.branch)), ready);
+  await github.conclude(pull, pullBody(members, brief, proof, gate.status, scout.ledger.report.pullHistory(tree.branch)), ready);
   return ready;
 }
 

@@ -41,7 +41,11 @@ function boundedBody(lines: string[]) {
   return body.slice(0, body.lastIndexOf('\n', 59_999 - omitted.length)) + omitted;
 }
 
-export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, gate = 'pending', history: string[] = []) {
+type History = { baseline: string[]; failures: string[] };
+
+export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, gate = 'pending', history?: History) {
+  const baseline = [...new Set([...proof.baseline, ...(history?.baseline ?? [])])];
+  const comparisons = proof.comparisons.filter(row => row.decision !== 'pre-existing');
   const rows = members.map(({ testId, runs, failures, failingSeeds, lower95 }, i) => {
     const result = proof.counts[i]!;
     const n = result.passes + result.failures;
@@ -61,13 +65,11 @@ export function pullBody(members: Finding[], brief: FixBrief, proof: Evidence, g
     '|---|---:|---:|---:|---|', ...rows, '',
     oddsExplanation,
     ...(pairs.length ? ['', '### Direct replay pairs', ...pairs] : []),
-    '', '### Failure attribution',
-    ...proof.comparisons.map(({ testId, decision, seed }) =>
-      `- ${inline(testId)}: ${decision === 'pre-existing' ? 'pre-existing on base' : decision} with seed ${seed}`),
-    ...(proof.comparisons.length ? [] : ['No new bystander failures.']),
-    '', '### Other failures observed on the base',
-    ...proof.baseline.map(id => `- ${inline(id)}`), ...(proof.baseline.length ? [] : ['None.']),
+    ...(comparisons.length ? ['', '### Failure attribution',
+      ...comparisons.map(({ testId, decision, seed }) => `- ${inline(testId)}: ${decision} with seed ${seed}`)] : []),
+    '', '### Other failures observed on the base (not caused by this patch)',
+    ...baseline.map(id => `- ${inline(id)}`), ...(baseline.length ? [] : ['None.']),
     '', '### Verification failures (including earlier attempts)', '',
-    ...(history.length ? history.flatMap(detail => [failureBlock(detail, false), '']) : ['None recorded.']),
+    ...(history?.failures.length ? history.failures.flatMap(detail => [failureBlock(detail, false), '']) : ['None']),
   ]);
 }
