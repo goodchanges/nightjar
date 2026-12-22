@@ -66,6 +66,16 @@ function lookupToken(signal: AbortSignal, config: NodeJS.ProcessEnv) {
   }).catch(() => '');
 }
 
+// Only command failures or an unconfirmed write are retryable. Identity and schema checks fail closed.
+export class GitHubUnavailable extends Error {
+  constructor() { super('GitHub transport unavailable'); }
+}
+
+function safeFailure(error: unknown) {
+  // Parser diagnostics and process exceptions can quote untrusted or credentialed input.
+  return error instanceof GitHubUnavailable ? error : new Error('GitHub operation failed or unsafe');
+}
+
 function requireSafe(ok: unknown): asserts ok {
   if (!ok) throw new Error('GitHub publication refused');
 }
@@ -114,7 +124,7 @@ class Transport {
 
   async #run(program: string, args: string[], env: NodeJS.ProcessEnv, cwd: string, write: boolean, input?: string) {
     for (let i = 0; ; i++) {
-      if (i) await sleep(250 * 2 ** (i - 1), undefined, { signal: this.#signal });
+      if (i) await sleep(1000 * 2 ** (i - 1), undefined, { signal: this.#signal });
       this.#signal.throwIfAborted();
       if (env.GH_TOKEN) requireSafe(isPrivateDirectory(dirname(this.#home)) && isPrivateDirectory(this.#home));
       const result = await new Promise<string | undefined>(resolve => {
@@ -126,13 +136,13 @@ class Transport {
       this.#signal.throwIfAborted();
       if (result === undefined) {
         // Do not log argv, environment, or either stream: any of them can contain credentials.
-        const action = write ? 'write unconfirmed; checking remote state' : `lookup failed (attempt ${i + 1}/3)`;
+        const action = write ? 'write unconfirmed; checking remote state' : `lookup failed (attempt ${i + 1}/5)`;
         this.#log(`GitHub transport: ${program} ${action}`);
       }
       // A write may have succeeded even on timeout. Only the remote postcondition can confirm it.
       if (write) return '';
       if (result !== undefined) return result;
-      if (i === 2) throw new Error('GitHub lookup failed');
+      if (i === 4) throw new GitHubUnavailable();
     }
   }
 
@@ -220,10 +230,9 @@ export class GitHub {
       requireSafe(this.#title && this.#title.length <= 255 && !/[\p{Cc}\u2028\u2029]/u.test(this.#title));
       await this.#fork(io);
       return await fn(io, evidence);
-    } catch {
+    } catch (error) {
       signal.throwIfAborted();
-      // Neither process output nor parser exceptions (which may quote untrusted input) escape.
-      throw new Error('GitHub operation failed or unsafe');
+      throw safeFailure(error);
     } finally { io?.close(); }
   }
 
@@ -243,7 +252,8 @@ export class GitHub {
   }
 
   // Re-read after *every* attempt, including errors, and before resuming a pending operation.
-  // Never send another create or merge request when the first result is uncertain.
+  // Merge is single-send forever. Create is single-send per pass, only after #open verifies
+  // both an empty all-states PR list and the exact remote SHA, even with a pending receipt.
   async #ensure<T>(kind: string, id: string, check: () => Promise<T | undefined>, send: () => Promise<unknown>) {
     const { ledger: { effects }, target: { signal } } = this.#scout;
     const key = `${kind}:${this.#branch}:${id}`;
@@ -261,9 +271,9 @@ export class GitHub {
         effects.finish(key, value);
         return value;
       }
-      if (i < 3 && (fresh || !['pr-create', 'merge'].includes(kind))) await send();
+      if (i < 3 && (kind !== 'merge' || fresh) && (kind !== 'pr-create' || i === 0)) await send();
     }
-    throw new Error('Unconfirmed GitHub operation');
+    throw new GitHubUnavailable();
   }
 
   #published(sha: string) {

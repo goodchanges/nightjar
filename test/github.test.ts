@@ -4,7 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { loadConfig } from '../src/config.ts';
-import { GitHub, publishingToken, recoverGitHubHomes } from '../src/tools/github.ts';
+import { GitHub, GitHubUnavailable, publishingToken, recoverGitHubHomes } from '../src/tools/github.ts';
 import { targetFor } from '../src/tools/pytest.ts';
 import { query, workspace, writer } from './helpers.ts';
 
@@ -346,7 +346,7 @@ test.each(updates)('resumes pending %s from the remote postcondition, not anothe
     const pull = await pub.publish('initial');
     await pub.conclude(pull, 'OK', true);
   };
-  await expect(execute()).rejects.toThrow(/GitHub operation failed or unsafe/);
+  await expect(execute()).rejects.toBeInstanceOf(GitHubUnavailable);
   expect(query(root, "SELECT kind FROM side_effects WHERE status='pending'")).toHaveLength(1);
   server.fail = '';
   await execute();
@@ -354,15 +354,53 @@ test.each(updates)('resumes pending %s from the remote postcondition, not anothe
   expect(query(root, "SELECT kind FROM side_effects WHERE status='pending'")).toHaveLength(0);
 }, 30_000);
 
-test('does not duplicate an unconfirmed create; never invents a successful URL', async () => {
+test.each(['arrived', 'lost', 'drift'])('reconciles an unconfirmed create before retry: %s', async outcome => {
   const { client, server, log } = setup();
   server.fail = 'pr create';
-  await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
-  await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
+  await expect(client().publish('initial')).rejects.toBeInstanceOf(GitHubUnavailable);
   expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create']);
   expect(log).toHaveBeenCalledExactlyOnceWith('GitHub transport: gh write unconfirmed; checking remote state');
-  server.rows.push({ ...initial });
+  server.fail = 'pr list';
+  await expect(client().publish('initial')).rejects.toBeInstanceOf(GitHubUnavailable);
+  expect(server.writes).toHaveLength(2);
+  server.fail = '';
+  if (outcome === 'arrived') server.rows.push({ ...initial });
+  if (outcome === 'drift') {
+    server.head = next;
+    await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
+  } else expect(await client().publish('initial')).toEqual(pr);
+  expect(server.writes.filter(w => w.command === 'pr create')).toHaveLength(outcome === 'lost' ? 2 : 1);
+});
+
+test('an unconfirmed merge is never dispatched again', async () => {
+  const { client, server } = setup(true);
+  await client().publish('initial');
+  server.fail = 'pr merge';
+  await expect(client().conclude(pr, 'OK', true)).rejects.toBeInstanceOf(GitHubUnavailable);
+  server.fail = '';
+  await expect(client().conclude(pr, 'OK', true)).rejects.toBeInstanceOf(GitHubUnavailable);
+  expect(server.writes.filter(w => w.command === 'pr merge')).toHaveLength(1);
+});
+
+test.each(['remote', 'repo view', 'pr list', 'ls-remote', 'rev-parse', 'init', 'label list'])(
+  'exhausted %s lookup is retryable; later reconciliation completes without duplicate writes', async command => {
+    const { client, server } = setup();
+    server.fail = command;
+    const publish = async () => client().conclude(await client().publish('initial'), 'OK', true);
+    await expect(publish()).rejects.toBeInstanceOf(GitHubUnavailable);
+    expect(vi.mocked(sleep).mock.calls.slice(-4).map(([ms]) => ms)).toEqual([1000, 2000, 4000, 8000]);
+    server.fail = '';
+    await publish();
+    expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create', 'label create', 'pr edit']);
+  });
+
+test('a fourth connection failure still permits success on the fifth lookup', async () => {
+  const { client, server } = setup();
+  server.fail = 'repo view';
+  vi.mocked(sleep).mockImplementationOnce(async () => {}).mockImplementationOnce(async () => {})
+    .mockImplementationOnce(async () => {}).mockImplementationOnce(async () => { server.fail = ''; });
   expect(await client().publish('initial')).toEqual(pr);
+  expect(vi.mocked(sleep).mock.calls.slice(0, 4).map(([ms]) => ms)).toEqual([1000, 2000, 4000, 8000]);
 });
 
 test('checks the exact PR and new head before every change and again before merge', async () => {
@@ -451,9 +489,9 @@ test('requires credentials, retries reads with backoff, hides raw errors and hon
   await expect(client().publish('initial')).rejects.toThrow(/unsafe/);
   vi.stubEnv('GITHUB_TOKEN', secret);
   server.fail = 'repo view';
-  await expect(client().publish('initial')).rejects.toThrow(/^GitHub operation failed or unsafe$/);
-  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([250, 500]);
-  expect(log.mock.calls).toEqual([1, 2, 3].map(n => [`GitHub transport: gh lookup failed (attempt ${n}/3)`]));
+  await expect(client().publish('initial')).rejects.toThrow(/^GitHub transport unavailable$/);
+  expect(vi.mocked(sleep).mock.calls.map(([ms]) => ms)).toEqual([1000, 2000, 4000, 8000]);
+  expect(log.mock.calls).toEqual([1, 2, 3, 4, 5].map(n => [`GitHub transport: gh lookup failed (attempt ${n}/5)`]));
   server.fail = '';
   server.after = command => { if (command === 'repo view') controller.abort(); };
   await expect(client().publish('initial')).rejects.toThrow(/abort/i);
