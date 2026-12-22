@@ -433,6 +433,12 @@ Reviewed the launch sites and their callers, including failure settlement. Limit
 
 These checks do not establish provider uptime, a guaranteed finish time or the behavior of arbitrary untrusted target code. In particular, patrol cutoff does not cancel an ongoing verification or repair.
 
+### Preserved fork rehearsal and final local checks
+
+- **Rehearsal, not the official run.** The operator reported three deliberate SIGKILLs (survey, Tirion, gate poll) against the real fork on `3cfa5f9`. The supplied [night](../runs/2026-12-22T04-42-35.248Z/) covers 10:12:37–11:41:10 IST on Dec 22, 2026 (about 1.5 h). Events 8/202/280 record stops; 10/204/282 resume steps 1/4/5. Only IDs 1–4 had `iteration.retried` events. All 109 `iteration.done` IDs were unique, with no later start, retry or completion of a committed ID. The log records recovery, not the external signal sender. The historical report still says “No fixes tonight”; its eight-member PR had local evidence but `TIMEOUT`, not a gate pass. The other group was rejected.
+- **Byte preservation.** Checked the six regular files in the source directory at `/mnt/e/nightshift/rehearsal/2026-12-22T04-42-35.248Z`, then compared each copied file and staged Git blob to that source. `runs/** -text` was effective on all six. No database or kill script log. `node src/cli.ts verify-log runs/2026-12-22T04-42-35.248Z` printed `OK`, including when given the expected 328 events and head `dcb366587984eb308261716cd1aad41344c19c75a75b3c50c7cb2b4aa4a23a46`.
+- **Local release checks.** `npm run build && npm run lint && npm test && npm run test:coverage` passed on the final source using `.venv-test` and normal project settings. Both Vitest runs passed **577/577 tests across 35 files**, none skipped. V8: 96.91% statements, 93.08% branches, 99.01% functions, 98.96% lines. LCOV intersection with added lines in all 19 changed production TypeScript files since `3cfa5f9`: **127/127 executable lines, 141/150 branches**. This is not a Cloud coverage calculation. V8 does not measure Python. No fresh Cloud scan, live model or publishing test, fresh Trinity installation or official night was run for this check.
+
 ## Repository checks (preflight)
 
 **npm test: N/A until Prompt 1 scaffold**

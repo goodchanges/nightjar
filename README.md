@@ -1,148 +1,177 @@
 # Nightjar
 
-Nightjar is an overnight pytest flake hunter. Milestone 4 runs Scout, Detective, Fixer, Verifier, patrol and Reporter in a resumable Omega workflow. A verified proposal can open a real PR **only on `goodchanges/trinity`**. By default a human reviews it; `autoMerge` defaults to `false`. No patch is merged on the strength of local tests or a green main gate alone.
+A pytest failure that disappears on rerun costs time and can hide a regression. Nightjar runs the same tests in different orders at one Git revision, looks for shared state, and asks Tirion for a repair. It replays the failures and tests the patch in isolation before opening a pull request on **the fork only**. In the morning, a maintainer gets the evidence, the rejections and the work that still needs a decision.
 
-## What we survey, and why
+- **Official unattended 6+ hour run: not done yet.**
+- **Demo video: not done yet.**
 
-The target is **our `goodchanges/trinity` fork of `Abilityai/trinity`** (Apache-2.0, Python 3.13). The full suite produced about 47,000 test results and took over an hour per run. Repeating that suite enough times won't fit in one night. We deliberately chose a **biased sample**, not a random sample or a claim about the whole project:
+The [1.5-hour crash rehearsal](#pull-the-plug) is separate. It is evidence of recovery, not a successful six-hour run or a passing SonarQube gate.
 
-- 44 files from Trinity's own `tests/lint_sys_modules_baseline.txt` list of `sys.modules` offenders. Shared module state can make order matter; a listing alone does not prove a flake.
-- Three additional files that failed early during full-suite runs. Three *other* early failures were left out because they always failed on this machine, not intermittently.
+## How a night works
 
-The ordered list is [docs/trinity-tests.txt](docs/trinity-tests.txt), 47 files relative to Trinity's `tests/` directory. Slow tests are excluded. On Dec 17, on normal disk with four runs in parallel (18 cores, 7.5 GB allocated to WSL), a run took about four minutes. Replaying a seed gave the same failures in all 11 replays. These are observations from that setup, not a guarantee for other commits or machines. The deterministic polluter in `test/fixtures/pytest` is **only** a Nightjar test fixture, never a demo target.
-
-## Running locally
-
-Use Linux/WSL, Node 22.18+ and `npm ci`. The checked-in [configuration](nightjar.config.json) expects the fork at `~/targets/trinity`, `origin` pointing to `goodchanges/trinity`, and Python at `~/targets/trinity-check/.venv-check/bin/python` **outside** the checkout. Use that interpreter as-is; don't change `trinity-check`. The target environment needs pytest, pytest-randomly, pytest-timeout, pytest-reportlog, pytest-repeat and detect-test-pollution. Never push to or open a PR against `Abilityai/trinity`.
-
-`targetTestPaths` accepts an array or a file with one path per line (the list file is relative to the config). The ordered selection is hashed into the ledger. Survey runs start in `<target>/tests` with `-m "not slow" --timeout=300 -p no:cacheprovider -o tmp_path_retention_policy=none -o addopts=`, a deterministic seed and both JUnit and reportlog outputs. Isolation disables randomization. Each invocation has private, disposable HOME and TMPDIR directories on disk and a minimal environment. This prevents accidental inheritance of credentials; it is **not** an OS sandbox for untrusted repositories.
-
-Set `GEMINI_API_KEY`, `SONAR_TOKEN` (SonarQube Cloud Web API) and `SONARQUBE_TOKEN` (Tirion's **required**, user-level read-only `sonarqube_ci` MCP server; see [verified setup](docs/VERIFIED.md#sonarqube-mcp)). `start` and `resume` load `.env` from the Nightjar root when present, without replacing existing environment variables. Missing or blank credentials stop the launch before opening a shift. `status` and `verify-log` need no credentials. Set `targetSonarProjectKey` for **the fork**, not Nightjar.
-
-Install `gh` on `/usr/bin:/bin` and choose one GitHub authentication method before `start` or `resume`:
-
-- Export a fork-scoped `GH_TOKEN` (preferred) or `GITHUB_TOKEN`, or set it in the private `.env`.
-- Leave both empty to use the service user's existing GitHub CLI login. Nightjar runs `gh auth token --hostname github.com --no-refresh` **once** at startup, noninteractively, with a ten-second timeout. It keeps the token in memory only. Never paste the command's output into a log or report.
-
-Nightjar creates `state/` with mode `0700`. If it already exists, it must be a real directory owned by the service user with exactly those permissions. Nightjar refuses unsafe state rather than changing its permissions. Authenticated publication uses a disposable home beneath `state/`, with Git discovery stopped at `state/`. On startup the writer removes only matching private homes whose owner process is gone.
-
-If neither method supplies a usable credential, startup stops before opening the shift and names only the missing variables. Grant permission to push branches and manage PRs and labels on the fork; grant merge permission only if enabled. Configure fork PR analysis against `main`. Publication uses an isolated GitHub environment, not the checkout's credentials. The original checkout must stay clean on the base branch at the surveyed revision.
-
-`tirionPath` defaults to `~/.local/bin/tirion`. Nightjar expands `~/` and resolves relative paths from the config directory. `start` and `resume` check for an executable Linux file before opening the ledger. The child gets only the binary's directory, `/usr/local/bin`, `/usr/bin` and `/bin` on `PATH`, not your login shell's PATH.
-
-From the Nightjar root, use the `nightjar` package bin or its equivalent `npm start --`:
-
-```sh
-npm start -- start [nightId]
-npm start -- status [nightId]
-npm start -- resume [nightId]
-npm start -- verify-log runs/<nightId>/
+```mermaid
+flowchart TD
+    Base["Pinned goodchanges/trinity checkout"] --> S["Scout: shuffle, classify and group"]
+    S -->|Failing seeds, traces and member IDs| D["Detective: diagnose with Gemini"]
+    D -->|Validated brief and surveyed files| F["Fixer: Tirion in a worktree"]
+    F -->|Candidate diff| V["Verifier: policy, replay, isolation, shuffle"]
+    V -->|Bounded local repair feedback| F
+    V -->|Locally verified SHA| PR["Fork PR"]
+    PR --> G["SonarQube PR gate via REST"]
+    G -->|New issues, bounded repair| F
+    G -->|Missing analysis: recheck later| V
+    G -->|Exact SHA and OK| Review["Human review by default"]
+    V --> P["Patrol until cutoff"]
+    P -->|New base observations| S
+    S --> L[(SQLite ledger)]
+    D --> L
+    F --> L
+    V --> L
+    P --> L
+    L -->|Committed events| Log["Hash-chained run log"]
+    L -->|Decisions, usage and recovery| R["Reporter"]
+    R --> Out["Morning Markdown, HTML and failure evidence"]
 ```
 
-Omit the brackets when supplying an ID. `start` reopens an unfinished night or assigns a timestamp to a new one. `resume` and `status` default to the latest recorded night. A supplied ID selects that night; use a fresh one for a different commit or plan. Status reads SQLite, not the log mirror or a PID file. `open` means the last shift has not recorded an end or clean shutdown, not that a process is necessarily alive. An interrupted shift resumes from the last atomic Omega checkpoint in `state/`; committed SQLite iterations are not repeated. The log in `runs/` is exported by the run logger only. `verify-log` also accepts a bare ID or `runs/<nightId>` and checks the chain and its two mirrors; retain an independent count and hash for stronger evidence.
+Omega checkpoints the seven steps: survey, classify, investigate, fix, verify, patrol and report. The [ledger](src/state/ledger.ts) records the finer details: iteration IDs, seeds, outcomes, budgets and side-effect receipts. The [run logger](src/log/runlog.ts) exports evidence. **The log alone cannot resume a night**; keep the private `state/` directory and repair worktrees intact.
 
-The official [night plan](nightjar.config.json) sets `surveyIterations` to **100**, with four suites in parallel. At the measured 6.9 minutes per batch, 25 batches take about **2 hours 53 minutes** rather than roughly 4.3 hours for 150 iterations. This leaves more time for verification and repair; the estimate is not a deadline. Use a new night ID when changing the plan.
+Scout looks for both a pass and a failure on the same base and selection. Five fresh solo runs help separate intrinsic failures from order dependence. A test may need an earlier test's setup, suffer from an earlier test's leftover state, or leak state into its own repeats. Shared signatures within a file and common polluters across files connect tests into repair groups. See the [workflow reference](docs/WORKFLOW.md) for bisection, fallback models, quotas and how unrelated failures are attributed.
 
-Scout creates pytest workspaces inside the service user's private `0700` directory `/var/tmp/nightjar-pytest-<uid>/`. The volume must be root-owned and, if writable by others, sticky. Scout waits below 10 GiB free on `/var/tmp` or 1.5 GiB available RAM. It limits survey concurrency to four and kills a pytest group after 15 minutes (polluter search: 30 minutes). A missing summary, incomplete collection, inconsistent report or machine failure is logged as infrastructure. Seeded suites use `--continue-on-collection-errors`: only when tests actually ran and all reports reconcile can a failed collector enter the baseline, keyed by node and error signature. It is not an executable test. Scout retries the same iteration up to twice with the original seed and resource checks. The ledger counts one usable run on recovery, or one terminal infrastructure failure and **no** results after exhaustion. It keeps the ordered node IDs and redacted, bounded traceback evidence. Failure rates and Wilson 95% intervals use non-skipped outcomes at the same commit and selection. Both a pass and a failure are required. Timeout, network and OS signatures take precedence as infrastructure.
+## Set up from a clean machine
 
-Scout runs each suspect alone in **five fresh pytest processes**. Mixed solo outcomes indicate an intrinsic flake. Five failures indicate order dependence: the test needs state from a predecessor, so Scout does not search for a polluter. After five passes, Scout runs `isolationRepeats` repetitions in one process. A first pass followed by failures is evidence of self-pollution, not intrinsic flakiness. These five-pass cases are order-dependent; bisection uses only the observed failing prefix through the victim. Scout saves the last 40 lines of each search (redacted, at most 4,096 characters), its exit code and seed. If it finds no polluter, it tries one more recorded order from a different failing seed when available.
+Use Linux or WSL2 with Node **22.18+**, npm, Git, GitHub CLI (`gh` with `auth token --no-refresh`), Python 3.13 with `venv`, and the Linux Tirion CLI. Use an account authorized to manage **`goodchanges/trinity`**. The publisher is intentionally tied to that fork, not a general-purpose GitHub bot. Without that access you can still run the local tests and verify the supplied log.
 
-Up to `surveyConcurrency` classifications run at once. Searches for victims in the same file share a candidate: Scout runs just the polluter followed by the victim twice in separate processes. Both victim runs must fail to confirm the pair; otherwise Scout falls back to bisection. Each solo, repeat and pair attempt is independently resumable.
-
-## Investigation and repair
-
-Before investigation Nightjar persists connected groups: the same file and a shared error signature, **or** the same polluter even across files. A group gets one brief identifying all members, one initial Fixer turn, one verification sequence and at most one PR. A later patrol sibling is not credited automatically; an existing proposal must be checked against the expanded group. Ambiguous or unavailable prior repairs go to human review.
-
-Detective reads the surveyed Git revision, not local edits. It gathers test source, a polluter excerpt, up to three distinct failure traces, recent history and open SonarQube issues. If Scout recorded self-pollution, one sentence names the affected members and directs Detective to state that needs resetting between repeats, even if a polluter was also found. Each file is queried directly as `<project>:<repo-relative path>`. A missing file component is noted as zero open issues; an unavailable service, invalid response or missing branch is not an empty result. A transient file lookup failure (timeout, network error, HTTP 408/429/5xx or invalid response) retries the complete lookup once after 250 ms. Logs give the category or HTTP status, not remote response bodies. An isolated Python AST helper selects the fixtures requested by the test and polluter, their dependencies, applicable autouse fixtures and relevant imports from ancestor `conftest.py` files. It does not execute target code; dynamically computed fixture names and external plugins may not be visible. The complete prompt, including instructions and retry feedback, is capped at 40,000 characters. Logs contain section sizes, not the prompt or raw replies.
-
-On the first pass, Detective tries Gemini 3.8 Flash at most twice per group, then Gemini 3.5 Flash Lite (`budgets.models.detectiveFallback`) up to twice if retryable. It goes straight to Lite if Flash's 15-request pool is empty. Failed and interrupted attempts stay charged. Both models have a 300-second deadline per attempt and must return the same six required fields in a bare or single `json`-fenced object. Nightjar adds `testId` from the finding locally, validates the strict seven-field brief and attaches `testIds` for multi-test groups. Malformed replies receive only safe validation feedback. Confidence below 0.5, exhausted retries and unavailable source require human review.
-
-HTTP 503, a 429 without a retry hint, and timeouts count as overload. Detective waits 30 seconds, then 120 seconds, plus up to 10% jitter before retrying. Two consecutive Flash overloads across tests send new work directly to Lite for 15 minutes, even after restart. The next Flash request probes recovery. If Lite is empty while Flash is cooling down, Detective reports `provider-overloaded`, not `budget-reached`. Only two empty pools produce a Detective budget refusal. The ledger, run log and morning report identify the model that wrote each accepted brief, even after Fixer changes the test's status.
-
-After all first-pass investigations, tests whose attempts failed **only** with 503, 429 or timeout share one 10-minute pause and get one additional probe each, subject to remaining funds and the circuit. Both the pause deadline and probe reservations survive restart. An explicit `budgets.maxAttemptsPerWorkKey` caps total attempts, including the probe. Without it, Fixer and Reporter retain their three-turn limits.
-
-Detective fallback and Reporter each use one request from the same 450-request Flash Lite pool as Fixer. Fixer reserves the full `tirionMaxModelRequests` allowance (default 40) before claiming a worktree or creating a branch, and again before a retry. Eleven full Fixer turns alone leave ten single requests, not another Fixer turn.
-
-Fixer uses `worktrees/fix-<slug>-<nightId>` on the target's `nightjar/fix-<slug>-<nightId>` branch. The slug includes a digest to separate similarly named tests. Tirion runs through Omega with the pinned Google Flash Lite route, an explicit environment and `fail-on-ask`. Its tool list includes only the two read-only SonarQube tools for MCP. Exit 75 retries in the same tree within the configured limits. A failed required SonarQube connection is recorded as `sonar-unavailable`; terminal launch errors and route mismatches lead to `needs-human`. Rejected diffs go to the Verifier for the same bounded repair decision as failed tests. The ledger retains CLI receipts and session IDs, not an authorization to merge. For a terminal failure or disconnect the receipt includes the redacted stderr tail (at most 40 lines and 4,096 characters). The run log gives a one-line cause, not the prompt or full stderr.
-
-**Gemini quotas during Fixer work:**
-
-- An explicit input-token or request **per-minute** limit pauses the turn. Nightjar waits for Google's retry delay (60 seconds if omitted) plus jitter, at most 120 seconds total. It then sends a headless continuation to the exact Tirion session in the same worktree with the same pinned model, `fail-on-ask` and tool restrictions. The CLI's request cap applies to each prompt, so a turn that has used 8 of 40 requests can resume with at most 32. A pause never buys a new grant.
-- The ledger records the wait, deadline, session, pause count and remaining requests. A restart during the wait sleeps only the remaining time. After six pauses, or without a safe session ID or request count, the turn fails closed. A crash during an active continuation with unknown usage does not refill the allowance.
-- A **daily** quota stops new Fixer turns for the rest of that night, including verification and gate repairs. Outstanding briefs get `needs-human` with reason `budget-reached`. Already patched groups still go through verification, and reporting still runs. A generic 429 without an identified minute or daily quota does not authorize resuming a session.
-
-Nightjar checks staged, unstaged and new files against the accepted brief's exact `filesToTouch`. A change to any other file is rejected automatically. The rejection, run log and repair feedback name both the offending and allowed paths. Tirion must restore the out-of-scope files to their base versions, not expand the brief. Other policy findings include the file and line when known (original lines for removed tests or assertions). It parses the Python changes without executing them, checking for disabled tests, retry configuration, removed tests, fewer assertions per test and wait-only increases. Invalid or empty diffs fail closed. Review both accepted and rejected worktrees before reusing or removing them. The Verifier rechecks policy and the staged patch before running tests. All changes are committed on the repair branch, never on the base branch.
-
-## Verification and publication
-
-The diff policy runs first. Then each stage runs up to `surveyConcurrency` pytest processes at once (default and maximum 4). On the first rejection Nightjar stops scheduling jobs, waits for the in-flight ones to record their results and does not start the next stage. Every job has its own resumable ledger iteration. The log shows a group estimate from measured survey and solo timings and an elapsed time for each completed stage. Estimates are not deadlines.
-
-1. Replay every original failing seed with the original ordered selection and compare the exact executed node order. Also replay each known polluter → victim pair by itself.
-2. Start one fresh process per member and run **only that member** `verifyRepeats` times inside it using pytest-repeat (default 200). Members classified as failing when run alone **also** get `verifyFreshRuns` separate single-run processes (default 20). The PR and both reports count actual per-test observations, not process launches.
-3. Run `verifyShuffledSuites` full selected suites (default 20) with fresh seeds. Every fixed test must run and pass. Missing or inconsistent reports, a new collector error, changed replay order and skips of fixed tests reject the proposal. Failures of other tests already observed on the same base and selection are disclosed in the PR rather than counted against the fix.
-
-A short survey can miss a flake. When another test fails for the first time during replay or shuffle, Nightjar checks that same seed and order in a clean, detached worktree of the pinned **base SHA**. One check covers all newly failing tests in that run. The original checkout is never switched. Nightjar removes the comparison worktree after the check.
-
-| Base result | Same-seed patch confirmation | Decision |
-|---|---|---|
-| Fails | Not needed for this test | **Pre-existing.** Add it to this verification's baseline, log the ID and seed, and make the base failure available to patrol and the morning report. |
-| Passes | Fails again | **Regression.** Reject the patch and include the confirmed failure in any funded repair. |
-| Passes | Passes | **Inconclusive.** Log the observation and add one fresh shuffled suite per distinct inconclusive test. This alone neither rejects the patch nor triggers repair. |
-
-A missing, skipped or out-of-order comparison is not a pass. Group members must still pass on every patch run, including confirmations. The ledger ties comparisons to their source iteration: restart reuses completed checks and resumes interrupted jobs with their original seeds. Patch confirmations and extra suites count toward per-test totals; base checks do not.
-
-For eight such members, isolation starts **168 processes** (8 repeat jobs + 160 fresh solos), not 1,600. With one shared failing seed, no polluter pairs and 20 shuffled suites, that is 189 processes across the three pytest stages, with 241 observations per member on a clean pass. Real totals depend on the recorded seeds and pairs.
-
-Nightjar stores **no verification diagnostic for a passing pytest run**. Failed and infrastructure runs retain up to three failing IDs, outcomes and redacted report-log traces (at most 60 lines and 4,096 characters per trace), followed by the pytest summary or the infrastructure reason. Repeat failures show the pattern, for example `repeat 1 passed, repeats 2-200 failed (199/200); the test leaks state into its own reruns; reset that state in setup or teardown`. An interrupted repeat counts only the complete prefix as diagnostic evidence, never as a valid result. Both morning reports link to `verification-failures.md` in the same run directory for these diagnostics, including earlier attempts. The PR's verification failure section shows only failed group members and confirmed regressions on that branch, or `None`. Other failures reproduced on the base appear by name only under **Other failures observed on the base (not caused by this patch)**. An inconclusive comparison is not a confirmed regression.
-
-A rejected diff, failing group member or confirmed regression can start up to `maxVerifyRepairRounds` additional Fixer turns **per group** (default 1, zero disables). Nightjar reserves the full turn first. Tirion gets the same brief, stage, affected tests, seed and the stored diagnostic filtered to responsible failures, or structured policy reasons for a rejected diff. Infrastructure failures block publication without speculative repairs. Tirion repairs the same branch. Verification starts over at the diff policy; only the new candidate counts toward the final pass totals. The repair plan, completed turn and verification position survive restarts. No budget or an exhausted local repair limit leaves a failing proposal rejected, not published.
-
-Before publication Nightjar checks **all** fetch and push URLs for `forkRemote` and `gh repo view goodchanges/trinity` (including parent and default branch). Only the canonical fork can receive the verified SHA. `gh pr list` checks the head across all states before creation. Pushes, PRs, labels and opt-in merges have durable receipts and are reconciled against the remote. Never change the remote to `Abilityai/trinity`.
-
-PR titles identify the test count, file and cause, for example `Nightjar: fix 8 flaky tests in test_login_rate_limit_split.py (shared-state)`. The Markdown body shows each stage, all members, baseline failures, before/after counts, seeds, hypothesis, Tirion session and gate. If it would reach 60,000 characters, the body ends at a complete line with an omission notice; the ledger retains full results.
-
-The PR and both reports use the **lower bound of the Wilson 95% interval**, not the observed failure fraction, for the plausible old failure rate `p`. The chance of a clean streak in `n` independent runs is `(1-p)^n`, **not** the probability that the patch is correct. For example, with two failures in four surveys: “If the test were still broken at its lowest plausible old failure rate (15%), the chance of passing all 230 runs would be about 1 in 10^16.” Small probabilities are rounded to the nearest order of magnitude using the unrounded bound. Tables use the short form (`about 1 in 10^16`), with one worked example below. For a group the report shows the most likely individual clean streak, not the product of probabilities for related tests.
-
-The PR gate has a ten-minute deadline per round, including time lost to restarts. A trusted scanner integration can place `state/sonar-<full-sha>.json` before polling, owned by the service user, not group/world writable, with `project`, numeric `pr`, `sha` and `ceTaskId` for that exact scan. Do not take this from the candidate checkout. The CE task must succeed for the correct component and supply an analysis ID. Otherwise, when no receipt exists, Nightjar uses `pullRequest`, never a branch. A matching analyzed revision and `OK` are required. An absent or incomplete PR row, older commit or disagreement between the PR row and `project_status` is pending. Nightjar polls both views with backoff (2 seconds up to 30 seconds), never substitutes the main gate, and reports `TIMEOUT` if the views do not converge by the deadline. A stale result, timeout, missing analysis, `NONE`, `WARN` or `ERROR` cannot authorize a merge.
-
-A timeout or unavailable analysis leaves a verified group **`gate-pending`**, not rejected or ready. Nightjar moves to the next group without spending a gate repair round. Between patrol iterations it checks each pending PR at most once every ten minutes. Immediately before the report, even with patrol disabled, it makes a final check with a two-minute deadline per pending PR. The ledger preserves the cooldown, deadline and completed result across restarts.
-
-A late `OK` still requires the exact verified commit. Nightjar rechecks the PR head and remote branch before updating the body and label. A changed head is not approved. A late `ERROR` follows normal gate repair while there is time before `shiftEnd`; otherwise it needs human review. With no result at the final check, the PR and ledger say `verified locally; SonarQube never analysed this commit` and the decision is `needs-human`.
-
-The gate repair budget is independent: on a non-passing analysis, open PR issues can trigger up to `maxGateRounds` additional Fixer turns (default 2) on that branch, subject to the same nightly request pool. Each new commit goes through all checks again. Nightjar uses `needs-human` or `ready-for-human`; only `autoMerge: true` permits merging a fully passing PR with a matching head SHA. Keep branch protection enabled.
-
-## Patrol and morning report
-
-`shiftEnd` defaults to `07:00` in the configured `timezone` (`Asia/Kolkata` for the official night). **This is a cutoff for starting new patrol seeds, not a shutdown timer.** Nightjar uses the first such local minute at or after the original start, not a new deadline on restart. If verification is still running at 07:00, it finishes, including its repair and gate work. Patrol then starts no new seed and the morning report runs normally. After verification, patrol runs new seeds on the pinned base and routes new mixed outcomes through classification, investigation, repair and verification. It considers newly reproduced base failures alongside the survey, not patched observations or unrelated tests from a targeted check. Until classified, discoveries appear as `awaiting patrol` in the morning report, even if patrol is disabled. It finishes an in-flight seed and its handoffs, but schedules no new seed at or after cutoff. Set `shiftEnd` to `null` for a single pass without patrol. Use a **fresh night ID** when upgrading from an earlier milestone 4 run or changing the verification plan. Do not mix old console-tail evidence with this version's comparison and traceback records.
-
-**What went wrong** is an oldest-first incident timeline, not a list of expected survey or isolation failures. It uses short file and test-count labels; `run.log` retains the full branch and commit. It counts repeated iterations on resume, groups overloads, fallbacks and quota pauses, and records infrastructure trouble, Tirion causes, verification rejections, newly reproduced base failures, failed gates and repairs. It shows up to 25 lines and points to `run.log` for omitted entries. Crashes, rejections and Tirion failures take priority; if necessary they share lines.
-
-Read `runs/<nightId>/morning-report.md` or open `runs/<nightId>/morning-report.html`. Nightjar greets the maintainers with counts of fixes ready for review, rejected repairs and recovered crashes. These counts come from the ledger, not Gemini, even with the fallback greeting. **Test evidence** has one row per repair group with summed observations; expand a group below the table for the test names, individual counts, Wilson bounds and odds. The forecast still counts tests. The shift ledger treats unreported usage and cost as unknown. Keep `verification-failures.md` beside the reports so their relative links work.
-
-If `DISCORD_WEBHOOK_URL` is set, Nightjar saves all three files first, then sends the redacted morning Markdown as one attachment with mentions disabled. Use only a trusted channel: test names and PR links are included. The linked tracebacks stay local. Only an explicit 429 can trigger another attempt. Ambiguous deliveries are recorded, not resent. `discordWitness` controls the separate hourly and end-of-shift hash witnesses.
-
-## Running unattended with systemd
-
-Use a Linux user manager (enable systemd in WSL first). The [unit template](docs/nightjar.service) assumes the repo is `~/nightjar` and Node 22.18+ is on its explicit `PATH`; adjust those paths before installing. The CLI loads `.env` itself. Verify the checkout, credentials, selected files, budgets and local cutoff **before** starting. Installation does not start a shift:
+### 1. Install Nightjar and its offline tests
 
 ```sh
-mkdir -p ~/.config/systemd/user
-install -m 0644 docs/nightjar.service ~/.config/systemd/user/nightjar@.service
-systemctl --user daemon-reload
+git clone https://github.com/goodchanges/nightjar.git "$HOME/nightjar"
+cd "$HOME/nightjar"
+npm ci
+python3.13 -m venv .venv-test
+.venv-test/bin/python -m pip install -r test/fixtures/requirements.txt
+.venv-test/bin/python -m pip check
+npm run build && npm run lint && npm test && npm run test:coverage
 ```
 
-Use one unique night ID per intended run. `Restart=on-failure` reuses that ID and the last checkpoint. Keep the user manager running after logout (for example, configure lingering with your administrator) and prevent sleep.
+The tests use disposable checkouts, real SQLite and local process tests, and offline provider responses. They do not require live credentials. The order-dependent example in `test/fixtures/pytest` is a test fixture, **not the demo target**. Vitest limits file concurrency to three; coverage writes `coverage/lcov.info`. Typed SonarJS linting on `src` and `test` is an early warning, not a substitute for Cloud analysis.
+
+### 2. Prepare the target separately
+
+Run from `~/nightjar`. Keep the target clean on `main` and put its interpreter **outside** the target checkout. On a new machine, for example:
 
 ```sh
-night=$(date +%Y%m%d-%H%M%S)
-systemctl --user start "nightjar@$night.service"
-journalctl --user -u "nightjar@$night.service" -f
-npm start -- status "$night"
-npm start -- verify-log "$night"
+mkdir -p "$HOME/targets" "$HOME/.venvs"
+git clone --branch main https://github.com/goodchanges/trinity.git "$HOME/targets/trinity"
+python3.13 -m venv "$HOME/.venvs/nightjar-trinity"
+py="$HOME/.venvs/nightjar-trinity/bin/python"
+"$py" -m pip install -r "$HOME/targets/trinity/tests/requirements-test.txt" -r test/fixtures/requirements.txt
+"$py" -m pip check
+git -C "$HOME/targets/trinity" status --short --branch
+git -C "$HOME/targets/trinity" remote -v
 ```
 
-Do not run a second CLI writer alongside systemd, or intervene in the official run. Use a separate disposable night for crash rehearsals.
+Set `targetPython` in [nightjar.config.json](nightjar.config.json) to `~/.venvs/nightjar-trinity/bin/python` for this layout. The checked-in value points at an existing machine-specific environment; **do not modify `~/targets/trinity-check`**. Check the target revision's own test prerequisites. The fixture requirements supply Nightjar's pytest plugins, not Trinity's application dependencies. Use a trusted checkout: pytest executes its code.
 
-## Development
+### 3. Configure credentials and analysis
 
-The tests use a disposable fixture, **not Trinity**. By default they use the configured Python interpreter; to use a separate fixture environment like CI, run `python3 -m venv .venv-test` and `.venv-test/bin/python -m pip install -r test/fixtures/requirements.txt`. Run `npm run build && npm run lint && npm test && npm run test:coverage`. Vitest uses at most three file workers to bound competing process groups. The counting tests use fake pytest executions but real SQLite transactions and log flushes. Disposable fixture workspaces prefer a writable, executable Linux `/dev/shm` with at least 256 MiB free and otherwise use the normal temp directory. Production storage and the four-way verification limit are unchanged. The crash tests kill only their own fixture processes in temporary workspaces. Never interrupt an official shift for a rehearsal. Nightjar is built with Tirion. The tests exercise Omega locally with offline model and Tirion responses; they do not need live credentials.
+Create a private `.env` from [.env.example](.env.example) in the Nightjar root. On a fresh install use `install -m 0600 .env.example .env`, then fill it locally. Never commit it or paste tokens into logs. `start` and `resume` load it without overriding existing variables, even empty ones.
+
+| Setting | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Gemini for Detective, Tirion's Google route and the optional greeting text. |
+| `SONARQUBE_TOKEN` | Tirion's required read-only `sonarqube_ci` MCP connection. |
+| `SONAR_TOKEN` | Nightjar's independent SonarQube Cloud REST reads. |
+| `GH_TOKEN` or `GITHUB_TOKEN` | Prefer a fork-scoped token for branches, PRs and labels. Otherwise configure the service user's `gh` login ahead of time; lookup never refreshes a token interactively. |
+| `DISCORD_WEBHOOK_URL` | Optional. Sends a redacted Markdown report to a trusted channel; `discordWitness` separately enables hash witnesses. |
+
+Install Tirion at `~/.local/bin/tirion` or set `tirionPath` to its executable Linux path. Configure its `google` provider and the [required user-level MCP server and two read permissions](docs/VERIFIED.md#sonarqube-mcp). Verify the service user can run Node, Tirion, `/usr/bin/git` and `/usr/bin/gh`. Do not rely on shell aliases or a prompt to grant access at night. Set up PR analysis on the fork against `main` before running.
+
+## Configuration and running a night
+
+Review [the plan](nightjar.config.json) and [schema defaults](src/config.ts) **before** starting. `start` is live: it can spend model requests, push a branch and open or update a fork PR even with merging disabled.
+
+| Setting | Checked-in plan or effective default |
+|---|---|
+| `targetRepoPath`, `forkRemote`, `baseBranch` | `~/targets/trinity`, `origin`, `main`. Both fetch and push URLs must identify the fork. |
+| `targetWorkdir`, `targetTestPaths` | `tests`, [47 selected files](docs/trinity-tests.txt) relative to that directory. Deliberately biased toward shared-state risks, not a random sample. Slow tests excluded. |
+| `surveyIterations`, `surveyConcurrency`, `isolationRepeats` | 100 shuffled suites, up to four at once, 50 in-process diagnostic repeats. Allow at least 10 GiB free on disk-backed `/var/tmp` and 1.5 GiB available RAM. |
+| `shiftEnd`, `timezone` | `07:00`, `Asia/Kolkata`. Stops admitting new patrol seeds, **not** a hard shutdown. Set `shiftEnd` to `null` for one pass without patrol. |
+| `allowProductEdits`, `autoMerge` | Both `false`. Keep these defaults for a test-only, human-reviewed night. |
+| `budgets` | 15 Flash requests; 450 Lite requests shared by fallback, Fixer and Reporter. Each full Fixer attempt reserves 40 requests and has a 1,800 s CLI deadline. |
+| `maxVerifyRepairRounds`, `maxGateRounds` | One local repair and two gate repairs per group, subject to remaining budget. |
+| `targetSonarProjectKey` | `goodchanges_trinity`, **not** `goodchanges_nightjar`. |
+
+For an unattended night, follow the [systemd user service runbook](docs/OPERATIONS.md) for install, start, status, logs and stop. The service restarts a failed process with the same ID. **WSL stops running work when Windows sleeps and can shut down when no WSL window is open. Lingering is off by default.** Keep the host awake and the user manager running. A service restart is not a reboot or sleep guarantee.
+
+For a foreground run instead, from the Nightjar root:
+
+```sh
+night=$(date -u +%Y%m%d-%H%M%S)   # keep this ID
+npm start -- start "$night"
+```
+
+From another terminal, `npm start -- status "$night"` reads SQLite. An open night is not proof a process is alive. Only one writer may run. `state/` must be owned by the service user with mode `0700`. Use a **new ID** after upgrading or changing the base revision, plan or selection. Do not start a foreground writer alongside the service.
+
+## Pull the plug
+
+**Practice only. Never kill, answer prompts for or manually restart the official unattended run.** Use a separate disposable Nightjar copy and target with no real publication credentials. The offline `npx vitest run test/shift-crash.test.ts` drill creates its own temporary target and checks process cleanup, the original seeds and the absence of duplicate work. For the service version see [stop or rehearse](docs/OPERATIONS.md#stop-or-rehearse-never-during-the-official-run).
+
+For a manual CLI rehearsal on an already configured **practice** copy, use one shell. Start Node directly so `$!` is the Nightjar writer, not npm. Do not use these commands with the user service running.
+
+```sh
+night="practice-$(date -u +%Y%m%d-%H%M%S)"
+node src/cli.ts start "$night" &
+writer=$!
+# Wait until status shows completed work AND another iteration in flight.
+node src/cli.ts status "$night"
+ps -p "$writer" -o pid,args
+# Confirm that PID belongs to this exact practice night before continuing.
+kill -KILL "$writer"
+wait "$writer" || test "$?" -eq 137
+node src/cli.ts status "$night"
+node src/cli.ts resume "$night"
+node src/cli.ts verify-log "runs/$night"
+```
+
+Compare `iteration.retried` and `iteration.done` IDs and seeds in `run.jsonl`. A process killed before a transaction commits may run again. A committed iteration must not. `resume` needs the original private ledger, not a copy of a public report.
+
+**Recorded fork rehearsal, not the official run:** [2026-12-22T04-42-35.248Z](runs/2026-12-22T04-42-35.248Z/), on `3cfa5f9`, lasted about **1.5 hours**. The operator deliberately sent three SIGKILLs: mid-survey, mid-Tirion and mid-gate-poll. The [log](runs/2026-12-22T04-42-35.248Z/run.log) records resumptions at steps 1, 4 and 5. Four in-flight survey iterations were retried; all 109 completed iteration IDs are unique. The [original report](runs/2026-12-22T04-42-35.248Z/morning-report.md) predates the new wording: one group was rejected; one passed locally but had no SonarQube analysis. **Neither was ready for review.** The [systemd probe](docs/VERIFIED.md#disposable-systemd-user-service-not-the-fork-rehearsal) was a separate offline check.
+
+## Verify the log
+
+No target, credentials or database needed after `npm ci`. This is read-only:
+
+```sh
+node src/cli.ts verify-log runs/2026-12-22T04-42-35.248Z \
+  --expect-count 328 \
+  --expect-hash dcb366587984eb308261716cd1aad41344c19c75a75b3c50c7cb2b4aa4a23a46
+```
+
+`OK` means the canonical event chain in `run.jsonl`, its readable `run.log` mirror and `HEAD.json` agree with the supplied count and hash. You can omit the two flags for an internal check, or use a bare night ID. Keep a separate trusted copy of the final count and hash: someone who can rewrite the entire directory can recompute the chain. The check does **not** authenticate the operator, prove why a process died or sign the reports. A Discord witness is additional evidence, not immutable proof. Do not reformat files under `runs/`.
+
+## Trust boundaries
+
+- **Never merges by default.** A passing candidate is labelled `ready-for-human`. Only explicit `autoMerge: true` can request a merge, with a matching head. Keep branch protection enabled.
+- **Fork only.** The publisher checks every configured fetch and push URL, GitHub fork metadata, parent, base and PR identity. It publishes only to `goodchanges/trinity`. Never push or open a PR against `Abilityai/trinity`.
+- **Test files only by default.** After validating a brief, Nightjar adds every member's test file from the pinned survey, not a model guess. It removes and records non-test paths. Allowed paths must be named in the brief and be `conftest.py`, `test_*.py`, `*_test.py` or under a `tests/` directory. With no eligible path, the group needs a person, not a Tirion turn. Both agents are instructed to repair setup, teardown or isolation, and disclose suspected product bugs.
+- **Independent [diff policy](src/guardrails/diff-policy.ts).** Staged, unstaged and untracked paths are checked, including another check of the actual index before commit. The policy rejects out-of-scope edits, empty or unparseable diffs, added skip/xfail/flaky markers or reruns, removed tests, reduced assertion counts and wait-only increases. A rejected edit can remain in a disposable worktree; these checks govern acceptance, not every write a tool might attempt.
+- **Repeated local verification.** Replay original failing seeds and known pairs, then run each member alone for `verifyRepeats` (200) repeats, plus `verifyFreshRuns` (20) fresh solos for tests known to fail alone. Run `verifyShuffledSuites` (20) fresh shuffled suites. Missing evidence and skipped group members are not passes. Unexpected bystander failures get a same-order base comparison; confirmed regressions block publication. [Decision table and diagnostics](docs/WORKFLOW.md#verification-and-publication).
+- **Exact-commit gate.** Local success can open a PR for analysis, not approve it. A stale SHA, unavailable gate, missing analysis or non-OK status cannot make it ready.
+
+These are finite checks, not a proof of every possible order, assertion strength or root cause. A test directory can contain non-test logic. Test code runs as the local user; private HOME/TMPDIR, filtered environments, redaction and a worktree are **not** an OS sandbox. Review diffs and reports before sharing them. A clean streak's `(1-p)^n` estimate assumes independent observations at a conservative old failure rate, not the probability the fix is correct.
+
+## SonarQube integration
+
+Tirion is instructed to read open issues for touched files through the **SonarQube MCP server** `sonarqube_ci`. Detective also collects file issues via REST. Neither an agent's opinion nor the Nightjar project's own gate decides a target PR. **Vortex is a paid add-on this Free organisation lacks**; [Vortex was not used](docs/VERIFIED.md#vortex).
+
+The Verifier independently reads the **SonarQube Cloud REST API**. The PR analysis must name the locally verified commit, and its gate must agree with `project_status` and be `OK`. A trusted scanner receipt, if present, must also match. Nightjar rechecks the GitHub head and remote branch. New PR issues can go back to Tirion for a bounded repair; a new commit starts verification again. There is no main-branch fallback.
+
+After a ten-minute analysis wait, a missing result stays pending. Patrol can recheck every ten minutes; a final check gets up to two minutes per pending PR. Without analysis, the proposal remains `needs-human`, **verified locally but never analysed by SonarQube**. See [external-call limits and recovery](docs/VERIFIED.md#unattended-external-call-audit).
+
+## Read the morning handoff
+
+Open `runs/<nightId>/morning-report.md` or `morning-report.html`, keeping `verification-failures.md` beside it. The greeting counts **repair groups**; the forecast counts outstanding **tests** and separately flags groups without analysis. Only locally verified, gate-OK proposals or merges reduce that count. An unmerged proposal has not changed the base. Expand a group for per-test observations, then inspect **Needs you**, **What went wrong** and the local tracebacks. Missing cost or usage is unknown, not free.
+
+## AI tools used
+
+Tirion was the main builder. Codex and Claude helped with planning, review and live testing. At runtime Nightjar orchestrates the agents with Omega, uses Gemini for diagnosis and greeting text, and invokes Tirion headlessly for repairs. Counts and decisions come from the ledger, not generated prose.
