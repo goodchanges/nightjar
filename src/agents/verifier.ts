@@ -219,11 +219,11 @@ async function afterGate(group: Group, cursor: Cursor, sha: string, published: P
   return typeof next === 'string' ? `gate ${gate.status}: ${next}` : next;
 }
 
-function deferPublication(group: Group, proof: Evidence, published?: Published) {
+function deferPublication(group: Group, proof: Evidence, error: GitHubUnavailable, published?: Published) {
   const { scout: { ledger }, tree: { branch }, members, check } = group;
   const key = `pr-create:${branch}:main`;
   const pull = published?.pull ?? ledger.effects.get<Pull>(key);
-  const uncertain = ledger.effects.pending(key);
+  const uncertain = !error.noPull && ledger.effects.pending(key);
   const final = check?.final;
   let detail = final ? 'no PR was opened' : 'PR not opened yet';
   if (uncertain) detail = 'PR creation unconfirmed; check the head branch before opening one';
@@ -272,7 +272,7 @@ async function processGroup(group: Group) {
     }
   } catch (error) {
     target.signal.throwIfAborted();
-    if (error instanceof GitHubUnavailable) return deferPublication(group, proof, published);
+    if (error instanceof GitHubUnavailable) return deferPublication(group, proof, error, published);
     return finish(phase === 'verification' ? 'rejected' : 'needs-human', `${phase} failed`);
   }
 }

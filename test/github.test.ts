@@ -357,7 +357,9 @@ test.each(updates)('resumes pending %s from the remote postcondition, not anothe
 test.each(['arrived', 'lost', 'drift'])('reconciles an unconfirmed create before retry: %s', async outcome => {
   const { client, server, log } = setup();
   server.fail = 'pr create';
-  await expect(client().publish('initial')).rejects.toBeInstanceOf(GitHubUnavailable);
+  const attempt = client().publish('initial');
+  await expect(attempt).rejects.toBeInstanceOf(GitHubUnavailable);
+  await expect(attempt).rejects.toMatchObject({ noPull: true });
   expect(server.writes.map(w => w.command)).toEqual(['push', 'pr create']);
   expect(log).toHaveBeenCalledExactlyOnceWith('GitHub transport: gh write unconfirmed; checking remote state');
   server.fail = 'pr list';

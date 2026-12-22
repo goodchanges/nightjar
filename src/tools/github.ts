@@ -68,7 +68,11 @@ function lookupToken(signal: AbortSignal, config: NodeJS.ProcessEnv) {
 
 // Only command failures or an unconfirmed write are retryable. Identity and schema checks fail closed.
 export class GitHubUnavailable extends Error {
-  constructor() { super('GitHub transport unavailable'); }
+  readonly noPull: boolean;
+  constructor(noPull = false) {
+    super('GitHub transport unavailable');
+    this.noPull = noPull;
+  }
 }
 
 function safeFailure(error: unknown) {
@@ -273,7 +277,8 @@ export class GitHub {
       }
       if (i < 3 && (kind !== 'merge' || fresh) && (kind !== 'pr-create' || i === 0)) await send();
     }
-    throw new GitHubUnavailable();
+    // For a create, reaching here means the final all-states lookup succeeded and found no PR.
+    throw new GitHubUnavailable(kind === 'pr-create');
   }
 
   #published(sha: string) {

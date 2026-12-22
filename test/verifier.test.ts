@@ -370,7 +370,8 @@ test.each(['publish', 'conclude'] as const)('%s: final check bypasses patrol thr
 test.each(['publish', 'conclude'] as const)('%s: final outage reports the local branch and counts the group once, never ready', async step => {
   const ctx = await pendingGitHub(step);
   const { branch } = ctx.scout.ledger.repairs.patched(true)[0]!;
-  ctx[step].mockRejectedValueOnce(new GitHubUnavailable());
+  if (step === 'publish') ctx.scout.ledger.effects.start(`pr-create:${branch}:main`, 'pr-create');
+  ctx[step].mockRejectedValueOnce(new GitHubUnavailable(step === 'publish'));
   await ctx.check(true);
   await ctx.check(true);
   expect(ctx[step]).toHaveBeenCalledTimes(2);
