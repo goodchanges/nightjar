@@ -405,6 +405,18 @@ gh pr create -R "$FORK" --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-
 - **Jitter.** Checked the installed Node declarations for synchronous `crypto.randomInt` (exclusive upper bound). Fixer and both Detective backoffs share the helper. Tests cover the delay endpoints, fractional windows, and the combined 120 s Fixer cap. No `Math.random` calls remain in `src`.
 - **Local checks.** Build and lint passed. `npm test` and `npm run test:coverage` each passed **544/544 tests in 34 files** with no skips or timeout changes. LCOV on added source lines since `12836c7`: 42/42 executable lines and 30/33 branches. These are local results; a new branch analysis is needed to confirm the remote rating.
 
+### Pre-run reliability and rehearsal follow-up
+
+- **Remote baseline, before editing.** `sonarqube_ci` returned one open `typescript:S6959` issue on `goodchanges_nightjar` main (`src/report/summary.ts:84`). The failing condition was `new_reliability_rating` 3 (C), required 1 (A). The other five returned conditions passed. This was a read, not a rescan. Nothing changed the gate or the issue status.
+- **Local prevention.** The empty-group regression checks for no fabricated measurements. ESLint runs SonarJS 4.2.3 recommended rules with the TypeScript project on `src` and `test`. The five requested style rules and two individual negative-fixture exceptions (HTTP webhook and password redaction) are documented in `eslint.config.js`. This does not replace Cloud analysis.
+- **Repair scope and handoff.** Local Detective, Fixer, diff-policy and Verifier tests cover surveyed files beyond the leader, product path removal and refusal, the explicit opt-in, and rejection independent of the model's file list. Reporter tests cover multiple members of a single unanalysed repair, incomplete local proof and an actual red gate. Only the locally verified, gate-OK proposals reduce the outstanding test count. The rehearsal reports below predate these changes.
+
+### Disposable systemd user service (not the fork rehearsal)
+
+- `systemd-analyze --user verify docs/nightjar.service` passed on systemd 255.4. Tested a runtime-linked copy as `nightjar-probe-i9y78tav@probe-1.service`. Kept the template's command, PATH, 30 s restart delay and kill mode. Used a private copy, a Git fixture with no remotes, `.venv-test`, fake Tirion (`/bin/false`), zero model pools, no patrol or webhooks, no target Sonar project and `RestrictAddressFamilies=AF_UNIX`. No live Tirion execution or network publication. `loginctl` reported `Linger=no`.
+- An `ExecStartPre` PATH probe in the user unit found `~/.local/bin/tirion`, `/usr/local/bin/node`, `/usr/bin/git` and `/usr/bin/gh`. With relevant inherited names removed and no `.env`, `journalctl --user -u` showed the missing `GEMINI_API_KEY`, `SONAR_TOKEN`, `SONARQUBE_TOKEN` check and exit 1 before state creation. Supplying only a synthetic `.env` started the fixture. Earlier probe setup mistakes (too short a dummy GH token, counting the separate writer lock as a night) were corrected and the entire test repeated.
+- SIGKILL to **only** the main process (862525) during survey caused systemd to start PID 863198, `NRestarts=1`, same `probe-1` plan and target commit. The fixture independently recorded seeds `2119267977, 470210164, 470210164`; SQLite showed `done(1), retried(2), done(2)`. Survey 2/2 finished with zero infra, `verify-log` printed `OK`, and the successful unit remained inactive 33 s later with no further launch. All temporary units were stopped and unlinked; manager reload and `LoadState=not-found` confirmed removal. This does not test sleep, reboot, logout or live provider availability. See [operations](OPERATIONS.md).
+
 ## Repository checks (preflight)
 
 **npm test: N/A until Prompt 1 scaffold**

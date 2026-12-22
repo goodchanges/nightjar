@@ -9,6 +9,8 @@ Type=exec
 WorkingDirectory=%h/nightjar
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 UMask=0077
+StandardOutput=journal
+StandardError=journal
 ExecStart=/usr/bin/env node src/cli.ts start %i
 Restart=on-failure
 RestartSec=30s
