@@ -1,4 +1,5 @@
 import { boundedText } from '../log/redact.ts';
+import { survival } from './survival.ts';
 import type { Finding, Snapshot } from '../state/report.ts';
 
 export function clean(value: string): string {
@@ -42,7 +43,7 @@ export function evidence(row: Finding) {
   const stages = check?.stages.map(stage => `${stage.name}: ${stage.passed ? 'passed' : 'failed'} (${stage.runs})`) ?? [];
   if (check?.baseline.length) stages.push(`Baseline: ${check.baseline.join(', ')}`);
   return [row.testId, before + interval, check ? rate(check.failures, runs) : 'not measured',
-    runs && check ? percent(check.odds) : 'unknown', diagnosis(row), stages.join('; ') || '—',
+    survival(lower95, runs), diagnosis(row), stages.join('; ') || '—',
     [row.status, row.decisionReason].filter(Boolean).join(': ')];
 }
 

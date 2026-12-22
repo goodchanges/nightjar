@@ -3,6 +3,7 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import { fix } from '../src/agents/fixer.ts';
+import { wilson } from '../src/agents/scout.ts';
 import { verify } from '../src/agents/verifier.ts';
 import { Night } from '../src/night.ts';
 import { pages } from '../src/report/pages.ts';
@@ -63,9 +64,9 @@ async function setup(options: { single?: boolean; real?: boolean; rejectedDiff?:
     }
   }
   const finding = { testId, kind: 'order-dependent' as const, commitSha, failures: seeds.length, runs: 4,
-    signatures: ['AssertionError'], failingSeeds: seeds, polluter: prepare, lower95: 0, upper95: 1, rate: seeds.length / 4 };
+    signatures: ['AssertionError'], failingSeeds: seeds, polluter: prepare, ...wilson(seeds.length, 4) };
   ledger.scout.record(finding);
-  if (!options.single) ledger.scout.record({ ...finding, testId: sibling, failures: 1, failingSeeds: [seeds[0]!],
+  if (!options.single) ledger.scout.record({ ...finding, testId: sibling, failures: 1, ...wilson(1, 4), failingSeeds: [seeds[0]!],
     polluter: '', reason: 'fails when run alone: needs state that an earlier test sets up' });
   ledger.repairs.group();
   ledger.repairs.decide('detective', testId, { status: 'briefed', brief });
@@ -112,7 +113,7 @@ test('replays every failing seed once in the patch, checks pair, isolated member
   expect(publish).toHaveBeenCalledOnce();
   expect(conclude).toHaveBeenCalledWith(pull, expect.stringContaining('gate: `OK`'), true);
   const body = publish.mock.calls[0]![0];
-  for (const expected of [testId, sibling, ...seeds.map(String), '2/4', '0/7', '0/8', '0.007813', 'session-1',
+  for (const expected of [testId, sibling, ...seeds.map(String), '2/4', '0/7', '0/8', 'passing all 7 runs would be about 1 in 3.', 'session-1',
     'diff policy: passed', 'replay: passed', 'isolate: passed', 'shuffled: passed', brief.hypothesis, always]) expect(body).toContain(expected);
   expect(body).toContain(`\`${prepare}\` → \`${testId}\``);
   const log = mirror(root, 'run.log');
@@ -122,7 +123,7 @@ test('replays every failing seed once in the patch, checks pair, isolated member
   }
   expect(log.indexOf('estimated verification')).toBeLessThan(log.indexOf('diff policy passed'));
   const evidence = JSON.parse(rows()[0]!.notes).verification;
-  expect(evidence.odds).toBe(0.5 ** 7);
+  expect(evidence.odds).toBe((1 - wilson(2, 4).lower95) ** 7);
   const report = pages(ctx.scout.ledger.report.snapshot(nightId), 'Morning. Coffee. Birds.');
   for (const page of [report.markdown, report.html]) {
     expect(page).toContain('0/7 (0%)');
@@ -130,6 +131,23 @@ test('replays every failing seed once in the patch, checks pair, isolated member
   }
   expect(gate.mock.calls[0]!.slice(0, 3)).toEqual(['test_fork', 17, evidence.sha]);
   expect(query(root, `SELECT seed FROM iterations WHERE phase='replay' ORDER BY iteration LIMIT 2`)).toEqual(seeds.map(seed => ({ seed })));
+});
+
+test('four survey observations and 230 clean checks use one conservative Wilson sentence in all three views', async () => {
+  const ctx = await setup({ single: true });
+  ctx.scout.config.verifyRepeats = 225; // two replays, the pair and two shuffled suites
+  const original = ctx.run.getMockImplementation()!;
+  ctx.run.mockImplementation((target, mode) => 'count' in mode
+    ? Promise.resolve({ results: Array.from({ length: mode.count }, (_, i) => pass(`${mode.testId}[${i + 1}-${mode.count}]`)) })
+    : original(target, mode));
+  await ctx.verify();
+  const sentence = 'If the test were still broken at its lowest plausible old failure rate (15%), the chance of passing all 230 runs would be about 1 in 10^16.';
+  const { markdown, html } = pages(ctx.scout.ledger.report.snapshot(nightId), 'Morning. Coffee. Birds.');
+  for (const page of [ctx.publish.mock.calls[0]![0], ctx.conclude.mock.calls[0]![1], markdown, html]) {
+    expect(page).toContain(sentence);
+    expect(page).toContain('0/230');
+    expect(page).not.toMatch(/\de-\d+|10\^16%/);
+  }
 });
 
 test('real pytest replays the recorded order, the direct pair, repeats and shuffled suites on a clean patch', async () => {

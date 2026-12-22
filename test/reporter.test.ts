@@ -75,7 +75,7 @@ test('both views use per-test ledger evidence, distinct accounting and one cache
   expect(JSON.stringify(request)).not.toMatch(/test_a|Stale clock|raw-diagnostic/);
   for (const view of [md(), html()]) {
     for (const detail of [intro, '(1-p)^n', 'Flake forecast', '3 flaky tests → this morning ⛅ 1', 'Needs you', 'What went wrong',
-      '4/25 (16%)', '0/200 (0%)', '1/6 (16.7%)', '0.0003%', 'Wilson 95%', 'gemini-3.5-flash-lite', 'clock-timezone',
+      '4/25 (16%)', '0/200 (0%)', '1/6 (16.7%)', 'passing all 200 runs would be about 1 in 10^4.', 'Wilson 95%', 'gemini-3.5-flash-lite', 'clock-timezone',
       'Stale clock', '75%', 'pair: failed (2)', 'baseline-id', 'cheating: skip', 'network', 'ERROR', `${pr}/checks`,
       'Tirion runs: 1', 'Tokens: 565', '$0.005271', 'Tokens: 150', '$0.025', 'tirion-failed']) expect(view).toContain(detail);
     expect(view).toContain('tirion-failed, exit 1: provider rejected request [REDACTED]');

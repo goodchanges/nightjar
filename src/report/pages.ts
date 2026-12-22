@@ -1,12 +1,13 @@
 import type { Finding, Snapshot } from '../state/report.ts';
 import { failureBlock } from './failures.ts';
 import { problems } from './incidents.ts';
+import { oddsExplanation } from './survival.ts';
 import { accounting, clean, evidence, forecast } from './summary.ts';
 
 const heading = 'Nightjar morning report';
 const columns = ['Test', 'Before', 'After', 'Clean-run odds', 'Root cause (hypothesis)', 'Verification', 'Decision', 'SonarQube gate', 'PR'];
 const caveat = 'Forecast counts verified proposals as well as merged fixes. A proposal has not changed the base branch. Infrastructure cases are excluded.';
-const odds = 'Rates show failures / observations. Survival odds: P(all n runs pass at the old failure rate p) = (1-p)^n. This assumes independent runs; it is not the probability that a fix is correct.';
+const odds = `Rates show failures / observations. ${oddsExplanation}`;
 
 function prUrl(row: Finding) {
   const url = clean(row.pr ?? '');

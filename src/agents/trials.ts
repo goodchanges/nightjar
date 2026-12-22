@@ -265,6 +265,6 @@ export async function trials(base: Scout, tree: { cwd: string; branch: string },
   if (!evidence.reason) await stage('shuffled', freshSuites(config.verifyShuffledSuites));
   for (const [i, count] of evidence.counts.entries()) {
     const member = members[i]!;
-    count.odds = (1 - member.failures / member.runs) ** (count.passes + count.failures);
+    count.odds = (1 - member.lower95) ** (count.passes + count.failures);
   }
 }

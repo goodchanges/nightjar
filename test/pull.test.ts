@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { initialEvidence } from '../src/agents/trials.ts';
 import { pullBody, pullTitle } from '../src/report/pull.ts';
+import { survival } from '../src/report/survival.ts';
 import type { Finding } from '../src/state/scout.ts';
 import { brief } from './repair-helpers.ts';
 
@@ -9,6 +10,14 @@ const members: Finding[] = Array.from({ length: 8 }, (_, i) => ({
   failingSeeds: [17, 23], signatures: ['AssertionError'], kind: 'order-dependent', commitSha: 'a'.repeat(40),
   lower95: 0, upper95: 1, rate: 0.5,
 }));
+
+test('the survival estimate handles missing evidence and extremely long streaks without underflow', () => {
+  expect(survival(0.15, 0)).toBe('unknown');
+  expect(survival(undefined, 3)).toBe('unknown');
+  expect(survival(0.5, 10_000)).toContain('1 in 10^3010.');
+  expect(survival(1, 1)).toContain('the one run would be about zero.');
+  expect(survival(0.05, 1)).toContain('the one run would be about 95%.');
+});
 
 test('the title describes the tests rather than the repair branch, with singular and plural forms', () => {
   expect(pullTitle(members, brief)).toBe('Nightjar: fix 8 flaky tests in test_login_rate_limit_split.py (shared-state)');
