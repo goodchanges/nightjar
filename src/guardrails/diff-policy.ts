@@ -14,6 +14,16 @@ export type Verdict = PolicyDetails & { ok: boolean; reasons: Reason[] };
 type Hunk = { path: string; before: string[]; after: string[]; added: number[]; removed: number[];
   oldStart: number; start: number; context: string };
 
+export function isTestFile(path: string) {
+  const parts = path.split('/');
+  const file = parts.pop()!;
+  return safeFile(path) && (parts.includes('tests') || file === 'conftest.py' || /^test_.*\.py$/.test(file) || file.endsWith('_test.py'));
+}
+
+export function permittedFiles(paths: readonly string[], allowProductEdits: boolean) {
+  return paths.filter(allowProductEdits ? safeFile : isTestFile);
+}
+
 export function describePolicy(verdict: Verdict) {
   return verdict.reasons.map(reason => {
     if (reason === 'outside-allowed-paths') {
@@ -114,8 +124,9 @@ function inspect(hunks: Hunk[], signal: AbortSignal, python: string): Promise<st
 }
 
 export async function checkDiff(
-  diff: string, allowed: readonly string[], signal = new AbortController().signal, python = 'python3',
+  diff: string, paths: readonly string[], signal = new AbortController().signal, python = 'python3', allowProductEdits = false,
 ): Promise<Verdict> {
+  const allowed = permittedFiles(paths, allowProductEdits);
   const reasons = new Set<Reason>();
   const review: Review = { file: '', outside: [], locations: [] };
   try {
@@ -138,8 +149,9 @@ export async function checkDiff(
 }
 
 export async function reviewWorktree(
-  cwd: string, sha: string, allowed: readonly string[], signal: AbortSignal, python: string,
+  cwd: string, sha: string, paths: readonly string[], signal: AbortSignal, python: string, allowProductEdits = false,
 ): Promise<Verdict> {
+  const allowed = permittedFiles(paths, allowProductEdits);
   // Full context gives the AST complete test/class boundaries, even for distant edits.
   const flags = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/', '-U1000000'];
   let diff = await git(cwd, signal, [...flags, sha, '--']);
@@ -152,5 +164,5 @@ export async function reviewWorktree(
   for (const file of untracked) {
     diff += await git(cwd, signal, [...flags, '--no-index', '--', '/dev/null', file]);
   }
-  return checkDiff(diff, allowed, signal, python);
+  return checkDiff(diff, allowed, signal, python, allowProductEdits);
 }

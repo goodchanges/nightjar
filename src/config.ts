@@ -41,6 +41,7 @@ export const configSchema = z.strictObject({
   maxGateRounds: z.int().nonnegative().default(2),
   maxVerifyRepairRounds: z.int().nonnegative().default(1),
   autoMerge: z.boolean().default(false),
+  allowProductEdits: z.boolean().default(false),
   discordWitness: z.boolean().default(false),
   budgets: z.strictObject({
     models: z.strictObject({

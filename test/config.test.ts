@@ -11,10 +11,12 @@ test('loads shift defaults and keeps explicitly lowered pool caps', () => {
   expect(loadConfig(join(root, 'nightjar.config.json'))).toEqual({
     ...config, surveyIterations: 150, surveyConcurrency: 4, isolationRepeats: 50, verifyRepeats: 200,
     verifyFreshRuns: 20, verifyShuffledSuites: 20, shiftEnd: '07:00', maxGateRounds: 2, maxVerifyRepairRounds: 1,
-    autoMerge: false, discordWitness: false,
+    autoMerge: false, allowProductEdits: false, discordWitness: false,
   });
   expect(configSchema.parse({ ...config, autoMerge: true, shiftEnd: '23:59' }).autoMerge).toBe(true);
   expect(configSchema.parse({ ...config, shiftEnd: null }).shiftEnd).toBeNull();
+  expect(configSchema.parse({ ...config, allowProductEdits: true }).allowProductEdits).toBe(true);
+  expect(loadConfig().allowProductEdits).toBe(false);
 });
 
 test('expands the default Tirion location and resolves explicit paths relative to the config', () => {
@@ -59,7 +61,7 @@ test('allows two attempts per Detective model without raising the default Fixer 
 test.each([
   { timezone: 'not/a/zone' }, { shiftEnd: '24:00' }, { shiftEnd: '07:60' },
   { baseBranch: '  ' }, { forkRemote: '' }, { targetRepoPath: 'invalid\0path' },
-  { targetTestPath: 'old' }, { autoMerge: 'false' }, { surveyIterations: 0 },
+  { allowProductEdits: 'false' }, { targetTestPath: 'old' }, { autoMerge: 'false' }, { surveyIterations: 0 },
   { targetTestPaths: [] }, { targetTestPaths: ['-x'] }, { targetTestPaths: ['a', 'a'] },
   { targetWorkdir: '../other' }, { targetPython: '' }, { targetPytestArgs: '--flag' },
   { surveyConcurrency: 0 }, { surveyConcurrency: 5 }, { surveyConcurrency: 1.5 },

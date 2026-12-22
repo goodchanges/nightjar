@@ -24,7 +24,7 @@ async function snapshot(scout: Scout, tree: Tree, brief: FixBrief, parent: strin
   await run('add', '-A', '--', ...paths);
   const diff = await run('diff', '--cached', '--no-renames', '--no-ext-diff', '--no-textconv', '-U1000000', scout.commitSha, '--');
   if (diff.split('\n').some(line => line.startsWith('+') && redact(line) !== line)) throw new Error('Sensitive addition');
-  const verdict = await checkDiff(diff, brief.filesToTouch, signal, python);
+  const verdict = await checkDiff(diff, brief.filesToTouch, signal, python, scout.config.allowProductEdits);
   if (!verdict.ok) return verdict;
   const index = (await run('write-tree')).trim();
   return (await run('-c', 'user.name=Nightjar', '-c', 'user.email=nightjar@localhost',
@@ -43,11 +43,11 @@ export async function checkedCommit(scout: Scout, tree: Tree, brief: FixBrief, p
   const current = await commitOf(tree.cwd, target.signal);
   if (current !== parent && current !== sha) throw new Error('Wrong worktree commit');
   await verifyTree({ ...scout, commitSha: current }, tree);
-  const verdict = await reviewWorktree(tree.cwd, scout.commitSha, brief.filesToTouch, target.signal, target.python);
+  const verdict = await reviewWorktree(tree.cwd, scout.commitSha, brief.filesToTouch, target.signal, target.python, scout.config.allowProductEdits);
   if (!verdict.ok) return rejected(verdict);
   if (!sha) {
     if (round) {
-      const delta = await reviewWorktree(tree.cwd, parent, brief.filesToTouch, target.signal, target.python);
+      const delta = await reviewWorktree(tree.cwd, parent, brief.filesToTouch, target.signal, target.python, scout.config.allowProductEdits);
       if (!delta.ok) return rejected(delta, `${kind} edit rejected`);
     }
     ledger.effects.start(key, 'commit');

@@ -165,7 +165,7 @@ async function repair(scout: Scout, brief: FixBrief, nightId: string, project: s
   if (status !== 'completed') return status;
   try {
     await verifyTree(scout, tree);
-    const verdict = await reviewWorktree(tree.cwd, commitSha, brief.filesToTouch, target.signal, target.python);
+    const verdict = await reviewWorktree(tree.cwd, commitSha, brief.filesToTouch, target.signal, target.python, scout.config.allowProductEdits);
     if (!verdict.ok) return `diff-rejected: ${describePolicy(verdict)}`;
     return tree;
   } catch {

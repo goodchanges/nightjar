@@ -97,7 +97,7 @@ export async function nightShift(root: string, nightId: string, signal: AbortSig
     const fingerprint = sha256(canonicalJson([commitSha, target.repo, target.python, target.selector,
       config.surveyIterations, config.isolationRepeats, config.verifyRepeats, config.verifyFreshRuns, config.verifyShuffledSuites,
       config.shiftEnd, config.timezone, config.maxGateRounds, config.maxVerifyRepairRounds, config.autoMerge, config.forkRemote,
-      config.baseBranch, config.targetSonarProjectKey ?? null]));
+      config.baseBranch, config.targetSonarProjectKey ?? null, config.allowProductEdits]));
     started = ledger.shift.start({ commitSha, selector: target.selector, planned: config.surveyIterations, fingerprint },
       resumeIndex(checkpoint));
     if (!started && !checkpoint) throw new Error('Missing completed checkpoint');

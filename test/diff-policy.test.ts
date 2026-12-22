@@ -104,7 +104,7 @@ test('evaluates every file, including staged and untracked files; never stages t
   writeFileSync(join(repo, 'test_new.py'), '@pytest.mark.skip\ndef test_new(): pass\n');
   expect((await inspect([file])).reasons).toContain('outside-allowed-paths');
   expect(await inspect(['allowed.py'])).toEqual({ ok: false, reasons: ['outside-allowed-paths'],
-    offendingPaths: [file, 'test_new.py'], allowedPaths: ['allowed.py'] });
+    offendingPaths: [file, 'test_new.py'], allowedPaths: [] });
   expect((await inspect([file, 'test_new.py'])).reasons).toContain('skip');
   expect(git('status', '--porcelain')).toContain('?? test_new.py');
   writeFileSync(join(repo, 'test_new.py'), 'def test_new():\n    assert 1\n');
@@ -114,10 +114,38 @@ test('evaluates every file, including staged and untracked files; never stages t
 test('scans a long hostile config key once and still detects dotted and hyphenated wait increases', async () => {
   const hostile = 'x.timeout-sleep.'.repeat(20_000) + 'not-a-setting';
   const diff = `--- a/settings.ini\n+++ b/settings.ini\n@@ -1,2 +1,2 @@\n ${hostile}\n-client.READ_TIMEOUT-sec = 1.5 sleep:2\n+client.READ_TIMEOUT-sec = 2 sleep:3`;
-  expect(await checkDiff(diff, ['settings.ini'])).toEqual({ ok: false, reasons: ['only-wait-increased'],
+  expect((await checkDiff(diff, ['settings.ini'])).reasons).toEqual(['outside-allowed-paths', 'only-wait-increased']);
+  expect(await checkDiff(diff, ['settings.ini'], undefined, undefined, true)).toEqual({ ok: false, reasons: ['only-wait-increased'],
     locations: [{ reason: 'only-wait-increased', path: 'settings.ini', line: 2 }] });
-  expect(await checkDiff(diff, ['settings.ini'], undefined, '/missing/python')).toEqual({ ok: false, reasons: ['unparseable-diff'],
+  expect((await checkDiff(diff, ['settings.ini'], undefined, '/missing/python')).reasons).toEqual(['outside-allowed-paths', 'unparseable-diff']);
+  expect(await checkDiff(diff, ['settings.ini'], undefined, '/missing/python', true)).toEqual({ ok: false, reasons: ['unparseable-diff'],
     locations: [{ reason: 'unparseable-diff', path: 'settings.ini' }] });
+});
+
+test.each(['conftest.py', 'app/conftest.py', 'app/test_api.py', 'app/api_test.py', 'tests/data.json', 'src/tests/helpers.py'])(
+  'accepts an in-brief test path %s', async path => {
+    const diff = `--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-x = 0\n+x = 1`;
+    expect(await checkDiff(diff, [path])).toEqual({ ok: true, reasons: [] });
+    expect((await checkDiff(diff, [])).reasons).toContain('outside-allowed-paths');
+  },
+);
+
+test.each(['src/backend/services/operator_resume_service.py', 'mytests/utils.py', 'tests.py', 'lib/test_a.py.bak', 'src/foo_test.py/bar.py'])(
+  'product path %s is denied even when listed, and opting in never bypasses the other rules', async path => {
+    const diff = `--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-x = 0\n+x = 1`;
+    expect(await checkDiff(diff, [path])).toEqual({ ok: false, reasons: ['outside-allowed-paths'], offendingPaths: [path], allowedPaths: [] });
+    expect((await checkDiff(diff, [path], undefined, undefined, true)).ok).toBe(true);
+    expect((await checkDiff(diff, [], undefined, undefined, true)).ok).toBe(false);
+  },
+);
+
+test('a product file cannot enter via an untracked or staged file in a forged allowlist', async () => {
+  const { repo, git, inspect } = sample();
+  writeFileSync(join(repo, 'service.py'), 'def only_for_tests(): pass\n');
+  for (const staged of [false, true]) {
+    if (staged) git('add', '--', 'service.py');
+    expect(await inspect(['service.py'])).toMatchObject({ ok: false, offendingPaths: ['service.py'], allowedPaths: [] });
+  }
 });
 
 test('empty, truncated, invalid Python and path traversal patches fail closed', async () => {
