@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { loadConfig } from '../src/config.ts';
+import { turnKey } from '../src/agents/fixer.ts';
 import { Night } from '../src/night.ts';
 import { config, mirror, nightId, query, workspace, writer } from './helpers.ts';
 
@@ -26,6 +27,30 @@ test('40-request Fixer turns and single Reporter calls share one 450-request poo
   expect(query(root, `SELECT SUM(json_extract(result_json,'$.maxModelRequests')) AS charged FROM side_effects
     WHERE kind='model' AND json_extract(result_json,'$.model')='gemini-3.5-flash-lite'`)).toEqual([{ charged: 450 }]);
   expect(resumed.reserveModel('detective', key, limits)).toMatchObject({ status: 'granted', maxModelRequests: 1 });
+});
+
+test('three groups can each fund an initial turn and two local repairs; all gate work still shares the cap', () => {
+  const { budgets: limits, maxVerifyRepairRounds } = loadConfig();
+  expect(maxVerifyRepairRounds).toBe(2);
+  const root = workspace();
+  const ledger = writer(root);
+  const branches = ['nightjar/fix-a', 'nightjar/fix-b', 'nightjar/fix-c'];
+  for (let round = 0; round <= maxVerifyRepairRounds; round++) {
+    for (const branch of branches) {
+      const work = turnKey(branch, 'verify', round);
+      expect(ledger.reserveModel('fixer', work, limits)).toMatchObject({ status: 'granted', maxModelRequests: 40 });
+      ledger.settleModel('fixer', work, 1, { status: 'done', result: true });
+    }
+  }
+  expect(query(root, `SELECT sum(json_extract(result_json,'$.maxModelRequests')) AS charged
+    FROM side_effects WHERE kind='model'`)).toEqual([{ charged: 360 }]);
+  ledger.close();
+  const resumed = writer(root);
+  for (const branch of branches.slice(0, 2)) {
+    expect(resumed.reserveModel('fixer', turnKey(branch, 'gate', 1), limits)).toMatchObject({ status: 'granted', maxModelRequests: 40 });
+  }
+  expect(resumed.reserveModel('fixer', turnKey(branches[2]!, 'gate', 1), limits)).toEqual({ status: 'budget-reached' });
+  expect(resumed.reserveModel('reporter', 'morning-intro', limits)).toMatchObject({ status: 'granted', maxModelRequests: 1 });
 });
 
 test('a crash charges the entire interrupted turn and only a settled result can be reused', () => {

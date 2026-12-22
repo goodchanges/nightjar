@@ -9,6 +9,7 @@
   "surveyConcurrency": 4,
   "surveyIterations": 100,
   "isolationRepeats": 50,
+  "maxVerifyRepairRounds": 2,
   "forkRemote": "origin",
   "baseBranch": "main",
   "allowProductEdits": false,
