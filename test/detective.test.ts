@@ -536,10 +536,25 @@ test('a silent provider reaches the 300 s wall clock, backs off, then has its ow
   expect(mirror(root, 'run.log').match(/attempt [1234] failed: timeout \(provider overloaded\)/g)).toHaveLength(4);
 });
 
-test.each([400, 401, 403, 422, 429, 500, 503, 599])('HTTP %i has no hidden provider retries or response logging', async status => {
+test('a transient model connection failure is recorded and charged before another attempt', async () => {
+  const { run, root } = setup();
+  const cause = Object.assign(new Error('private-transport-detail'), { code: 'ECONNRESET' });
+  send.mockRejectedValueOnce(new TypeError('fetch failed', { cause })).mockResolvedValueOnce(reply(modelBrief));
+  expect(await run()).toMatchObject({ status: 'briefed' });
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(sleep).toHaveBeenCalledOnce();
+  expect(query(root, `SELECT status FROM side_effects WHERE kind='model' ORDER BY rowid`)).toEqual([
+    { status: 'failed' }, { status: 'done' },
+  ]);
+  const log = mirror(root, 'run.log');
+  expect(log).toContain('attempt 1 failed: provider connection failed');
+  expect(log).not.toContain('private-transport-detail');
+});
+
+test.each([400, 401, 403, 408, 409, 422, 429, 500, 503, 599])('HTTP %i has no hidden provider retries or response logging', async status => {
   const { run, root } = setup();
   send.mockImplementation(async () => Response.json({ error: { message: 'response_format private-error' } }, { status }));
-  const attempts = status === 429 || status >= 500 ? 4 : 1;
+  const attempts = [408, 409, 429].includes(status) || status >= 500 ? 4 : 1;
   expect(await run()).toMatchObject({ status: 'needs-human', reason: expect.stringContaining(`HTTP ${status}`) });
   expect(send).toHaveBeenCalledTimes(attempts);
   expect(sleep).toHaveBeenCalledTimes(attempts - 1);

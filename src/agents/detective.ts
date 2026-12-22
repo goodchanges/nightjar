@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
-  agent, createProviderFromModel, ModelProviderHttpError, ModelProviderOperationDeadlineError,
+  agent, createProviderFromModel, isTransientModelError, ModelProviderHttpError, ModelProviderOperationDeadlineError,
   OmegaRuntime, ProviderRegistry, structuredOutput,
 } from '@future-agi/omega-core';
 import { z } from 'zod';
@@ -58,6 +58,7 @@ function detective(model: Grant['model'], allowProductEdits: boolean) {
 }
 
 class InvalidBrief extends Error {}
+class TransientTransport extends Error {}
 
 function parse(text: string, id: string): Diagnosis {
   const content = text.trim();
@@ -89,7 +90,7 @@ function classifyProviderError(error: unknown): never {
   if (error instanceof ModelProviderHttpError) {
     if (error.status === 503) throw new ProviderOverload('HTTP 503');
     if (error.status === 429) throw new ProviderOverload('rate-limited: HTTP 429', error.retryAfterMs);
-  }
+  } else if (isTransientModelError(error)) throw new TransientTransport();
   throw error;
 }
 
@@ -134,9 +135,11 @@ function failure(error: unknown, attempt: number): Failure {
     return { reason: `invalid-brief: ${detail}`, delay: backoff(100),
       correction: `Previous brief failed: ${detail}. Return one complete, corrected JSON object matching the schema.` };
   }
+  // A new budgeted diagnosis has no tools or external effects. Never replay inside one grant.
+  if (error instanceof TransientTransport) return { reason: 'provider connection failed', delay: backoff(1000) };
   if (error instanceof ModelProviderHttpError) {
     const { status } = error;
-    return { reason: `HTTP ${status}`, ...(status >= 500 && { delay: backoff(1000) }) };
+    return { reason: `HTTP ${status}`, ...(isTransientModelError(error) && { delay: backoff(1000) }) };
   }
   return { reason: 'detective-unavailable' };
 }
