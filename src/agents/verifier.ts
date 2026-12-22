@@ -257,10 +257,10 @@ async function processGroups(scout: Scout, nightId: string, check?: Recheck) {
     target.signal.throwIfAborted();
     const members = ledger.repairs.members(testId);
     const ids = members.map(member => member.testId);
-    const brief = validatedBrief(json, ids);
+    const brief = validatedBrief(json, ids, config.allowProductEdits);
     const tree = treeFor(target.root, testId, nightId);
     const project = config.targetSonarProjectKey;
-    if (!brief || tree.branch !== branch || !project) {
+    if (!brief?.filesToTouch.length || tree.branch !== branch || !project) {
       ledger.verification.finish(members, initialEvidence(members), { status: 'rejected', reason: 'invalid repair handoff' });
       continue;
     }

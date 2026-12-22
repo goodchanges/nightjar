@@ -103,6 +103,39 @@ test('a shared polluter and a same-file signature form one durable transitive gr
   expect(requests()[0].response_format.json_schema.schema.properties).not.toHaveProperty('memberTestFiles');
 });
 
+test.each([false, true])('product edits opt-in=%s still adds the surveyed test, not the polluter', async allow => {
+  const { night, target, root } = project();
+  night.config.allowProductEdits = allow;
+  const product = 'src/backend/services/operator_resume_service.py';
+  const hypothesis = 'Product bug: task lifetime is not managed.';
+  vi.spyOn(Sonar.prototype, 'openIssues').mockResolvedValue({ ok: true, value: [] });
+  send.mockResolvedValueOnce(reply({ ...modelBrief, hypothesis, filesToTouch: [product] }));
+  await investigate(night, target);
+  const stored = validatedBrief(night.ledger.repairs.briefs()[0]!.brief, [testId], allow)!;
+  expect(stored.filesToTouch).toEqual(allow ? [product, file] : [file]);
+  expect(night.ledger.report.snapshot(nightId).findings[0]!.brief?.hypothesis).toBe(hypothesis);
+  expect(mirror(root, 'run.log').includes(product)).toBe(!allow);
+  const system = requests()[0].messages[0].content;
+  expect(system.includes('product bug')).toBe(!allow);
+  for (const prompt of [system, fixerPrompt(stored, 'test_fork', 'main', false, allow)]) {
+    expect(prompt.includes('setup, teardown or isolation; never change product code')).toBe(!allow);
+  }
+});
+
+test('a product-only diagnosis without an eligible test file preserves the reason without a repair', async () => {
+  const { run, input, night, root } = setup();
+  input.test.file = 'src/legacy_spec.py';
+  const hypothesis = 'Product bug: unfinished work outlives the request.';
+  send.mockResolvedValueOnce(reply({ ...modelBrief, hypothesis, filesToTouch: ['src/service.py'] }));
+  const result = await run();
+  const reason = 'the fix seems to need a product code change';
+  expect(result).toEqual({ status: 'needs-human', reason, hypothesis });
+  night.ledger.repairs.decide('detective', testId, result);
+  expect(night.ledger.repairs.briefs()).toEqual([]);
+  expect(night.ledger.report.snapshot(nightId).findings[0]).toMatchObject({ reason: hypothesis, decisionReason: reason });
+  expect(mirror(root, 'run.log')).toContain('src/service.py');
+});
+
 test('does not invent unavailable issue results or read an unselected path', async () => {
   const { target, finding } = project();
   const sonar = new Sonar('fork', scope);

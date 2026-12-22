@@ -11,7 +11,7 @@ import type { FixBrief } from '../agents/detective.ts';
 type Stored = Pick<Finding, 'testId' | 'kind' | 'runs' | 'failures'> & {
   failingSeeds: string; notes: string; polluter: string | null;
 };
-type Decision = { status: 'briefed'; brief: FixBrief } | { status: 'needs-human'; reason: string }
+type Decision = { status: 'briefed'; brief: FixBrief } | { status: 'needs-human'; reason: string; hypothesis?: string }
   | { status: 'patched'; branch: string } | { status: 'diff-rejected'; reason: string };
 
 /** The workflow checkpoint contains step names only. Persist handoffs per test, not in Omega snapshots. */
@@ -193,7 +193,7 @@ export class Repairs {
       const testIds = this.members(testId).map(member => member.testId);
       const details = decision.status === 'briefed'
         ? { brief: { ...decision.brief, ...(testIds.length > 1 && { testIds }) }, briefModel: author }
-        : { decisionReason: reason };
+        : { decisionReason: reason, ...('hypothesis' in decision && decision.hypothesis && { reason: boundedText(decision.hypothesis) }) };
       const row = this.#db.prepare(`UPDATE flaky_tests SET status=?, fix_branch=coalesce(?, fix_branch),
         notes=json_patch(notes, ?) WHERE ${groupKey}=? AND status=?`)
         .run(decision.status, branch, JSON.stringify(details), localIdentity(testId), prior);

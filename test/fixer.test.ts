@@ -128,6 +128,18 @@ test('one Tirion prompt, budget reservation and worktree cover every group membe
   expect(query(root, `SELECT kind FROM side_effects WHERE kind='model'`)).toHaveLength(1);
 });
 
+test('a stored product-only brief cannot buy a Tirion turn under the default policy', async () => {
+  const { night, root, target, commitSha } = project();
+  const { ledger, config } = night;
+  ledger.repairs.decide('detective', testId, { status: 'briefed', brief: { ...brief, filesToTouch: ['src/service.py'] } });
+  const invoke = vi.spyOn(LocalSandbox.prototype, 'run');
+  await fix({ ledger, config, target, commitSha }, nightId);
+  expect(invoke).not.toHaveBeenCalled();
+  expect(query(root, 'SELECT kind FROM side_effects')).toEqual([]);
+  expect(ledger.report.snapshot(nightId).findings[0]).toMatchObject({ status: 'needs-human',
+    decisionReason: 'the fix seems to need a product code change' });
+});
+
 test('a linked worktree root fails closed, before spending a model request', async () => {
   const { root, repo, invoke, run, findings } = setup();
   symlinkSync(repo, join(root, 'worktrees'));
