@@ -21,7 +21,8 @@ type Published = { pull: Pull; gate: Gate; nextCheck?: number };
 const unanalysed = 'verified locally; SonarQube never analysed this commit';
 
 function pending(gate: Gate) {
-  return ['TIMEOUT', 'UNAVAILABLE'].includes(gate.status) || /^HTTP_(?:404|408|429|5\d\d)$/.test(gate.status);
+  // A transport error or unreadable response is not an analysis of this patch.
+  return ['TIMEOUT', 'UNAVAILABLE', 'INVALID_RESPONSE', 'NOT_CONFIGURED'].includes(gate.status) || gate.status.startsWith('HTTP_');
 }
 
 function note(scout: Scout, message: string) {
@@ -100,7 +101,7 @@ async function recheck(group: Group, sha: string, key: string, previous: Publish
   const saved = effects.get<Published>(receipt);
   if (saved) return saved;
   const now = Date.now();
-  if (!check?.final && (now < nextCheck! || !verification.claimGateCheck(pull.number, now))) return;
+  if (!check?.final && (now < (nextCheck ?? 0) || !verification.claimGateCheck(pull.number, now))) return;
   const ms = check?.final ? remaining(scout, `deadline:${receipt}`, 120_000) : 60_000;
   const gate = await readGate(group, pull, sha, ms, !check?.final);
   if (pending(gate) && !check?.final) return;
@@ -243,10 +244,14 @@ async function processGroup(group: Group) {
 }
 
 export function recheckPending(scout: Scout, nightId: string, check: Recheck) {
-  return verify(scout, nightId, check);
+  return processGroups(scout, nightId, check);
 }
 
-export async function verify(scout: Scout, nightId: string, check?: Recheck) {
+export function verify(scout: Scout, nightId: string) {
+  return processGroups(scout, nightId);
+}
+
+async function processGroups(scout: Scout, nightId: string, check?: Recheck) {
   const { ledger, config, target } = scout;
   for (const { testId, branch, brief: json } of ledger.repairs.patched(Boolean(check))) {
     target.signal.throwIfAborted();

@@ -322,6 +322,18 @@ test('a changed PR head during late approval fails closed without trying a repai
   expect(ctx.publish).toHaveBeenCalledOnce();
 });
 
+test('a restart during the last check keeps its original two-minute deadline, not a fresh poll', async () => {
+  const ctx = await pendingGate('INVALID_RESPONSE');
+  ctx.gate.mockImplementationOnce(async () => { ctx.controller.abort(); throw new Error('interrupted'); });
+  await expect(ctx.check(true)).rejects.toThrow(/abort/i);
+  await reopen(ctx);
+  vi.setSystemTime(Date.now() + 85_000);
+  await ctx.check(true);
+  expect(ctx.gate.mock.calls.map(args => args[5])).toEqual([600_000, 120_000, 35_000]);
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+  expect(ctx.publish).toHaveBeenCalledOnce();
+});
+
 test('a crash after the late result reuses the decision but still reconciles the PR head and label', async () => {
   const ctx = await pendingGate();
   ctx.conclude.mockImplementationOnce(async () => { ctx.controller.abort(); ctx.controller.signal.throwIfAborted(); });
