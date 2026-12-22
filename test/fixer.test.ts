@@ -54,7 +54,7 @@ test('exit 75 retries in the same isolated branch, preserves work and records bo
   expect(invoke.mock.calls[1]![0].cwd).toBe(first.cwd);
   expect(invoke.mock.calls[1]![0].stdin).toContain('Preserve completed work');
   for (const fragment of ['Fix the root cause', 'Do not skip', 'xfail', 'retry', 'delete tests', 'loosen assertions',
-    'Touch only the listed files unless needed', 'Before editing', 'sonarqube_ci', 'test_fork', 'Introduce no new issues',
+    'Edit only the files in filesToTouch. A change to any other file is rejected automatically.', 'Before editing', 'sonarqube_ci', 'test_fork', 'Introduce no new issues',
     brief.hypothesis, brief.plannedFix, file]) expect(first.stdin).toContain(fragment);
   expect(findings()).toMatchObject([{ status: 'patched', fix_branch: expect.stringMatching(/^nightjar\/fix-test-order.*-night-1$/) }]);
   expect(git('worktree', 'list', '--porcelain')).toContain(`worktree ${first.cwd}`);

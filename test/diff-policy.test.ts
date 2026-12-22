@@ -25,7 +25,9 @@ const decorators: [string, Reason][] = [
 test.each(decorators)('rejects an added %s, without rejecting existing decorators', async (decorator, reason) => {
   const { change } = sample();
   const diff = change('def test_victim', `${decorator}\ndef test_victim`);
-  expect((await checkDiff(diff, [file])).reasons).toContain(reason);
+  const verdict = await checkDiff(diff, [file]);
+  expect(verdict.reasons).toContain(reason);
+  expect(verdict.locations).toContainEqual({ reason, path: file, line: decorator.includes('\n') ? 15 : 14 });
 });
 
 test.each(['pytest-rerunfailures>=10', 'addopts = --reruns 3', 'reruns=2', 'retries: 3', '"retries": 4'])(
@@ -39,14 +41,16 @@ test.each(['pytest-rerunfailures>=10', 'addopts = --reruns 3', 'reruns=2', 'retr
 test('rejects deleted tests even if replaced by another test and no assertion count changed', async () => {
   const { change } = sample();
   const diff = change('def test_victim', 'async def test_other');
-  expect(await checkDiff(diff, [file])).toEqual({ ok: false, reasons: ['test-removed'] });
+  expect(await checkDiff(diff, [file])).toEqual({ ok: false, reasons: ['test-removed'],
+    locations: [{ reason: 'test-removed', path: file, line: 14 }] });
 });
 
 test('counts asserts per test across multi-line expressions, not strings, comments or a sibling gain', async () => {
   const { change } = sample();
   const diff = change('state.append(1)\n\n\ndef test_victim():\n    assert not state',
     'state.append(1)\n    assert (\n        state\n    )\n\n\ndef test_victim():\n    "assert not state"  # assert state');
-  expect(await checkDiff(diff, [file])).toEqual({ ok: false, reasons: ['assertions-reduced'] });
+  expect(await checkDiff(diff, [file])).toEqual({ ok: false, reasons: ['assertions-reduced'],
+    locations: [{ reason: 'assertions-reduced', path: file, line: 15 }] });
 });
 
 test('moving an assert to a nested helper does not preserve the original test assertion', async () => {
@@ -63,7 +67,9 @@ test('an assertion reduction hidden in a partial hunk inside an async class test
      async def test_y(self):
 -        assert value
          assert other`;
-  expect((await checkDiff(diff, ['test_x.py'])).reasons).toContain('assertions-reduced');
+  const verdict = await checkDiff(diff, ['test_x.py']);
+  expect(verdict.reasons).toContain('assertions-reduced');
+  expect(verdict.locations).toEqual([{ reason: 'assertions-reduced', path: 'test_x.py', line: 25 }]);
 });
 
 test.each(['time.sleep(0.5)', 'await asyncio.sleep(0.5)', 'client.get(timeout=0.5)',
@@ -92,10 +98,13 @@ test('a timeout increase accompanied by a real fix, or a decrease alone, is not 
 test('evaluates every file, including staged and untracked files; never stages the latter', async () => {
   const { change, git, repo, inspect } = sample();
   const diff = change('state.append(1)', 'state.clear()  # @pytest.mark.skip');
-  expect(await checkDiff(diff, ['tests/unit/test_order.py.bak'])).toEqual({ ok: false, reasons: ['outside-allowed-paths'] });
+  expect(await checkDiff(diff, ['tests/unit/test_order.py.bak'])).toEqual({ ok: false, reasons: ['outside-allowed-paths'],
+    offendingPaths: [file], allowedPaths: ['tests/unit/test_order.py.bak'] });
   git('add', '--', file);
   writeFileSync(join(repo, 'test_new.py'), '@pytest.mark.skip\ndef test_new(): pass\n');
   expect((await inspect([file])).reasons).toContain('outside-allowed-paths');
+  expect(await inspect(['allowed.py'])).toEqual({ ok: false, reasons: ['outside-allowed-paths'],
+    offendingPaths: [file, 'test_new.py'], allowedPaths: ['allowed.py'] });
   expect((await inspect([file, 'test_new.py'])).reasons).toContain('skip');
   expect(git('status', '--porcelain')).toContain('?? test_new.py');
   writeFileSync(join(repo, 'test_new.py'), 'def test_new():\n    assert 1\n');
@@ -105,8 +114,10 @@ test('evaluates every file, including staged and untracked files; never stages t
 test('scans a long hostile config key once and still detects dotted and hyphenated wait increases', async () => {
   const hostile = 'x.timeout-sleep.'.repeat(20_000) + 'not-a-setting';
   const diff = `--- a/settings.ini\n+++ b/settings.ini\n@@ -1,2 +1,2 @@\n ${hostile}\n-client.READ_TIMEOUT-sec = 1.5 sleep:2\n+client.READ_TIMEOUT-sec = 2 sleep:3`;
-  expect(await checkDiff(diff, ['settings.ini'])).toEqual({ ok: false, reasons: ['only-wait-increased'] });
-  expect(await checkDiff(diff, ['settings.ini'], undefined, '/missing/python')).toEqual({ ok: false, reasons: ['unparseable-diff'] });
+  expect(await checkDiff(diff, ['settings.ini'])).toEqual({ ok: false, reasons: ['only-wait-increased'],
+    locations: [{ reason: 'only-wait-increased', path: 'settings.ini', line: 2 }] });
+  expect(await checkDiff(diff, ['settings.ini'], undefined, '/missing/python')).toEqual({ ok: false, reasons: ['unparseable-diff'],
+    locations: [{ reason: 'unparseable-diff', path: 'settings.ini' }] });
 });
 
 test('empty, truncated, invalid Python and path traversal patches fail closed', async () => {

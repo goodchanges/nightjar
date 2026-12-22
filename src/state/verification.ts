@@ -3,13 +3,13 @@ import { boundedText, localIdentity } from '../log/redact.ts';
 import type { Diagnostic } from '../tools/diagnostics.ts';
 import type { RunLog } from '../log/runlog.ts';
 import { complete, type IterationKey, type TestResult } from './iterations.ts';
-import type { Reason } from '../guardrails/diff-policy.ts';
+import type { PolicyDetails, Reason } from '../guardrails/diff-policy.ts';
 import { groupKey } from './groups.ts';
 import { baseSample, type Finding } from './scout.ts';
 
 export type Stage = { name: string; passed: boolean; runs: number; seeds: number[] };
 export type Counts = { testId: string; passes: number; failures: number; odds: number };
-export type Rejection = { stage: string; failingTestIds: string[]; reason: string; seed?: number; output?: string; reasons?: Reason[] };
+export type Rejection = PolicyDetails & { stage: string; failingTestIds: string[]; reason: string; seed?: number; output?: string; reasons?: Reason[] };
 export type Attribution = { testId: string; seed: number; decision: 'pre-existing' | 'inconclusive' | 'regression' };
 export type Evidence = {
   comparisons: Attribution[];

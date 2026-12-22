@@ -565,6 +565,27 @@ test('infrastructure failure is reported and blocks publication without speculat
   expect(snapshot.diagnostics[0]).toContain(`${testId} — error\nsetup error [REDACTED]\nmissing report`);
 });
 
+test('the repair must restore every forbidden file and keep the original allowed paths', async () => {
+  const ctx = await setup();
+  const other = 'tests/unit/test_classification.py';
+  const path = join(ctx.cwd, other);
+  const base = readFileSync(path, 'utf8');
+  writeFileSync(path, base + '\n# outside the brief\n');
+  ctx.tirion.mockImplementationOnce(async cmd => {
+    expect(cmd.stdin).toContain('restore these files to the base version and make the fix only in the allowed files');
+    expect(cmd.stdin).not.toContain('unless needed');
+    writeFileSync(path, base);
+    return done('restored');
+  });
+  await ctx.verify();
+  expect(feedback(ctx)).toMatchObject({ reasons: ['outside-allowed-paths'], offendingPaths: [other], allowedPaths: [file] });
+  const reason = `outside-allowed-paths: ["${other}"]; allowed paths: ["${file}"]`;
+  expect(feedback(ctx).reason).toContain(reason);
+  expect(mirror(ctx.root, 'run.log')).toContain(reason);
+  expect(JSON.parse(ctx.rows()[0]!.notes).brief.filesToTouch).toEqual([file]);
+  expect(ctx.rows()[0]!.status).toBe('ready-for-human');
+});
+
 test('an initial Fixer diff rejection gets its machine-readable reasons before any pytest launch', async () => {
   const ctx = await setup({ rejectedDiff: true });
   expect(ctx.rows()[0]!.status).toBe('diff-rejected');
@@ -575,7 +596,9 @@ test('an initial Fixer diff rejection gets its machine-readable reasons before a
     return done('restored');
   });
   await ctx.verify();
-  expect(feedback(ctx)).toMatchObject({ stage: 'diff policy', reasons: ['assertions-reduced'], failingTestIds: [testId, sibling] });
+  expect(feedback(ctx)).toMatchObject({ stage: 'diff policy', reasons: ['assertions-reduced'], failingTestIds: [testId, sibling],
+    locations: [{ reason: 'assertions-reduced', path: file, line: 15 }] });
+  expect(mirror(ctx.root, 'run.log')).toContain(`assertions-reduced at ${file}:15`);
   expect(ctx.rows()[0]!.status, mirror(ctx.root, 'run.log')).toBe('ready-for-human');
   expect(ctx.run).toHaveBeenCalledTimes(9);
   expect(ctx.publish).toHaveBeenCalledOnce();

@@ -1,14 +1,34 @@
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { boundedText } from '../log/redact.ts';
 import { safeFile } from '../tools/evidence.ts';
 import { git } from '../tools/git.ts';
 
 const rules = z.enum(['skip', 'skipif', 'xfail', 'flaky', 'reruns', 'test-removed', 'assertions-reduced',
   'only-wait-increased', 'outside-allowed-paths', 'unparseable-diff', 'empty-diff']);
 export type Reason = z.infer<typeof rules>;
-export type Verdict = { ok: boolean; reasons: Reason[] };
-type Hunk = { path: string; before: string[]; after: string[]; added: number[]; context: string };
+const location = z.object({ reason: rules, path: z.string(), line: z.int().positive().optional() });
+export type PolicyDetails = { locations?: z.infer<typeof location>[]; offendingPaths?: string[]; allowedPaths?: string[] };
+export type Verdict = PolicyDetails & { ok: boolean; reasons: Reason[] };
+type Hunk = { path: string; before: string[]; after: string[]; added: number[]; removed: number[];
+  oldStart: number; start: number; context: string };
+
+export function describePolicy(verdict: Verdict) {
+  return verdict.reasons.map(reason => {
+    if (reason === 'outside-allowed-paths') {
+      return `${reason}: ${JSON.stringify(verdict.offendingPaths)}; allowed paths: ${JSON.stringify(verdict.allowedPaths)}`;
+    }
+    const places = verdict.locations?.filter(item => item.reason === reason)
+      .map(({ path, line }) => line ? `${path}:${line}` : path);
+    return places?.length ? `${reason} at ${places.join(', ')}` : reason;
+  }).join('; ');
+}
+
+export function outside(offending: string[], allowed: readonly string[]): Verdict {
+  return { ok: false, reasons: ['outside-allowed-paths'], offendingPaths: [...new Set(offending)].map(boundedText),
+    allowedPaths: allowed.map(boundedText) };
+}
 const helper = fileURLToPath(new URL('./python_policy.py', import.meta.url));
 
 function fileName(header: string) {
@@ -21,11 +41,12 @@ function fileName(header: string) {
 }
 
 function readHunk(lines: string[], index: number, path: string) {
-  const match = /^@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@(.*)$/.exec(lines[index++]!);
+  const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$/.exec(lines[index++]!);
   if (!match) throw new Error('Invalid hunk header');
-  const old = Number(match[1] ?? 1);
-  const next = Number(match[2] ?? 1);
-  const hunk: Hunk = { path, before: [], after: [], added: [], context: match[3]!.trim() };
+  const old = Number(match[2] ?? 1);
+  const next = Number(match[4] ?? 1);
+  const hunk: Hunk = { path, before: [], after: [], added: [], removed: [], oldStart: Number(match[1]),
+    start: Number(match[3]), context: match[5]!.trim() };
   while (hunk.before.length < old || hunk.after.length < next) {
     const line = lines[index++];
     if (line === '\\ No newline at end of file') continue;
@@ -33,6 +54,7 @@ function readHunk(lines: string[], index: number, path: string) {
     if (line[0] !== '+') hunk.before.push(line.slice(1));
     if (line[0] !== '-') hunk.after.push(line.slice(1));
     if (line[0] === '+') hunk.added.push(hunk.after.length);
+    if (line[0] === '-') hunk.removed.push(hunk.before.length);
   }
   if (hunk.before.length !== old || hunk.after.length !== next) throw new Error('Inconsistent hunk');
   return { hunk, index };
@@ -44,9 +66,15 @@ function gitPaths(header: string) {
   return pair.slice(1);
 }
 
-function parse(diff: string, allowed: Set<string>, reasons: Set<Reason>) {
+type Review = { file: string; outside: string[]; locations: z.infer<typeof location>[] };
+
+function parse(diff: string, allowed: Set<string>, reasons: Set<Reason>, review: Review) {
   function requireAllowed(paths: string[]) {
-    if (paths.some(path => path && !allowed.has(path))) reasons.add('outside-allowed-paths');
+    review.file = paths.at(-1) || paths[0]!;
+    for (const path of paths) if (path && !allowed.has(path)) {
+      reasons.add('outside-allowed-paths');
+      review.outside.push(path);
+    }
   }
   const lines = diff.split(/\r?\n/);
   const hunks: Hunk[] = [];
@@ -68,6 +96,7 @@ function parse(diff: string, allowed: Set<string>, reasons: Set<Reason>) {
     } else if (line && !/^(?:index |(?:new|deleted) file mode 100[67]\d{2}$|\\ No newline at end of file$)/.test(line)) {
       // Reject binary, symlink, submodule, mode-only, rename-only and unknown changes.
       reasons.add('unparseable-diff');
+      if (review.file) review.locations.push({ reason: 'unparseable-diff', path: review.file });
     }
   }
   if (!hunks.length) reasons.add('empty-diff');
@@ -88,17 +117,24 @@ export async function checkDiff(
   diff: string, allowed: readonly string[], signal = new AbortController().signal, python = 'python3',
 ): Promise<Verdict> {
   const reasons = new Set<Reason>();
+  const review: Review = { file: '', outside: [], locations: [] };
   try {
-    const hunks = parse(diff, new Set(allowed), reasons);
+    const hunks = parse(diff, new Set(allowed), reasons, review);
     if (hunks.length) {
       const output = await inspect(hunks, signal, python);
-      for (const reason of z.array(rules).parse(JSON.parse(output))) reasons.add(reason);
+      for (const item of z.array(location).parse(JSON.parse(output))) {
+        reasons.add(item.reason);
+        review.locations.push(item);
+      }
     }
   } catch {
     signal.throwIfAborted();
     reasons.add('unparseable-diff');
+    if (review.file) review.locations.push({ reason: 'unparseable-diff', path: review.file });
   }
-  return { ok: reasons.size === 0, reasons: [...reasons] };
+  const locations = review.locations.map(item => ({ ...item, path: boundedText(item.path) }));
+  return { ...(review.outside.length && outside(review.outside, allowed)), ...(locations.length && { locations }),
+    ok: reasons.size === 0, reasons: [...reasons] };
 }
 
 export async function reviewWorktree(
@@ -108,8 +144,12 @@ export async function reviewWorktree(
   const flags = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/', '-U1000000'];
   let diff = await git(cwd, signal, [...flags, sha, '--']);
   const untracked = (await git(cwd, signal, ['ls-files', '--others', '-z'])).split('\0').filter(Boolean);
+  const extra = untracked.filter(file => !safeFile(file) || !allowed.includes(file));
+  if (extra.length) {
+    const tracked = await git(cwd, signal, ['diff', '--no-renames', '--name-only', '-z', sha, '--']);
+    return outside([...tracked.split('\0').filter(file => file && !allowed.includes(file)), ...extra], allowed);
+  }
   for (const file of untracked) {
-    if (!safeFile(file) || !allowed.includes(file)) return { ok: false, reasons: ['outside-allowed-paths'] };
     diff += await git(cwd, signal, [...flags, '--no-index', '--', '/dev/null', file]);
   }
   return checkDiff(diff, allowed, signal, python);

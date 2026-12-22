@@ -61,7 +61,7 @@ async function verifyRound(group: Group, cursor: Cursor) {
   if ('reason' in commit) {
     proof.reason = commit.reason;
     proof.rejection = { stage: policy.name, failingTestIds: members.map(row => row.testId),
-      reason: commit.reason, reasons: commit.reasons };
+      reason: commit.reason, ...commit.verdict };
   } else {
     proof.sha = commit.sha;
     await trials(scout, tree, commit.sha, members, proof);
