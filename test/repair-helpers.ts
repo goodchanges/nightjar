@@ -24,7 +24,7 @@ export function checkout(pools = budgets.pools) {
     targetSonarProjectKey: 'test_fork', targetTestPaths: ['unit/test_order.py', 'unit/test_classification.py'] });
   const repo = join(root, 'target');
   cpSync(fixture.targetRepoPath, repo, { recursive: true });
-  const git = (...args: string[]) => execFileSync('git', args, {
+  const git = (...args: string[]) => execFileSync('/usr/bin/git', args, {
     cwd: repo, timeout: 5000, env: { PATH: '/usr/bin:/bin' }, encoding: 'utf8',
   }).trim();
   git('init', '-q', '-b', 'main');

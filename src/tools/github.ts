@@ -37,7 +37,7 @@ function configuredToken() {
 export async function publishingToken(signal: AbortSignal): Promise<string | undefined> {
   const { GH_CONFIG_DIR, XDG_CONFIG_HOME, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS } = process.env;
   const token = configuredToken() || await new Promise<string>(resolve => {
-    const child = execFile('gh', ['auth', 'token', '--hostname', 'github.com', '--no-refresh'], {
+    const child = execFile('/usr/bin/gh', ['auth', 'token', '--hostname', 'github.com', '--no-refresh'], {
       cwd: homedir(), signal, timeout: 10_000, killSignal: 'SIGKILL', maxBuffer: 8192, encoding: 'utf8',
       env: { PATH: path, HOME: homedir(), GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', GH_TELEMETRY: '0',
         GH_CONFIG_DIR, XDG_CONFIG_HOME, XDG_RUNTIME_DIR, DBUS_SESSION_BUS_ADDRESS },

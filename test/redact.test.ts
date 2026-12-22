@@ -35,7 +35,7 @@ test('matches longer secrets literally and redacts before cutting a stream', () 
   for (const [name, value] of Object.entries(fake)) vi.stubEnv(name, value);
   expect(redact(Object.values(fake).join(' '))).toBe(Object.values(fake).map(() => '[REDACTED]').join(' '));
   const text = boundedText('a'.repeat(outputLimit - 5) + fake.GEMINI_API_KEY + 'tail');
-  expect(text.length).toBe(outputLimit);
+  expect(text).toHaveLength(outputLimit);
   expect(text).not.toContain('plant');
 });
 

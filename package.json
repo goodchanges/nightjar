@@ -30,6 +30,7 @@
     "@types/sax": "1.2.7",
     "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.17.0",
+    "eslint-plugin-sonarjs": "4.2.3",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",
     "vitest": "5.1.2"

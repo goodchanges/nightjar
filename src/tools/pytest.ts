@@ -50,7 +50,7 @@ function pytestTail(text: string, lineLimit: number) {
     lines.push(clean.slice(Math.max(start, end - lineLimit), end).toWellFormed());
     end = start - 1;
   }
-  return lines.reverse().join('\n');
+  return lines.toReversed().join('\n');
 }
 
 export async function runPytest(target: Target, mode: Mode, timeoutMs = 900_000): Promise<Run> {

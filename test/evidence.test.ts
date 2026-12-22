@@ -120,7 +120,7 @@ test.each([13_091, 90_000])('caps the escaped prompt including instructions and 
   const { prompt, sizes } = buildPrompt(evidence, instructions, 'Fix fields: evidence, confidence')!;
   expect(instructions.length + prompt.length).toBeLessThanOrEqual(40_000);
   expect(sizes).toContain(`total=${instructions.length + prompt.length}`);
-  expect(sizes).toMatch(/^prompt chars: (?:\w+=\d+ ?)+$/);
+  expect(sizes).toMatch(/^prompt chars: \w+=\d+(?: \w+=\d+)*$/);
   expect(sizes).toContain('fixture2=');
   const data = JSON.parse(prompt);
   expect(data.finding.testId).toBe(testId);

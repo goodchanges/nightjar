@@ -98,7 +98,7 @@ function setup(autoMerge = false) {
   const target = targetFor(root, config, controller.signal, () => {});
   // Rejected endpoints should not even need a database. Where effects are reached use real SQLite.
   let ledger: ReturnType<typeof writer> | undefined;
-  const scout = { get ledger() { return ledger ??= writer(root); }, config, target, commitSha: '0'.repeat(40) };
+  const scout = { get ledger() { ledger ??= writer(root); return ledger; }, config, target, commitSha: '0'.repeat(40) };
   const server = new Server();
   exec.mockImplementation(server.transport.bind(server));
   const client = (oid = sha, name = branch) => new GitHub(scout, '/fixture', name, oid, title);
@@ -420,7 +420,7 @@ test.each(['success', 'failed', 'blank', 'multiline'])('startup uses a single no
   });
   expect(await publishingToken(new AbortController().signal)).toBe(mode === 'success' ? secret : undefined);
   expect(exec).toHaveBeenCalledOnce();
-  expect(exec).toHaveBeenCalledWith('gh', ['auth', 'token', '--hostname', 'github.com', '--no-refresh'],
+  expect(exec).toHaveBeenCalledWith('/usr/bin/gh', ['auth', 'token', '--hostname', 'github.com', '--no-refresh'],
     expect.objectContaining({ timeout: 10_000, env: expect.objectContaining({ GH_PROMPT_DISABLED: '1' }) }), expect.any(Function));
   expect(exec.mock.calls[0]![2].env).not.toHaveProperty('GEMINI_API_KEY');
 });

@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { onTestFinished } from 'vitest';
 import type { Config } from '../src/config.ts';
 import { Ledger } from '../src/state/ledger.ts';
+import { privateDirectory } from '../src/tools/private-directory.ts';
 
 export const nightId = 'night-1';
 export const key = { phase: 'survey', commitSha: 'abc', testSelector: 'tests/unit', iteration: 1 };
@@ -32,7 +33,8 @@ function scratchDirectory() {
         .find(line => line.split(' ')[4] === '/dev/shm');
       const { bavail, bsize } = statfsSync('/dev/shm');
       if (mount?.includes(' - tmpfs ') && !mount.includes('noexec') && bavail * bsize >= 256 * 1024 ** 2) {
-        return mkdtempSync('/dev/shm/nightjar-test-');
+        const parent = privateDirectory(join('/dev/shm', `nightjar-tests-${process.getuid!()}`));
+        return mkdtempSync(join(parent, 'nightjar-test-'));
       }
     } catch { /* Shared memory is optional; the regular test temp directory works too. */ }
   }

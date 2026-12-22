@@ -56,7 +56,7 @@ function setup() {
     expect(context.args).toEqual(target.args);
     const listing = git('worktree', 'list', '--porcelain');
     expect(listing).toContain(`worktree ${context.repo}\nHEAD ${commitSha}\ndetached`);
-    expect(execFileSync('git', ['status', '--porcelain'], { cwd: context.repo, encoding: 'utf8' })).toBe('');
+    expect(execFileSync('/usr/bin/git', ['status', '--porcelain'], { cwd: context.repo, encoding: 'utf8', timeout: 5000 })).toBe('');
   };
   return { scout, check, root, repo, git, run, restart, controller, verifyBase, seed: survey.seed };
 }

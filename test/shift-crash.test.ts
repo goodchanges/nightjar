@@ -20,7 +20,7 @@ function project(concurrency: number, targetTestPaths = fixture.targetTestPaths)
     surveyConcurrency: concurrency, isolationRepeats: 2 });
   const repo = join(root, 'target');
   cpSync(fixture.targetRepoPath, repo, { recursive: true });
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, timeout: 5000, env: { PATH: '/usr/bin:/bin' } });
+  const git = (...args: string[]) => execFileSync('/usr/bin/git', args, { cwd: repo, timeout: 5000, env: { PATH: '/usr/bin:/bin' } });
   git('init', '-q');
   git('add', '--', 'tests');
   git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'Test fixture');
