@@ -20,7 +20,7 @@ Fork PRs #1–#7 came from earlier live tests. The official run opened #8 and #9
 
 The [run log](runs/20261222-153440/run.log) records 1,770 events. All 687 completed iterations had unique IDs, including 100 survey runs and 70 patrol runs. Gemini Flash was overloaded, so Flash Lite wrote all three briefs. Tirion resumed after each of two Gemini quota pauses.
 
-**Demo video: not done yet.**
+**[Watch the demo video (2:56)](https://youtu.be/Ofw-AQvysXs)**
 
 ## How a night works
 
