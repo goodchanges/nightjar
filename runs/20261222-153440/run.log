@@ -1,0 +1,1770 @@
+21:04:42 nightjar: shift started
+21:04:42 nightjar: survey running
+21:04:42 scout: iteration 1 started, seed 2733586893
+21:04:42 scout: iteration 2 started, seed 1897899580
+21:04:42 scout: iteration 3 started, seed 1975332240
+21:04:42 scout: iteration 4 started, seed 1598760202
+21:08:13 scout: iteration 2 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1897899580
+21:08:13 scout: iteration 5 started, seed 3098121673
+21:09:03 scout: iteration 3 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1975332240
+21:09:03 scout: iteration 6 started, seed 1917217020
+21:09:06 scout: iteration 1 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 2733586893
+21:09:06 scout: iteration 7 started, seed 1515303361
+21:09:07 scout: iteration 4 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1598760202
+21:09:07 scout: iteration 8 started, seed 4108097109
+21:12:00 scout: iteration 5 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3098121673
+21:12:00 scout: iteration 9 started, seed 1183876457
+21:12:47 scout: iteration 6 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1917217020
+21:12:47 scout: iteration 10 started, seed 3711438588
+21:13:45 scout: iteration 8 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4108097109
+21:13:45 scout: iteration 11 started, seed 2652070111
+21:13:48 scout: iteration 7 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 1515303361
+21:13:48 scout: iteration 12 started, seed 1514158229
+21:16:24 scout: iteration 10 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3711438588
+21:16:24 scout: iteration 13 started, seed 2304298519
+21:16:44 scout: iteration 9 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1183876457
+21:16:44 scout: iteration 14 started, seed 2003876948
+21:17:35 scout: iteration 11 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2652070111
+21:17:35 scout: iteration 15 started, seed 1267670303
+21:17:38 scout: iteration 12 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1514158229
+21:17:38 scout: iteration 16 started, seed 3391763044
+21:20:14 scout: iteration 13 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2304298519
+21:20:15 scout: iteration 17 started, seed 2097788892
+21:20:56 scout: iteration 14 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 2003876948
+21:20:56 scout: iteration 18 started, seed 1777509845
+21:21:17 scout: iteration 15 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1267670303
+21:21:17 scout: iteration 19 started, seed 2052535110
+21:22:06 scout: iteration 16 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3391763044
+21:22:06 scout: iteration 20 started, seed 1162320652
+21:24:52 scout: iteration 17 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2097788892
+21:24:52 scout: iteration 21 started, seed 886827469
+21:25:27 scout: iteration 19 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2052535110
+21:25:27 scout: iteration 22 started, seed 3892079355
+21:25:33 scout: iteration 18 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 1777509845
+21:25:33 scout: iteration 23 started, seed 1857626637
+21:26:04 scout: iteration 20 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1162320652
+21:26:04 scout: iteration 24 started, seed 3034489163
+21:28:53 scout: iteration 21 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 886827469
+21:28:53 scout: iteration 25 started, seed 91472467
+21:29:18 scout: iteration 22 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3892079355
+21:29:18 scout: iteration 26 started, seed 3299663372
+21:29:59 scout: iteration 23 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1857626637
+21:29:59 scout: iteration 27 started, seed 2932235997
+21:30:40 scout: iteration 24 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3034489163
+21:30:40 scout: iteration 28 started, seed 408634320
+21:33:28 scout: iteration 25 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 91472467
+21:33:28 scout: iteration 29 started, seed 870954454
+21:33:49 scout: iteration 26 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3299663372
+21:33:49 scout: iteration 30 started, seed 1600074004
+21:34:24 scout: iteration 27 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2932235997
+21:34:24 scout: iteration 31 started, seed 4192889209
+21:34:40 scout: iteration 28 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 408634320
+21:34:40 scout: iteration 32 started, seed 1570249833
+21:37:37 scout: iteration 30 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1600074004
+21:37:37 scout: iteration 33 started, seed 503843704
+21:37:44 scout: iteration 29 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 870954454
+21:37:44 scout: iteration 34 started, seed 1033534933
+21:39:10 scout: iteration 31 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 4192889209
+21:39:10 scout: iteration 35 started, seed 4083262819
+21:39:25 scout: iteration 32 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1570249833
+21:39:25 scout: iteration 36 started, seed 113921331
+21:41:57 scout: iteration 34 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1033534933
+21:41:57 scout: iteration 37 started, seed 2458998479
+21:42:11 scout: iteration 33 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 503843704
+21:42:11 scout: iteration 38 started, seed 3294120593
+21:43:31 scout: iteration 35 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 4083262819
+21:43:31 scout: iteration 39 started, seed 1878073071
+21:43:44 scout: iteration 36 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 113921331
+21:43:44 scout: iteration 40 started, seed 713485384
+21:46:20 scout: iteration 37 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 2458998479
+21:46:20 scout: iteration 41 started, seed 172790842
+21:46:35 scout: iteration 38 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3294120593
+21:46:35 scout: iteration 42 started, seed 748000015
+21:47:32 scout: iteration 39 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1878073071
+21:47:32 scout: iteration 43 started, seed 2056093453
+21:48:03 scout: iteration 40 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 713485384
+21:48:03 scout: iteration 44 started, seed 3650180915
+21:50:50 scout: iteration 41 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 172790842
+21:50:50 scout: iteration 45 started, seed 2268118413
+21:51:09 scout: iteration 42 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 748000015
+21:51:09 scout: iteration 46 started, seed 215101608
+21:51:29 scout: iteration 43 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2056093453
+21:51:29 scout: iteration 47 started, seed 3790287808
+21:52:05 scout: iteration 44 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3650180915
+21:52:05 scout: iteration 48 started, seed 2889406512
+21:55:17 scout: iteration 45 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2268118413
+21:55:17 scout: iteration 49 started, seed 1206061039
+21:55:41 scout: iteration 46 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 215101608
+21:55:41 scout: iteration 50 started, seed 220348531
+21:55:41 scout: iteration 48 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2889406512
+21:55:41 scout: iteration 51 started, seed 259722917
+21:55:55 scout: iteration 47 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3790287808
+21:55:55 scout: iteration 52 started, seed 3968574930
+21:59:20 scout: iteration 50 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 220348531
+21:59:20 scout: iteration 53 started, seed 2261427679
+21:59:48 scout: iteration 49 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1206061039
+21:59:48 scout: iteration 54 started, seed 1575237648
+22:00:13 scout: iteration 51 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 259722917
+22:00:13 scout: iteration 55 started, seed 3816781695
+22:00:27 scout: iteration 52 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3968574930
+22:00:27 scout: iteration 56 started, seed 4256868250
+22:03:26 scout: iteration 53 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2261427679
+22:03:26 scout: iteration 57 started, seed 3359246062
+22:03:44 scout: iteration 54 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1575237648
+22:03:44 scout: iteration 58 started, seed 2856105659
+22:04:37 scout: iteration 55 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3816781695
+22:04:37 scout: iteration 59 started, seed 3080545947
+22:04:51 scout: iteration 56 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 4256868250
+22:04:51 scout: iteration 60 started, seed 3188871932
+22:07:37 scout: iteration 58 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2856105659
+22:07:37 scout: iteration 61 started, seed 1425713475
+22:07:45 scout: iteration 57 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3359246062
+22:07:45 scout: iteration 62 started, seed 915651166
+22:08:29 scout: iteration 59 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 3080545947
+22:08:29 scout: iteration 63 started, seed 3407370579
+22:09:08 scout: iteration 60 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3188871932
+22:09:08 scout: iteration 64 started, seed 1633004834
+22:11:28 scout: iteration 62 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 915651166
+22:11:28 scout: iteration 65 started, seed 3569449225
+22:11:36 scout: iteration 61 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1425713475
+22:11:36 scout: iteration 66 started, seed 2502456094
+22:12:35 scout: iteration 64 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 1633004834
+22:12:35 scout: iteration 67 started, seed 1492872985
+22:12:36 scout: iteration 63 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3407370579
+22:12:36 scout: iteration 68 started, seed 2828928380
+22:15:45 scout: iteration 65 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3569449225
+22:15:45 scout: iteration 69 started, seed 3298424929
+22:15:56 scout: iteration 66 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2502456094
+22:15:56 scout: iteration 70 started, seed 3585157734
+22:16:25 scout: iteration 67 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1492872985
+22:16:25 scout: iteration 71 started, seed 1175636662
+22:16:57 scout: iteration 68 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2828928380
+22:16:57 scout: iteration 72 started, seed 1631685405
+22:20:01 scout: iteration 69 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3298424929
+22:20:01 scout: iteration 73 started, seed 2215252301
+22:20:30 scout: iteration 70 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3585157734
+22:20:30 scout: iteration 74 started, seed 183267675
+22:20:36 scout: iteration 72 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1631685405
+22:20:36 scout: iteration 75 started, seed 1725252280
+22:20:52 scout: iteration 71 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1175636662
+22:20:52 scout: iteration 76 started, seed 3445712638
+22:24:18 scout: iteration 73 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 2215252301
+22:24:18 scout: iteration 77 started, seed 1697852255
+22:24:21 scout: iteration 74 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 183267675
+22:24:21 scout: iteration 78 started, seed 3599912710
+22:25:03 scout: iteration 75 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1725252280
+22:25:03 scout: iteration 79 started, seed 1041905803
+22:25:15 scout: iteration 76 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3445712638
+22:25:15 scout: iteration 80 started, seed 1065031088
+22:28:47 scout: iteration 78 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3599912710
+22:28:47 scout: iteration 81 started, seed 2045345644
+22:28:49 scout: iteration 77 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1697852255
+22:28:49 scout: iteration 82 started, seed 4076834824
+22:29:31 scout: iteration 79 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1041905803
+22:29:31 scout: iteration 83 started, seed 3026378083
+22:29:43 scout: iteration 80 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1065031088
+22:29:43 scout: iteration 84 started, seed 2648219694
+22:32:33 scout: iteration 81 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2045345644
+22:32:33 scout: iteration 85 started, seed 3964070287
+22:33:04 scout: iteration 82 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 4076834824
+22:33:04 scout: iteration 86 started, seed 2150931238
+22:33:26 scout: iteration 84 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 2648219694
+22:33:26 scout: iteration 87 started, seed 576836016
+22:33:39 scout: iteration 83 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3026378083
+22:33:39 scout: iteration 88 started, seed 1365348135
+22:36:46 scout: iteration 85 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3964070287
+22:36:46 scout: iteration 89 started, seed 2770690661
+22:36:53 scout: iteration 86 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2150931238
+22:36:53 scout: iteration 90 started, seed 2507731073
+22:37:16 scout: iteration 88 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1365348135
+22:37:16 scout: iteration 91 started, seed 657413207
+22:37:50 scout: iteration 87 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 576836016
+22:37:50 scout: iteration 92 started, seed 2504203714
+22:41:04 scout: iteration 89 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2770690661
+22:41:04 scout: iteration 93 started, seed 342138978
+22:41:06 scout: iteration 90 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2507731073
+22:41:06 scout: iteration 94 started, seed 3046621989
+22:41:34 scout: iteration 91 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 657413207
+22:41:34 scout: iteration 95 started, seed 3260841170
+22:41:36 scout: iteration 92 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2504203714
+22:41:36 scout: iteration 96 started, seed 4143487959
+22:44:52 scout: iteration 93 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 342138978
+22:44:52 scout: iteration 97 started, seed 155460197
+22:45:24 scout: iteration 94 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3046621989
+22:45:24 scout: iteration 98 started, seed 898663868
+22:46:00 scout: iteration 95 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3260841170
+22:46:00 scout: iteration 99 started, seed 4071557597
+22:46:01 scout: iteration 96 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 4143487959
+22:46:01 scout: iteration 100 started, seed 2014897122
+22:48:45 scout: iteration 97 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 155460197
+22:50:21 scout: iteration 98 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 898663868
+22:50:45 scout: iteration 99 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 4071557597
+22:50:58 scout: iteration 100 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 2014897122
+22:50:58 nightjar: survey done
+22:50:58 nightjar: classify running
+22:50:59 scout: solo run 1/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 3414846507
+22:50:59 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 2012949301
+22:50:59 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 3181321837
+22:50:59 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 816691023
+22:51:20 scout: solo run 1/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+22:51:20 scout: solo run 2/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 1628601678
+22:51:21 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+22:51:21 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 3389291039
+22:51:21 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+22:51:21 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 3343759615
+22:51:21 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+22:51:21 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 569921255
+22:51:32 scout: solo run 2/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+22:51:32 scout: solo run 3/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 3659242431
+22:51:35 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+22:51:35 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 3940180741
+22:51:36 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+22:51:36 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 259364279
+22:51:36 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+22:51:36 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 1895844123
+22:51:42 scout: solo run 3/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+22:51:42 scout: solo run 4/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 1152520314
+22:51:48 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+22:51:48 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 1174607742
+22:51:49 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+22:51:49 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 3594776162
+22:51:49 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+22:51:49 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 2453288319
+22:51:52 scout: solo run 4/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+22:51:52 scout: solo run 5/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open started, seed 1260832448
+22:52:01 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+22:52:01 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed started, seed 1342724271
+22:52:01 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+22:52:01 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket started, seed 900355182
+22:52:01 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+22:52:01 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat started, seed 372531609
+22:52:03 scout: solo run 5/5 of test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: error
+22:52:03 scout: test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: order-dependent, 37/100 failures, Wilson 95% [0.2818, 0.4678]; fails when run alone: needs state that an earlier test sets up
+22:52:03 scout: solo run 1/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 3283960442
+22:52:13 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: error
+22:52:13 scout: test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket: order-dependent, 37/100 failures, Wilson 95% [0.2818, 0.4678]; fails when run alone: needs state that an earlier test sets up
+22:52:13 scout: solo run 1/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 2584452286
+22:52:13 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: error
+22:52:13 scout: test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed: order-dependent, 37/100 failures, Wilson 95% [0.2818, 0.4678]; fails when run alone: needs state that an earlier test sets up
+22:52:13 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 2967215082
+22:52:13 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: error
+22:52:13 scout: test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat: order-dependent, 37/100 failures, Wilson 95% [0.2818, 0.4678]; fails when run alone: needs state that an earlier test sets up
+22:52:13 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 2673449360
+22:52:14 scout: solo run 1/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+22:52:14 scout: solo run 2/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 40068665
+22:52:27 scout: solo run 1/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+22:52:27 scout: solo run 2/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 283836873
+22:52:27 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+22:52:27 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 3504152794
+22:52:27 scout: solo run 1/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+22:52:27 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 2316426547
+22:52:27 scout: solo run 2/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+22:52:27 scout: solo run 3/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 1852259836
+22:52:39 scout: solo run 2/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+22:52:39 scout: solo run 3/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 1119496673
+22:52:39 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+22:52:39 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 1487503240
+22:52:40 scout: solo run 2/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+22:52:40 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 2529427859
+22:52:40 scout: solo run 3/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+22:52:40 scout: solo run 4/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 3007678918
+22:52:52 scout: solo run 3/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+22:52:52 scout: solo run 4/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 2996200118
+22:52:52 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+22:52:52 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 2860911609
+22:52:53 scout: solo run 4/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+22:52:53 scout: solo run 5/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets started, seed 4199063037
+22:52:53 scout: solo run 3/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+22:52:53 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 1736087601
+22:53:04 scout: solo run 4/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+22:53:04 scout: solo run 5/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation started, seed 462410088
+22:53:05 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+22:53:05 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account started, seed 800265944
+22:53:05 scout: solo run 5/5 of test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: error
+22:53:05 scout: test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets: order-dependent, 37/100 failures, Wilson 95% [0.2818, 0.4678]; fails when run alone: needs state that an earlier test sets up
+22:53:05 scout: solo run 1/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 2910612142
+22:53:05 scout: solo run 4/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+22:53:05 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips started, seed 4254843563
+22:53:16 scout: solo run 5/5 of test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: error
+22:53:16 scout: test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation: order-dependent, 37/100 failures, Wilson 95% [0.2818, 0.4678]; fails when run alone: needs state that an earlier test sets up
+22:53:16 scout: solo run 1/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 1525010120
+22:53:17 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: error
+22:53:17 scout: test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account: order-dependent, 37/100 failures, Wilson 95% [0.2818, 0.4678]; fails when run alone: needs state that an earlier test sets up
+22:53:17 scout: solo run 1/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 3194679978
+22:53:17 scout: solo run 1/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+22:53:17 scout: solo run 2/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 4054933639
+22:53:17 scout: solo run 5/5 of test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: error
+22:53:17 scout: test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips: order-dependent, 37/100 failures, Wilson 95% [0.2818, 0.4678]; fails when run alone: needs state that an earlier test sets up
+22:53:17 scout: solo run 1/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 1556756784
+22:53:29 scout: solo run 1/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+22:53:29 scout: solo run 2/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 648458577
+22:53:30 scout: solo run 1/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+22:53:30 scout: solo run 2/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 2027974840
+22:53:31 scout: solo run 2/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+22:53:31 scout: solo run 3/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 322822670
+22:53:31 scout: solo run 1/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+22:53:31 scout: solo run 2/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 2322930145
+22:53:40 scout: solo run 2/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+22:53:40 scout: solo run 3/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 2788392519
+22:53:47 scout: solo run 2/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+22:53:47 scout: solo run 3/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 2386070977
+22:53:47 scout: solo run 2/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+22:53:47 scout: solo run 3/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 1953231844
+22:53:47 scout: solo run 3/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+22:53:47 scout: solo run 4/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 2651347176
+22:53:52 scout: solo run 3/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+22:53:52 scout: solo run 4/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 1081942357
+22:54:02 scout: solo run 3/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+22:54:02 scout: solo run 4/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 2940016894
+22:54:02 scout: solo run 4/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+22:54:02 scout: solo run 5/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 1261026712
+22:54:02 scout: solo run 3/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+22:54:02 scout: solo run 4/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 1901882860
+22:54:05 scout: solo run 4/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+22:54:05 scout: solo run 5/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 4269847922
+22:54:15 scout: solo run 4/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+22:54:15 scout: solo run 5/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 986266940
+22:54:16 scout: solo run 5/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: passed
+22:54:16 scout: isolation repeat of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending started, seed 583876158
+22:54:16 scout: solo run 4/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+22:54:16 scout: solo run 5/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 2750769106
+22:54:17 scout: solo run 5/5 of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: passed
+22:54:17 scout: isolation repeat of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it started, seed 3176267339
+22:54:27 scout: solo run 5/5 of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: passed
+22:54:27 scout: isolation repeat of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that started, seed 908943781
+22:54:28 scout: solo run 5/5 of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: passed
+22:54:28 scout: isolation repeat of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome started, seed 304231025
+22:54:29 scout: isolation repeat of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending done, 50 tests (50 passed, 0 failed, 0 error, 0 skipped), seed 583876158
+22:54:31 scout: isolation repeat of test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it done, 50 tests (1 passed, 49 failed, 0 error, 0 skipped), seed 3176267339
+22:54:39 scout: isolation repeat of test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that done, 50 tests (1 passed, 49 failed, 0 error, 0 skipped), seed 908943781
+22:54:41 scout: isolation repeat of test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome done, 50 tests (1 passed, 49 failed, 0 error, 0 skipped), seed 304231025
+22:54:41 nightjar: polluter search for test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending, seed 1897899580
+22:54:41 nightjar: polluter search for test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, seed 1897899580
+22:55:01 nightjar: polluter search for test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, seed 3098121673
+22:55:19 scout: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: order-dependent, 58/100 failures, Wilson 95% [0.4821, 0.6720]; no polluter found: no confirmed candidate; not rerunnable in one process on base: every fresh solo and repeat 1 passed; every later repeat failed; search seed 1897899580, exit 1: no confirmed candidate; discovering all tests... -> pre-discovered 830 tests! ensuring test passes by itself... /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) Traceback (most recent call last):   File "/home/nightshift/nightjar/src/tools/pollution.py", line 57, in <module>     sys.exit(pollution.main(['--failing-test', job.order[-1], '--testids-file', str(order_file)]))              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 291, in main     return _bisect(testpath, args.failing_test, testids)   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 205, in _bisect     if _passed_with_testlist(testpath, failing_test, []):        ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 131, in _passed_with_testlist     return contents[test]            ~~~~~~~~^^^^^^ KeyError: 'test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome'; search seed 3098121673, exit 1: no confirmed candidate; discovering all tests... -> pre-discovered 1061 tests! ensuring test passes by itself... /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) Traceback (most recent call last):   File "/home/nightshift/nightjar/src/tools/pollution.py", line 57, in <module>     sys.exit(pollution.main(['--failing-test', job.order[-1], '--testids-file', str(order_file)]))              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 291, in main     return _bisect(testpath, args.failing_test, testids)   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 205, in _bisect     if _passed_with_testlist(testpath, failing_test, []):        ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 131, in _passed_with_testlist     return contents[test]            ~~~~~~~~^^^^^^ KeyError: 'test_ent844_expired_approval_outcome.py::TestT
+22:55:19 nightjar: polluter search for test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that, seed 1897899580
+22:55:32 nightjar: polluter search for test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that, seed 3098121673
+22:55:48 scout: test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that: order-dependent, 58/100 failures, Wilson 95% [0.4821, 0.6720]; no polluter found: no confirmed candidate; not rerunnable in one process on base: every fresh solo and repeat 1 passed; every later repeat failed; search seed 1897899580, exit 1: no confirmed candidate; discovering all tests... -> pre-discovered 829 tests! ensuring test passes by itself... /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) Traceback (most recent call last):   File "/home/nightshift/nightjar/src/tools/pollution.py", line 57, in <module>     sys.exit(pollution.main(['--failing-test', job.order[-1], '--testids-file', str(order_file)]))              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 291, in main     return _bisect(testpath, args.failing_test, testids)   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 205, in _bisect     if _passed_with_testlist(testpath, failing_test, []):        ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 131, in _passed_with_testlist     return contents[test]            ~~~~~~~~^^^^^^ KeyError: 'test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that'; search seed 3098121673, exit 1: no confirmed candidate; discovering all tests... -> pre-discovered 1062 tests! ensuring test passes by itself... /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) Traceback (most recent call last):   File "/home/nightshift/nightjar/src/tools/pollution.py", line 57, in <module>     sys.exit(pollution.main(['--failing-test', job.order[-1], '--testids-file', str(order_file)]))              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 291, in main     return _bisect(testpath, args.failing_test, testids)   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 205, in _bisect     if _passed_with_testlist(testpath, failing_test, []):        ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^   File "/home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/detect_test_pollution.py", line 131, in _passed_with_testlist     return contents[test]            ~~~~~~~~^^^^^^ KeyError: 'test_ent844_expired_approval_outcome.py::TestTheAuditTrailSays
+23:07:13 scout: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: order-dependent, 56/100 failures, Wilson 95% [0.4623, 0.6533]; polluter test_start_agent_skip_inject.py::TestRecoverRecreate1559::test_start_rebuilds_when_container_missing_but_live; search seed 1897899580, exit 0: confirmed; scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 6: - 11 tests remaining (about 4 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 7: - 6 tests remaining (about 3 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 8: - 3 tests remaining (about 2 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) running step 9: - 2 tests remaining (about 1 steps) /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "package", "session"    warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET)) double checking we found it... /home/nightshift/targets/trinity-check/.venv-check/lib/python3.13/site-packages/pytest_asyncio/plugin.py:299: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset. The event loop scope for asynchronous fixtures will default to the "fixture" caching scope. Future versions of pytest-asyncio will default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly in order to avoid 
+23:07:13 scout: direct pair run 1/2 of ["test_start_agent_skip_inject.py::TestRecoverRecreate1559::test_start_rebuilds_when_container_missing_but_live","test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it"] started, seed 4173058544
+23:07:26 scout: direct pair run 1/2 of ["test_start_agent_skip_inject.py::TestRecoverRecreate1559::test_start_rebuilds_when_container_missing_but_live","test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it"] done, 2 tests (1 passed, 1 failed, 0 error, 0 skipped), seed 4173058544
+23:07:26 scout: direct pair run 2/2 of ["test_start_agent_skip_inject.py::TestRecoverRecreate1559::test_start_rebuilds_when_container_missing_but_live","test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it"] started, seed 296200125
+23:07:42 scout: direct pair run 2/2 of ["test_start_agent_skip_inject.py::TestRecoverRecreate1559::test_start_rebuilds_when_container_missing_but_live","test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it"] done, 2 tests (1 passed, 1 failed, 0 error, 0 skipped), seed 296200125
+23:07:42 scout: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it: order-dependent, 56/100 failures, Wilson 95% [0.4623, 0.6533]; polluter test_start_agent_skip_inject.py::TestRecoverRecreate1559::test_start_rebuilds_when_container_missing_but_live; confirmed by direct pair run; not rerunnable in one process on base: every fresh solo and repeat 1 passed; every later repeat failed
+23:07:42 nightjar: classify done
+23:07:42 nightjar: investigate running
+23:07:42 detective: repair group test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open (8 tests): test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open, test_login_rate_limit_split.py::TestPerIpBucket::test_no_account_only_uses_ip_bucket, test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_lockout_when_threshold_crossed, test_login_rate_limit_split.py::TestPerIpBucket::test_per_ip_threshold_loose_enough_for_shared_nat, test_login_rate_limit_split.py::TestSuccessClears::test_success_clears_both_buckets, test_login_rate_limit_split.py::TestSuccessClears::test_account_normalisation, test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_does_not_affect_other_account, test_login_rate_limit_split.py::TestPerAccountIsolation::test_per_account_lockout_applies_across_ips
+23:07:42 detective: repair group test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome (2 tests): test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, test_ent844_expired_approval_outcome.py::TestTheAuditTrailSaysSo::test_the_expiry_audit_row_names_an_unknown_outcome_and_only_that
+23:07:42 detective: repair group test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending (2 tests): test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending, test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_ends_the_ask_records_it_and_announces_it
+23:07:43 detective: reserved 1 gemini-3.8-flash requests for test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open, attempt 1
+23:07:43 detective: prompt chars: instructions=1742 finding=906 test=13705 group=1444 selfPollution=0 unrepeatable=0 polluter=0 fixtures=2617 tracebacks=12676 gitLog=361 sonar=213 fixture1=591 fixture2=1942 total=33738
+23:07:50 detective: failed test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open, attempt 1
+23:07:50 detective: gemini-3.8-flash attempt 1 failed: HTTP 503 (provider overloaded)
+23:07:50 detective: backing off 31667 ms before attempt 2
+23:08:23 detective: reserved 1 gemini-3.8-flash requests for test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open, attempt 2
+23:08:23 detective: prompt chars: instructions=1742 finding=906 test=13705 group=1444 selfPollution=0 unrepeatable=0 polluter=0 fixtures=2617 tracebacks=12676 gitLog=361 sonar=213 fixture1=591 fixture2=1942 total=33738
+23:13:34 detective: failed test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open, attempt 2
+23:13:34 detective: circuit opened: switching from gemini-3.8-flash to gemini-3.5-flash-lite for 15 minutes
+23:13:34 detective: gemini-3.8-flash attempt 2 failed: timeout (provider overloaded)
+23:13:34 detective: backing off 126024 ms before attempt 3
+23:15:44 detective: switching to gemini-3.5-flash-lite (circuit open): test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open
+23:15:44 detective: reserved 1 gemini-3.5-flash-lite requests for test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open, attempt 3
+23:15:44 detective: prompt chars: instructions=1742 finding=906 test=13705 group=1444 selfPollution=0 unrepeatable=0 polluter=0 fixtures=2617 tracebacks=12676 gitLog=361 sonar=213 fixture1=591 fixture2=1942 total=33738
+23:15:54 detective: completed test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open, attempt 3
+23:15:54 detective: briefed by gemini-3.5-flash-lite: test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open
+23:15:56 detective: switching to gemini-3.5-flash-lite (circuit open): test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome
+23:15:56 detective: reserved 1 gemini-3.5-flash-lite requests for test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, attempt 1
+23:15:56 detective: prompt chars: instructions=1742 finding=5312 test=9127 group=467 selfPollution=0 unrepeatable=459 polluter=0 fixtures=2617 tracebacks=8715 gitLog=361 sonar=222 fixture1=591 fixture2=1942 total=29112
+23:16:01 detective: completed test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome, attempt 1
+23:16:01 detective: briefed by gemini-3.5-flash-lite: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome
+23:16:05 detective: switching to gemini-3.5-flash-lite (circuit open): test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending
+23:16:05 detective: reserved 1 gemini-3.5-flash-lite requests for test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending, attempt 1
+23:16:05 detective: prompt chars: instructions=1742 finding=2242 test=25263 group=627 selfPollution=0 unrepeatable=289 polluter=4063 fixtures=2617 tracebacks=2398 gitLog=361 sonar=296 fixture1=591 fixture2=1942 total=40000
+23:16:08 detective: completed test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending, attempt 1
+23:16:08 detective: briefed by gemini-3.5-flash-lite: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending
+23:16:08 nightjar: investigate done
+23:16:08 nightjar: fix running
+23:16:08 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440, attempt 1
+23:16:09 fixer: worktree ready: nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440
+23:17:24 fixer: completed nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440, attempt 1
+23:17:24 fixer: Tirion nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440 attempt 1: completed, exit 0
+23:17:24 fixer: test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: patched: nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440
+23:17:24 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440, attempt 1
+23:17:24 fixer: worktree ready: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440
+23:18:05 fixer: completed nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440, attempt 1
+23:18:05 fixer: Tirion nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440 attempt 1: completed, exit 0
+23:18:05 fixer: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: patched: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440
+23:18:05 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440, attempt 1
+23:18:05 fixer: worktree ready: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440
+23:20:51 fixer: completed nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440, attempt 1
+23:20:51 fixer: Tirion nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440 attempt 1: completed, exit 0
+23:20:52 fixer: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: patched: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440
+23:20:52 nightjar: fix done
+23:20:52 nightjar: verify running
+23:20:52 verifier: nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440: estimated verification 4370303 ms from survey and solo timings
+23:20:52 verifier: nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440: diff policy passed (1) in 245 ms
+23:20:52 verifier: iteration 1 started, seed 2733586893
+23:20:52 verifier: iteration 2 started, seed 1975332240
+23:20:52 verifier: iteration 3 started, seed 1515303361
+23:20:52 verifier: iteration 4 started, seed 1183876457
+23:25:07 verifier: iteration 3 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1515303361
+23:25:07 verifier: iteration 5 started, seed 3711438588
+23:25:15 verifier: iteration 1 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2733586893
+23:25:16 verifier: iteration 6 started, seed 2003876948
+23:25:16 verifier: iteration 2 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1975332240
+23:25:16 verifier: iteration 7 started, seed 1777509845
+23:25:18 verifier: iteration 4 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1183876457
+23:25:18 verifier: iteration 8 started, seed 1162320652
+23:28:50 verifier: iteration 5 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3711438588
+23:28:50 verifier: iteration 9 started, seed 886827469
+23:29:32 verifier: iteration 6 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2003876948
+23:29:32 verifier: iteration 10 started, seed 4192889209
+23:29:35 verifier: iteration 7 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1777509845
+23:29:35 verifier: iteration 11 started, seed 503843704
+23:29:36 verifier: iteration 8 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1162320652
+23:29:36 verifier: iteration 12 started, seed 113921331
+23:32:34 verifier: iteration 9 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 886827469
+23:32:34 verifier: iteration 13 started, seed 2458998479
+23:33:21 verifier: iteration 10 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4192889209
+23:33:21 verifier: iteration 14 started, seed 172790842
+23:33:40 verifier: iteration 11 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 503843704
+23:33:40 verifier: iteration 15 started, seed 748000015
+23:33:41 verifier: iteration 12 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 113921331
+23:33:41 verifier: iteration 16 started, seed 3790287808
+23:36:12 verifier: iteration 13 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2458998479
+23:36:12 verifier: iteration 17 started, seed 220348531
+23:37:28 verifier: iteration 14 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 172790842
+23:37:28 verifier: iteration 18 started, seed 259722917
+23:37:52 verifier: iteration 15 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 748000015
+23:37:52 verifier: iteration 19 started, seed 3816781695
+23:38:03 verifier: iteration 16 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3790287808
+23:38:03 verifier: iteration 20 started, seed 4256868250
+23:40:26 verifier: iteration 17 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 220348531
+23:40:26 verifier: iteration 21 started, seed 3080545947
+23:42:01 verifier: iteration 18 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 259722917
+23:42:01 verifier: iteration 22 started, seed 1425713475
+23:42:32 verifier: iteration 19 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3816781695
+23:42:32 verifier: iteration 23 started, seed 1633004834
+23:42:33 verifier: iteration 20 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 4256868250
+23:42:33 verifier: iteration 24 started, seed 3298424929
+23:44:50 verifier: iteration 21 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3080545947
+23:44:50 verifier: iteration 25 started, seed 3585157734
+23:46:07 verifier: iteration 22 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1425713475
+23:46:07 verifier: iteration 26 started, seed 2215252301
+23:46:33 verifier: iteration 23 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1633004834
+23:46:33 verifier: iteration 27 started, seed 3445712638
+23:46:40 verifier: iteration 24 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3298424929
+23:46:40 verifier: iteration 28 started, seed 3026378083
+23:48:29 verifier: iteration 25 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3585157734
+23:48:29 verifier: iteration 29 started, seed 2648219694
+23:50:41 verifier: iteration 26 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2215252301
+23:50:41 verifier: iteration 30 started, seed 576836016
+23:51:03 verifier: iteration 27 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3445712638
+23:51:03 verifier: iteration 31 started, seed 342138978
+23:51:03 verifier: iteration 28 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3026378083
+23:51:03 verifier: iteration 32 started, seed 3046621989
+23:52:52 verifier: iteration 29 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2648219694
+23:52:53 verifier: iteration 33 started, seed 4143487959
+23:54:35 verifier: iteration 31 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 342138978
+23:54:35 verifier: iteration 34 started, seed 155460197
+23:55:05 verifier: iteration 30 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 576836016
+23:55:05 verifier: iteration 35 started, seed 898663868
+23:55:28 verifier: iteration 32 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3046621989
+23:55:28 verifier: iteration 36 started, seed 4071557597
+23:56:34 verifier: iteration 33 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4143487959
+23:56:34 verifier: iteration 37 started, seed 2014897122
+23:58:23 verifier: iteration 34 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 155460197
+23:59:07 verifier: iteration 35 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 898663868
+23:59:40 verifier: iteration 36 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 4071557597
+00:00:19 verifier: iteration 37 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2014897122
+00:00:19 verifier: nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440: replay passed (37) in 2366792 ms
+00:00:19 verifier: iteration 1 started, seed 2685680919
+00:00:19 verifier: iteration 1 started, seed 1181226131
+00:00:19 verifier: iteration 1 started, seed 4221811917
+00:00:19 verifier: iteration 1 started, seed 765727169
+00:00:35 verifier: iteration 1 done, 200 tests (200 passed, 0 failed, 0 error, 0 skipped), seed 765727169
+00:00:35 verifier: iteration 1 started, seed 2246083989
+00:00:35 verifier: iteration 1 done, 200 tests (200 passed, 0 failed, 0 error, 0 skipped), seed 4221811917
+00:00:35 verifier: iteration 1 started, seed 1160466879
+00:00:35 verifier: iteration 1 done, 200 tests (200 passed, 0 failed, 0 error, 0 skipped), seed 2685680919
+00:00:35 verifier: iteration 1 started, seed 577700178
+00:00:35 verifier: iteration 1 done, 200 tests (200 passed, 0 failed, 0 error, 0 skipped), seed 1181226131
+00:00:35 verifier: iteration 1 started, seed 4003830300
+00:00:51 verifier: iteration 1 done, 200 tests (200 passed, 0 failed, 0 error, 0 skipped), seed 2246083989
+00:00:51 verifier: iteration 2 started, seed 3358697271
+00:00:51 verifier: iteration 1 done, 200 tests (200 passed, 0 failed, 0 error, 0 skipped), seed 1160466879
+00:00:51 verifier: iteration 2 started, seed 631781444
+00:00:51 verifier: iteration 1 done, 200 tests (200 passed, 0 failed, 0 error, 0 skipped), seed 577700178
+00:00:51 verifier: iteration 2 started, seed 180754349
+00:00:51 verifier: iteration 1 done, 200 tests (200 passed, 0 failed, 0 error, 0 skipped), seed 4003830300
+00:00:51 verifier: iteration 2 started, seed 2093002893
+00:01:03 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 631781444
+00:01:03 verifier: iteration 2 started, seed 867253851
+00:01:03 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 180754349
+00:01:03 verifier: iteration 2 started, seed 2506413814
+00:01:03 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2093002893
+00:01:03 verifier: iteration 2 started, seed 789604238
+00:01:03 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3358697271
+00:01:03 verifier: iteration 2 started, seed 465317280
+00:01:14 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 867253851
+00:01:14 verifier: iteration 3 started, seed 3787277561
+00:01:14 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2506413814
+00:01:14 verifier: iteration 3 started, seed 4166560602
+00:01:14 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 789604238
+00:01:14 verifier: iteration 3 started, seed 81947353
+00:01:14 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 465317280
+00:01:14 verifier: iteration 3 started, seed 873509571
+00:01:28 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4166560602
+00:01:28 verifier: iteration 3 started, seed 905142996
+00:01:28 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3787277561
+00:01:28 verifier: iteration 3 started, seed 2130506834
+00:01:28 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 81947353
+00:01:28 verifier: iteration 3 started, seed 2652550452
+00:01:28 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 873509571
+00:01:28 verifier: iteration 3 started, seed 4205326435
+00:01:40 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2130506834
+00:01:40 verifier: iteration 4 started, seed 781838675
+00:01:40 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 905142996
+00:01:40 verifier: iteration 4 started, seed 420618653
+00:01:40 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2652550452
+00:01:40 verifier: iteration 4 started, seed 3616656387
+00:01:40 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4205326435
+00:01:40 verifier: iteration 4 started, seed 1144385775
+00:01:53 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 420618653
+00:01:53 verifier: iteration 4 started, seed 727996321
+00:01:53 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3616656387
+00:01:53 verifier: iteration 4 started, seed 4039163710
+00:01:53 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 781838675
+00:01:53 verifier: iteration 4 started, seed 3006939904
+00:01:53 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1144385775
+00:01:53 verifier: iteration 4 started, seed 3547857552
+00:02:04 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 727996321
+00:02:04 verifier: iteration 5 started, seed 2064544096
+00:02:05 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4039163710
+00:02:05 verifier: iteration 5 started, seed 4160312118
+00:02:05 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3006939904
+00:02:05 verifier: iteration 5 started, seed 1026628906
+00:02:05 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3547857552
+00:02:05 verifier: iteration 5 started, seed 1036758939
+00:02:15 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2064544096
+00:02:15 verifier: iteration 5 started, seed 1409712412
+00:02:16 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1026628906
+00:02:16 verifier: iteration 5 started, seed 3535051590
+00:02:16 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4160312118
+00:02:16 verifier: iteration 5 started, seed 3522723361
+00:02:16 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1036758939
+00:02:16 verifier: iteration 5 started, seed 2089649290
+00:02:28 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1409712412
+00:02:28 verifier: iteration 6 started, seed 2962968913
+00:02:29 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3535051590
+00:02:29 verifier: iteration 6 started, seed 2717478626
+00:02:29 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3522723361
+00:02:29 verifier: iteration 6 started, seed 363308222
+00:02:29 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2089649290
+00:02:29 verifier: iteration 6 started, seed 859327091
+00:02:40 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2962968913
+00:02:40 verifier: iteration 6 started, seed 4091637315
+00:02:42 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2717478626
+00:02:43 verifier: iteration 6 started, seed 3319353231
+00:02:43 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 363308222
+00:02:43 verifier: iteration 6 started, seed 3810793831
+00:02:43 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 859327091
+00:02:43 verifier: iteration 6 started, seed 2530841199
+00:02:52 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4091637315
+00:02:52 verifier: iteration 7 started, seed 4075404527
+00:02:56 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3319353231
+00:02:56 verifier: iteration 7 started, seed 1587587471
+00:02:57 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3810793831
+00:02:57 verifier: iteration 7 started, seed 2553565588
+00:02:57 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2530841199
+00:02:57 verifier: iteration 7 started, seed 2059264141
+00:03:03 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4075404527
+00:03:03 verifier: iteration 7 started, seed 631356630
+00:03:09 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1587587471
+00:03:09 verifier: iteration 7 started, seed 560549889
+00:03:09 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2059264141
+00:03:09 verifier: iteration 7 started, seed 105012522
+00:03:09 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2553565588
+00:03:09 verifier: iteration 7 started, seed 2350820158
+00:03:12 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 631356630
+00:03:12 verifier: iteration 8 started, seed 2120820215
+00:03:20 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 560549889
+00:03:20 verifier: iteration 8 started, seed 3147222528
+00:03:20 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2350820158
+00:03:20 verifier: iteration 8 started, seed 1688188510
+00:03:20 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 105012522
+00:03:20 verifier: iteration 8 started, seed 561247417
+00:03:22 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2120820215
+00:03:22 verifier: iteration 8 started, seed 3456283865
+00:03:32 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3147222528
+00:03:32 verifier: iteration 8 started, seed 54465543
+00:03:33 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1688188510
+00:03:33 verifier: iteration 8 started, seed 1872018343
+00:03:33 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 561247417
+00:03:33 verifier: iteration 8 started, seed 985763870
+00:03:34 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3456283865
+00:03:34 verifier: iteration 9 started, seed 1144872767
+00:03:43 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 54465543
+00:03:43 verifier: iteration 9 started, seed 1049821328
+00:03:45 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1872018343
+00:03:45 verifier: iteration 9 started, seed 2133175926
+00:03:45 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 985763870
+00:03:45 verifier: iteration 9 started, seed 1063910455
+00:03:46 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1144872767
+00:03:46 verifier: iteration 9 started, seed 2466276690
+00:03:53 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1049821328
+00:03:53 verifier: iteration 9 started, seed 1509860512
+00:03:57 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2133175926
+00:03:57 verifier: iteration 9 started, seed 2270507039
+00:03:57 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1063910455
+00:03:57 verifier: iteration 9 started, seed 1185054997
+00:03:58 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2466276690
+00:03:58 verifier: iteration 10 started, seed 3359574484
+00:04:05 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1509860512
+00:04:05 verifier: iteration 10 started, seed 3130505192
+00:04:10 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2270507039
+00:04:10 verifier: iteration 10 started, seed 2160023622
+00:04:10 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1185054997
+00:04:10 verifier: iteration 10 started, seed 3019530563
+00:04:11 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3359574484
+00:04:11 verifier: iteration 10 started, seed 525122575
+00:04:14 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3130505192
+00:04:14 verifier: iteration 10 started, seed 4063023334
+00:04:21 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2160023622
+00:04:21 verifier: iteration 10 started, seed 1705068307
+00:04:21 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3019530563
+00:04:21 verifier: iteration 10 started, seed 1605546293
+00:04:22 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 525122575
+00:04:22 verifier: iteration 11 started, seed 1016168014
+00:04:24 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4063023334
+00:04:24 verifier: iteration 11 started, seed 3280373919
+00:04:33 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1705068307
+00:04:33 verifier: iteration 11 started, seed 3162116836
+00:04:34 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1605546293
+00:04:34 verifier: iteration 11 started, seed 4003227863
+00:04:35 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1016168014
+00:04:35 verifier: iteration 11 started, seed 3290649433
+00:04:37 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3280373919
+00:04:37 verifier: iteration 11 started, seed 1936132478
+00:04:46 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3162116836
+00:04:46 verifier: iteration 11 started, seed 1259200877
+00:04:48 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4003227863
+00:04:48 verifier: iteration 11 started, seed 3839949608
+00:04:48 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3290649433
+00:04:48 verifier: iteration 12 started, seed 2701476083
+00:04:49 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1936132478
+00:04:49 verifier: iteration 12 started, seed 2940242563
+00:04:57 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1259200877
+00:04:57 verifier: iteration 12 started, seed 536469307
+00:04:59 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3839949608
+00:04:59 verifier: iteration 12 started, seed 2251701209
+00:04:59 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2701476083
+00:05:00 verifier: iteration 12 started, seed 3838811236
+00:05:00 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2940242563
+00:05:00 verifier: iteration 12 started, seed 361394281
+00:05:07 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 536469307
+00:05:07 verifier: iteration 12 started, seed 1547094650
+00:05:11 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2251701209
+00:05:12 verifier: iteration 12 started, seed 1093058081
+00:05:12 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3838811236
+00:05:12 verifier: iteration 13 started, seed 2314682645
+00:05:13 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 361394281
+00:05:13 verifier: iteration 13 started, seed 1713524411
+00:05:19 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1547094650
+00:05:20 verifier: iteration 13 started, seed 4196497510
+00:05:24 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1093058081
+00:05:24 verifier: iteration 13 started, seed 3987942314
+00:05:24 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2314682645
+00:05:24 verifier: iteration 13 started, seed 1821606589
+00:05:24 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1713524411
+00:05:24 verifier: iteration 13 started, seed 2200807050
+00:05:31 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4196497510
+00:05:31 verifier: iteration 13 started, seed 2712194128
+00:05:36 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3987942314
+00:05:36 verifier: iteration 13 started, seed 2371407459
+00:05:36 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1821606589
+00:05:36 verifier: iteration 14 started, seed 2753466191
+00:05:36 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2200807050
+00:05:37 verifier: iteration 14 started, seed 3893625530
+00:05:42 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2712194128
+00:05:42 verifier: iteration 14 started, seed 4278220777
+00:05:49 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2371407459
+00:05:49 verifier: iteration 14 started, seed 3644307510
+00:05:50 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2753466191
+00:05:50 verifier: iteration 14 started, seed 2202776570
+00:05:50 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3893625530
+00:05:50 verifier: iteration 14 started, seed 163307249
+00:05:54 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4278220777
+00:05:54 verifier: iteration 14 started, seed 3063593901
+00:06:02 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3644307510
+00:06:02 verifier: iteration 14 started, seed 582814564
+00:06:02 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2202776570
+00:06:02 verifier: iteration 15 started, seed 4103981238
+00:06:03 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 163307249
+00:06:03 verifier: iteration 15 started, seed 295311671
+00:06:05 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3063593901
+00:06:05 verifier: iteration 15 started, seed 2754514030
+00:06:13 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 582814564
+00:06:13 verifier: iteration 15 started, seed 344629988
+00:06:14 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4103981238
+00:06:14 verifier: iteration 15 started, seed 2988731169
+00:06:14 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 295311671
+00:06:14 verifier: iteration 15 started, seed 4203355820
+00:06:15 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2754514030
+00:06:15 verifier: iteration 15 started, seed 1202284637
+00:06:26 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 344629988
+00:06:26 verifier: iteration 15 started, seed 989886705
+00:06:27 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2988731169
+00:06:27 verifier: iteration 16 started, seed 560811057
+00:06:27 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4203355820
+00:06:27 verifier: iteration 16 started, seed 3167001800
+00:06:27 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1202284637
+00:06:27 verifier: iteration 16 started, seed 25104663
+00:06:38 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 989886705
+00:06:38 verifier: iteration 16 started, seed 1427402776
+00:06:41 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 560811057
+00:06:41 verifier: iteration 16 started, seed 1294354243
+00:06:41 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3167001800
+00:06:41 verifier: iteration 16 started, seed 3337087652
+00:06:41 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 25104663
+00:06:41 verifier: iteration 16 started, seed 2235246442
+00:06:48 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1427402776
+00:06:48 verifier: iteration 16 started, seed 2046703223
+00:06:54 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1294354243
+00:06:54 verifier: iteration 17 started, seed 1321285014
+00:06:54 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3337087652
+00:06:54 verifier: iteration 17 started, seed 242400000
+00:06:54 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2235246442
+00:06:54 verifier: iteration 17 started, seed 2336519076
+00:06:59 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2046703223
+00:06:59 verifier: iteration 17 started, seed 2388538330
+00:07:05 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 242400000
+00:07:05 verifier: iteration 17 started, seed 1576275183
+00:07:05 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1321285014
+00:07:05 verifier: iteration 17 started, seed 665383225
+00:07:05 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2336519076
+00:07:05 verifier: iteration 17 started, seed 842987028
+00:07:09 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2388538330
+00:07:09 verifier: iteration 17 started, seed 4104968441
+00:07:16 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1576275183
+00:07:16 verifier: iteration 18 started, seed 3607162483
+00:07:16 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 665383225
+00:07:16 verifier: iteration 18 started, seed 245764632
+00:07:16 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 842987028
+00:07:16 verifier: iteration 18 started, seed 3758447031
+00:07:18 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4104968441
+00:07:18 verifier: iteration 18 started, seed 3635128027
+00:07:29 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 245764632
+00:07:29 verifier: iteration 18 started, seed 3299682453
+00:07:29 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3607162483
+00:07:29 verifier: iteration 18 started, seed 4021360112
+00:07:29 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3758447031
+00:07:29 verifier: iteration 18 started, seed 2706116215
+00:07:30 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3635128027
+00:07:30 verifier: iteration 18 started, seed 3967851028
+00:07:40 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3299682453
+00:07:40 verifier: iteration 19 started, seed 3098889579
+00:07:40 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4021360112
+00:07:40 verifier: iteration 19 started, seed 1713729556
+00:07:40 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2706116215
+00:07:40 verifier: iteration 19 started, seed 3640077107
+00:07:41 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3967851028
+00:07:41 verifier: iteration 19 started, seed 2524201500
+00:07:52 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3098889579
+00:07:52 verifier: iteration 19 started, seed 37350396
+00:07:53 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3640077107
+00:07:53 verifier: iteration 19 started, seed 4057104987
+00:07:53 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1713729556
+00:07:53 verifier: iteration 19 started, seed 1283434161
+00:07:53 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2524201500
+00:07:53 verifier: iteration 19 started, seed 3615068345
+00:08:05 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 37350396
+00:08:05 verifier: iteration 20 started, seed 2118288916
+00:08:06 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3615068345
+00:08:06 verifier: iteration 20 started, seed 2359356361
+00:08:06 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4057104987
+00:08:06 verifier: iteration 20 started, seed 2536004765
+00:08:06 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1283434161
+00:08:06 verifier: iteration 20 started, seed 1293059025
+00:08:16 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2118288916
+00:08:16 verifier: iteration 20 started, seed 750982791
+00:08:17 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1293059025
+00:08:17 verifier: iteration 20 started, seed 2334160318
+00:08:17 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2359356361
+00:08:17 verifier: iteration 20 started, seed 3751352531
+00:08:17 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2536004765
+00:08:17 verifier: iteration 20 started, seed 284281120
+00:08:26 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 750982791
+00:08:26 verifier: iteration 21 started, seed 3702913660
+00:08:28 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2334160318
+00:08:28 verifier: iteration 21 started, seed 362335794
+00:08:29 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3751352531
+00:08:29 verifier: iteration 21 started, seed 4177551298
+00:08:29 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 284281120
+00:08:29 verifier: iteration 21 started, seed 2807322429
+00:08:38 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3702913660
+00:08:38 verifier: iteration 21 started, seed 119180271
+00:08:44 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 362335794
+00:08:44 verifier: iteration 21 started, seed 2888913253
+00:08:44 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4177551298
+00:08:45 verifier: iteration 21 started, seed 1822279317
+00:08:45 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2807322429
+00:08:45 verifier: iteration 21 started, seed 397064415
+00:08:49 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 119180271
+00:08:55 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2888913253
+00:08:55 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1822279317
+00:08:56 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 397064415
+00:08:56 verifier: nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440: isolate passed (1760) in 516641 ms
+00:08:56 verifier: iteration 1 started, seed 3298111855
+00:08:56 verifier: iteration 2 started, seed 2251193077
+00:08:56 verifier: iteration 3 started, seed 351287749
+00:08:56 verifier: iteration 4 started, seed 3175758516
+00:12:26 verifier: iteration 4 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3175758516
+00:12:26 verifier: iteration 5 started, seed 2006368655
+00:13:18 verifier: iteration 1 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3298111855
+00:13:18 verifier: iteration 6 started, seed 1690378423
+00:13:23 verifier: iteration 3 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 351287749
+00:13:23 verifier: iteration 7 started, seed 1625595392
+00:13:31 verifier: iteration 2 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2251193077
+00:13:31 verifier: iteration 8 started, seed 499798998
+00:16:46 verifier: iteration 5 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2006368655
+00:16:46 verifier: iteration 9 started, seed 956976760
+00:17:19 verifier: iteration 6 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1690378423
+00:17:19 verifier: iteration 10 started, seed 1469792791
+00:17:51 verifier: iteration 7 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1625595392
+00:17:51 verifier: iteration 11 started, seed 423539972
+00:17:57 verifier: iteration 8 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 499798998
+00:17:57 verifier: iteration 12 started, seed 251025176
+00:21:02 verifier: iteration 9 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 956976760
+00:21:02 verifier: iteration 13 started, seed 1960805525
+00:21:34 verifier: iteration 10 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1469792791
+00:21:34 verifier: iteration 14 started, seed 2625561092
+00:22:19 verifier: iteration 11 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 423539972
+00:22:19 verifier: iteration 15 started, seed 3585336434
+00:22:24 verifier: iteration 12 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 251025176
+00:22:24 verifier: iteration 16 started, seed 3079598252
+00:24:42 verifier: iteration 13 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1960805525
+00:24:42 verifier: iteration 17 started, seed 2149014524
+00:25:36 verifier: iteration 14 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2625561092
+00:25:36 verifier: iteration 18 started, seed 2655114156
+00:25:54 verifier: iteration 15 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3585336434
+00:25:54 verifier: iteration 19 started, seed 1683371096
+00:26:48 verifier: iteration 16 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3079598252
+00:26:48 verifier: iteration 20 started, seed 227485766
+00:29:11 verifier: iteration 17 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2149014524
+00:29:57 verifier: iteration 18 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2655114156
+00:30:16 verifier: iteration 19 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1683371096
+00:30:44 verifier: iteration 20 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 227485766
+00:30:44 verifier: nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440: shuffled passed (20) in 1307989 ms
+00:33:43 verifier: nightjar/fix-test-login-rate-limit-split-py-testdegraded-test-redis-unavailab-1c0156aadc76-20261222-153440 16134f9782074cb00a34742fdc64f3753e7f2ea4: PR https://github.com/goodchanges/trinity/pull/8 gate OK
+00:33:53 verifier: test_login_rate_limit_split.py::TestDegraded::test_redis_unavailable_fails_open: ready-for-human: verified; gate OK
+00:33:53 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440: estimated verification 5488043 ms from survey and solo timings
+00:33:54 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440: diff policy passed (1) in 195 ms
+00:33:54 verifier: iteration 1 started, seed 1897899580
+00:33:54 verifier: iteration 2 started, seed 3098121673
+00:33:54 verifier: iteration 3 started, seed 1917217020
+00:33:54 verifier: iteration 4 started, seed 1515303361
+00:37:58 verifier: iteration 4 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 1515303361
+00:37:58 verifier: iteration 5 started, seed 4108097109
+00:37:58 verifier: iteration 1 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1897899580
+00:37:58 verifier: iteration 6 started, seed 3711438588
+00:38:39 verifier: iteration 3 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1917217020
+00:38:39 verifier: iteration 7 started, seed 2652070111
+00:38:40 verifier: iteration 2 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3098121673
+00:38:40 verifier: iteration 8 started, seed 1514158229
+00:42:14 verifier: iteration 5 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 4108097109
+00:42:14 verifier: iteration 9 started, seed 3391763044
+00:42:18 verifier: iteration 6 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3711438588
+00:42:18 verifier: iteration 10 started, seed 2097788892
+00:42:18 verifier: iteration 8 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1514158229
+00:42:18 verifier: iteration 11 started, seed 1777509845
+00:43:04 verifier: iteration 7 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2652070111
+00:43:04 verifier: iteration 12 started, seed 886827469
+00:45:48 verifier: iteration 9 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3391763044
+00:45:48 verifier: iteration 13 started, seed 1857626637
+00:46:32 verifier: iteration 10 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2097788892
+00:46:32 verifier: iteration 14 started, seed 3034489163
+00:46:36 verifier: iteration 11 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1777509845
+00:46:36 verifier: iteration 15 started, seed 3299663372
+00:47:10 verifier: iteration 12 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 886827469
+00:47:10 verifier: iteration 16 started, seed 2932235997
+00:49:36 verifier: iteration 13 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1857626637
+00:49:36 verifier: iteration 17 started, seed 408634320
+00:50:38 verifier: iteration 14 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3034489163
+00:50:38 verifier: iteration 18 started, seed 870954454
+00:50:38 verifier: iteration 15 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3299663372
+00:50:38 verifier: iteration 19 started, seed 1600074004
+00:51:05 verifier: iteration 16 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2932235997
+00:51:05 verifier: iteration 20 started, seed 4192889209
+00:53:47 verifier: iteration 17 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 408634320
+00:53:47 verifier: iteration 21 started, seed 1570249833
+00:54:40 verifier: iteration 18 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 870954454
+00:54:40 verifier: iteration 22 started, seed 1033534933
+00:54:40 verifier: iteration 19 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1600074004
+00:54:40 verifier: iteration 23 started, seed 113921331
+00:55:24 verifier: iteration 20 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 4192889209
+00:55:24 verifier: iteration 24 started, seed 2458998479
+00:57:27 verifier: iteration 21 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1570249833
+00:57:27 verifier: iteration 25 started, seed 713485384
+00:58:35 verifier: iteration 23 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 113921331
+00:58:35 verifier: iteration 26 started, seed 2268118413
+00:59:01 verifier: iteration 22 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1033534933
+00:59:01 verifier: iteration 27 started, seed 215101608
+00:59:36 verifier: iteration 24 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 2458998479
+00:59:36 verifier: iteration 28 started, seed 3790287808
+01:01:09 verifier: iteration 25 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 713485384
+01:01:09 verifier: iteration 29 started, seed 2889406512
+01:03:02 verifier: iteration 26 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2268118413
+01:03:02 verifier: iteration 30 started, seed 259722917
+01:03:27 verifier: iteration 27 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 215101608
+01:03:27 verifier: iteration 31 started, seed 3968574930
+01:03:50 verifier: iteration 28 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3790287808
+01:03:50 verifier: iteration 32 started, seed 3816781695
+01:05:32 verifier: iteration 29 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2889406512
+01:05:32 verifier: iteration 33 started, seed 3359246062
+01:07:32 verifier: iteration 30 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 259722917
+01:07:32 verifier: iteration 34 started, seed 3188871932
+01:07:58 verifier: iteration 31 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3968574930
+01:07:58 verifier: iteration 35 started, seed 915651166
+01:08:06 verifier: iteration 32 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3816781695
+01:08:06 verifier: iteration 36 started, seed 3407370579
+01:09:53 verifier: iteration 33 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3359246062
+01:09:53 verifier: iteration 37 started, seed 1633004834
+01:11:46 verifier: iteration 34 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3188871932
+01:11:46 verifier: iteration 38 started, seed 3569449225
+01:12:18 verifier: iteration 35 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 915651166
+01:12:18 verifier: iteration 39 started, seed 2828928380
+01:12:31 verifier: iteration 36 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3407370579
+01:12:31 verifier: iteration 40 started, seed 3298424929
+01:14:12 verifier: iteration 37 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1633004834
+01:14:12 verifier: iteration 41 started, seed 3585157734
+01:15:59 verifier: iteration 38 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3569449225
+01:15:59 verifier: iteration 42 started, seed 1175636662
+01:16:37 verifier: iteration 39 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2828928380
+01:16:37 verifier: iteration 43 started, seed 1631685405
+01:16:42 verifier: iteration 40 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3298424929
+01:16:42 verifier: iteration 44 started, seed 1725252280
+01:18:22 verifier: iteration 41 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3585157734
+01:18:22 verifier: iteration 45 started, seed 3445712638
+01:19:56 verifier: iteration 42 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1175636662
+01:19:56 verifier: iteration 46 started, seed 3599912710
+01:20:48 verifier: iteration 43 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1631685405
+01:20:48 verifier: iteration 47 started, seed 1041905803
+01:20:50 verifier: iteration 44 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1725252280
+01:20:50 verifier: iteration 48 started, seed 1065031088
+01:22:04 verifier: iteration 45 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3445712638
+01:22:05 verifier: iteration 49 started, seed 2045345644
+01:23:30 verifier: iteration 46 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3599912710
+01:23:30 verifier: iteration 50 started, seed 3026378083
+01:25:02 verifier: iteration 48 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1065031088
+01:25:02 verifier: iteration 51 started, seed 2150931238
+01:25:06 verifier: iteration 47 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1041905803
+01:25:06 verifier: iteration 52 started, seed 2770690661
+01:26:13 verifier: iteration 49 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2045345644
+01:26:13 verifier: iteration 53 started, seed 657413207
+01:27:24 verifier: iteration 50 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3026378083
+01:27:24 verifier: iteration 54 started, seed 3046621989
+01:28:38 verifier: iteration 51 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2150931238
+01:28:38 verifier: iteration 55 started, seed 4143487959
+01:29:12 verifier: iteration 52 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2770690661
+01:29:12 verifier: iteration 56 started, seed 155460197
+01:30:06 verifier: iteration 53 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 657413207
+01:30:06 verifier: iteration 57 started, seed 898663868
+01:31:03 verifier: iteration 54 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3046621989
+01:31:03 verifier: iteration 58 started, seed 2014897122
+01:32:15 verifier: iteration 55 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 4143487959
+01:32:57 verifier: iteration 56 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 155460197
+01:33:50 verifier: iteration 57 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 898663868
+01:34:40 verifier: iteration 58 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 2014897122
+01:34:40 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440: replay passed (58) in 3646315 ms
+01:34:40 verifier: iteration 1 started, seed 2053926259
+01:34:40 verifier: iteration 1 started, seed 969630110
+01:34:40 verifier: iteration 2 started, seed 3534151696
+01:34:40 verifier: iteration 2 started, seed 2033419806
+01:34:51 verifier: iteration 1 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 969630110
+01:34:51 verifier: iteration 3 started, seed 3529744924
+01:34:51 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2033419806
+01:34:51 verifier: iteration 3 started, seed 3631084245
+01:34:52 verifier: iteration 2 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3534151696
+01:34:52 verifier: iteration 4 started, seed 1252444656
+01:34:52 verifier: iteration 1 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2053926259
+01:34:52 verifier: iteration 4 started, seed 1586648704
+01:35:05 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3631084245
+01:35:05 verifier: iteration 5 started, seed 3255490813
+01:35:05 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1586648704
+01:35:05 verifier: iteration 5 started, seed 3313670314
+01:35:05 verifier: iteration 3 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3529744924
+01:35:05 verifier: iteration 6 started, seed 3282539691
+01:35:05 verifier: iteration 4 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1252444656
+01:35:05 verifier: iteration 6 started, seed 235155074
+01:35:17 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 235155074
+01:35:17 verifier: iteration 7 started, seed 2571891972
+01:35:17 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3313670314
+01:35:17 verifier: iteration 7 started, seed 1696444092
+01:35:17 verifier: iteration 6 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3282539691
+01:35:17 verifier: iteration 8 started, seed 4082903250
+01:35:17 verifier: iteration 5 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3255490813
+01:35:17 verifier: iteration 8 started, seed 3548386304
+01:35:28 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1696444092
+01:35:28 verifier: iteration 9 started, seed 2361108303
+01:35:28 verifier: iteration 7 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2571891972
+01:35:28 verifier: iteration 9 started, seed 3671552718
+01:35:28 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4082903250
+01:35:28 verifier: iteration 10 started, seed 1982075731
+01:35:29 verifier: iteration 8 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3548386304
+01:35:29 verifier: iteration 10 started, seed 2580101002
+01:35:42 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2361108303
+01:35:42 verifier: iteration 11 started, seed 3077815388
+01:35:42 verifier: iteration 9 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3671552718
+01:35:42 verifier: iteration 11 started, seed 4037474923
+01:35:42 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2580101002
+01:35:42 verifier: iteration 12 started, seed 601781132
+01:35:42 verifier: iteration 10 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1982075731
+01:35:42 verifier: iteration 12 started, seed 2857916983
+01:35:53 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3077815388
+01:35:53 verifier: iteration 13 started, seed 1931402734
+01:35:53 verifier: iteration 11 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4037474923
+01:35:53 verifier: iteration 13 started, seed 150573641
+01:35:54 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2857916983
+01:35:54 verifier: iteration 14 started, seed 3239940417
+01:35:54 verifier: iteration 12 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 601781132
+01:35:54 verifier: iteration 14 started, seed 2639094375
+01:36:06 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 150573641
+01:36:06 verifier: iteration 15 started, seed 3328626668
+01:36:07 verifier: iteration 13 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1931402734
+01:36:07 verifier: iteration 15 started, seed 3487431572
+01:36:07 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2639094375
+01:36:07 verifier: iteration 16 started, seed 142887464
+01:36:07 verifier: iteration 14 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3239940417
+01:36:07 verifier: iteration 16 started, seed 3215137955
+01:36:18 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3487431572
+01:36:18 verifier: iteration 17 started, seed 1579105686
+01:36:18 verifier: iteration 15 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3328626668
+01:36:18 verifier: iteration 17 started, seed 2288546662
+01:36:19 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 142887464
+01:36:19 verifier: iteration 18 started, seed 1404013804
+01:36:19 verifier: iteration 16 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3215137955
+01:36:19 verifier: iteration 18 started, seed 810525483
+01:36:30 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2288546662
+01:36:30 verifier: iteration 19 started, seed 2521880217
+01:36:30 verifier: iteration 17 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1579105686
+01:36:30 verifier: iteration 19 started, seed 427432404
+01:36:30 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 810525483
+01:36:30 verifier: iteration 20 started, seed 425657486
+01:36:30 verifier: iteration 18 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1404013804
+01:36:30 verifier: iteration 20 started, seed 3206811690
+01:36:44 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2521880217
+01:36:44 verifier: iteration 21 started, seed 3590752737
+01:36:44 verifier: iteration 19 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 427432404
+01:36:44 verifier: iteration 21 started, seed 3215080209
+01:36:45 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3206811690
+01:36:45 verifier: iteration 22 started, seed 2205066399
+01:36:45 verifier: iteration 20 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 425657486
+01:36:45 verifier: iteration 22 started, seed 3596011488
+01:36:56 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3215080209
+01:36:56 verifier: iteration 23 started, seed 2904080735
+01:36:56 verifier: iteration 21 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3590752737
+01:36:56 verifier: iteration 23 started, seed 1699429637
+01:36:56 verifier: iteration 22 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3596011488
+01:36:56 verifier: iteration 24 started, seed 455100363
+01:36:56 verifier: iteration 22 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2205066399
+01:36:56 verifier: iteration 24 started, seed 485252931
+01:37:07 verifier: iteration 23 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2904080735
+01:37:07 verifier: iteration 25 started, seed 1105991937
+01:37:07 verifier: iteration 23 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1699429637
+01:37:07 verifier: iteration 25 started, seed 1524731558
+01:37:08 verifier: iteration 24 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 455100363
+01:37:08 verifier: iteration 26 started, seed 1539384452
+01:37:08 verifier: iteration 24 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 485252931
+01:37:08 verifier: iteration 26 started, seed 704724781
+01:37:21 verifier: iteration 25 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1105991937
+01:37:21 verifier: iteration 27 started, seed 2467951723
+01:37:21 verifier: iteration 25 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1524731558
+01:37:21 verifier: iteration 27 started, seed 415881791
+01:37:21 verifier: iteration 26 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 704724781
+01:37:21 verifier: iteration 28 started, seed 230194015
+01:37:21 verifier: iteration 26 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1539384452
+01:37:21 verifier: iteration 28 started, seed 2587894046
+01:37:33 verifier: iteration 27 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 415881791
+01:37:33 verifier: iteration 29 started, seed 3645830851
+01:37:33 verifier: iteration 27 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2467951723
+01:37:33 verifier: iteration 29 started, seed 3110050529
+01:37:33 verifier: iteration 28 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2587894046
+01:37:33 verifier: iteration 30 started, seed 2322317532
+01:37:33 verifier: iteration 28 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 230194015
+01:37:33 verifier: iteration 30 started, seed 2490463952
+01:37:45 verifier: iteration 29 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3110050529
+01:37:45 verifier: iteration 31 started, seed 2313694519
+01:37:46 verifier: iteration 29 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3645830851
+01:37:46 verifier: iteration 31 started, seed 551449493
+01:37:47 verifier: iteration 30 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2322317532
+01:37:47 verifier: iteration 32 started, seed 3386507068
+01:37:47 verifier: iteration 30 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2490463952
+01:37:47 verifier: iteration 32 started, seed 172012268
+01:37:58 verifier: iteration 31 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 551449493
+01:37:58 verifier: iteration 33 started, seed 1843927351
+01:37:58 verifier: iteration 31 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2313694519
+01:37:58 verifier: iteration 33 started, seed 4261377367
+01:37:59 verifier: iteration 32 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 172012268
+01:37:59 verifier: iteration 34 started, seed 3832752281
+01:37:59 verifier: iteration 32 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3386507068
+01:37:59 verifier: iteration 34 started, seed 1430589113
+01:38:14 verifier: iteration 33 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1843927351
+01:38:14 verifier: iteration 35 started, seed 973038534
+01:38:15 verifier: iteration 33 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 4261377367
+01:38:15 verifier: iteration 35 started, seed 1993974469
+01:38:15 verifier: iteration 34 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3832752281
+01:38:15 verifier: iteration 36 started, seed 1027033827
+01:38:15 verifier: iteration 34 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1430589113
+01:38:15 verifier: iteration 36 started, seed 3283565416
+01:38:27 verifier: iteration 35 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 973038534
+01:38:27 verifier: iteration 37 started, seed 1839203746
+01:38:28 verifier: iteration 35 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1993974469
+01:38:28 verifier: iteration 37 started, seed 3951192719
+01:38:28 verifier: iteration 36 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1027033827
+01:38:28 verifier: iteration 38 started, seed 3348790525
+01:38:28 verifier: iteration 36 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3283565416
+01:38:28 verifier: iteration 38 started, seed 1170625665
+01:38:39 verifier: iteration 37 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1839203746
+01:38:39 verifier: iteration 39 started, seed 3636888669
+01:38:39 verifier: iteration 37 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3951192719
+01:38:39 verifier: iteration 39 started, seed 2973084615
+01:38:40 verifier: iteration 38 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1170625665
+01:38:40 verifier: iteration 40 started, seed 1370142424
+01:38:40 verifier: iteration 38 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3348790525
+01:38:40 verifier: iteration 40 started, seed 777951770
+01:38:50 verifier: iteration 39 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3636888669
+01:38:50 verifier: iteration 41 started, seed 3486027866
+01:38:51 verifier: iteration 39 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2973084615
+01:38:51 verifier: iteration 41 started, seed 438923535
+01:38:51 verifier: iteration 40 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 777951770
+01:38:51 verifier: iteration 42 started, seed 3798775714
+01:38:51 verifier: iteration 40 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1370142424
+01:38:51 verifier: iteration 42 started, seed 1926539035
+01:39:06 verifier: iteration 41 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 438923535
+01:39:06 verifier: iteration 43 started, seed 3382004858
+01:39:06 verifier: iteration 41 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3486027866
+01:39:06 verifier: iteration 43 started, seed 136073183
+01:39:07 verifier: iteration 42 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1926539035
+01:39:07 verifier: iteration 44 started, seed 1394448373
+01:39:07 verifier: iteration 42 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3798775714
+01:39:07 verifier: iteration 44 started, seed 2084233812
+01:39:18 verifier: iteration 43 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 136073183
+01:39:18 verifier: iteration 45 started, seed 262662112
+01:39:18 verifier: iteration 43 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3382004858
+01:39:18 verifier: iteration 45 started, seed 1984493851
+01:39:19 verifier: iteration 44 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2084233812
+01:39:19 verifier: iteration 46 started, seed 3506592155
+01:39:19 verifier: iteration 44 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1394448373
+01:39:19 verifier: iteration 46 started, seed 2670167126
+01:39:31 verifier: iteration 45 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 262662112
+01:39:31 verifier: iteration 47 started, seed 2112947707
+01:39:32 verifier: iteration 45 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1984493851
+01:39:32 verifier: iteration 47 started, seed 1131867230
+01:39:32 verifier: iteration 46 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2670167126
+01:39:32 verifier: iteration 48 started, seed 1798389515
+01:39:32 verifier: iteration 46 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3506592155
+01:39:32 verifier: iteration 48 started, seed 3098335593
+01:39:42 verifier: iteration 47 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2112947707
+01:39:42 verifier: iteration 49 started, seed 911716073
+01:39:43 verifier: iteration 47 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1131867230
+01:39:43 verifier: iteration 49 started, seed 1686469974
+01:39:44 verifier: iteration 48 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3098335593
+01:39:44 verifier: iteration 50 started, seed 2220914728
+01:39:44 verifier: iteration 48 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1798389515
+01:39:44 verifier: iteration 50 started, seed 1487888196
+01:39:53 verifier: iteration 49 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 911716073
+01:39:53 verifier: iteration 51 started, seed 3651601223
+01:39:55 verifier: iteration 49 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1686469974
+01:39:55 verifier: iteration 51 started, seed 1316224889
+01:39:55 verifier: iteration 50 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1487888196
+01:39:55 verifier: iteration 52 started, seed 1356907665
+01:39:55 verifier: iteration 50 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2220914728
+01:39:55 verifier: iteration 52 started, seed 861224475
+01:40:05 verifier: iteration 51 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3651601223
+01:40:05 verifier: iteration 53 started, seed 3154564877
+01:40:07 verifier: iteration 51 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1316224889
+01:40:07 verifier: iteration 53 started, seed 3583015758
+01:40:08 verifier: iteration 52 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 861224475
+01:40:08 verifier: iteration 54 started, seed 3797237510
+01:40:08 verifier: iteration 52 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1356907665
+01:40:08 verifier: iteration 54 started, seed 2080382051
+01:40:15 verifier: iteration 53 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3154564877
+01:40:15 verifier: iteration 55 started, seed 1355227771
+01:40:19 verifier: iteration 53 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3583015758
+01:40:19 verifier: iteration 55 started, seed 3955583162
+01:40:20 verifier: iteration 54 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2080382051
+01:40:20 verifier: iteration 56 started, seed 3897803013
+01:40:20 verifier: iteration 54 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3797237510
+01:40:20 verifier: iteration 56 started, seed 3315700570
+01:40:26 verifier: iteration 55 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1355227771
+01:40:26 verifier: iteration 57 started, seed 2828711173
+01:40:32 verifier: iteration 55 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3955583162
+01:40:32 verifier: iteration 57 started, seed 2683399327
+01:40:33 verifier: iteration 56 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3315700570
+01:40:33 verifier: iteration 58 started, seed 2264606626
+01:40:33 verifier: iteration 56 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3897803013
+01:40:33 verifier: iteration 58 started, seed 195652923
+01:40:37 verifier: iteration 57 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2828711173
+01:40:37 verifier: iteration 59 started, seed 2760835597
+01:40:43 verifier: iteration 57 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2683399327
+01:40:43 verifier: iteration 59 started, seed 251891174
+01:40:45 verifier: iteration 58 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 195652923
+01:40:45 verifier: iteration 60 started, seed 3402879852
+01:40:45 verifier: iteration 58 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2264606626
+01:40:45 verifier: iteration 60 started, seed 1227485879
+01:40:47 verifier: iteration 59 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 2760835597
+01:40:56 verifier: iteration 59 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 251891174
+01:40:58 verifier: iteration 60 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 1227485879
+01:40:58 verifier: iteration 60 done, 1 tests (1 passed, 0 failed, 0 error, 0 skipped), seed 3402879852
+01:40:58 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440: isolate passed (120) in 378300 ms
+01:40:58 verifier: iteration 1 started, seed 3497646560
+01:40:58 verifier: iteration 2 started, seed 3325192949
+01:40:58 verifier: iteration 3 started, seed 2168756246
+01:40:58 verifier: iteration 4 started, seed 1358494749
+01:44:46 verifier: iteration 1 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3497646560
+01:44:46 verifier: iteration 5 started, seed 2155712275
+01:45:27 verifier: iteration 4 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1358494749
+01:45:27 verifier: iteration 6 started, seed 1599275810
+01:45:29 verifier: iteration 2 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3325192949
+01:45:29 verifier: iteration 7 started, seed 3676054154
+01:45:31 verifier: iteration 3 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 2168756246
+01:45:31 verifier: iteration 8 started, seed 2278068537
+01:48:58 verifier: iteration 5 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2155712275
+01:48:58 verifier: iteration 9 started, seed 4270784122
+01:49:21 verifier: iteration 6 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1599275810
+01:49:21 verifier: iteration 10 started, seed 1539503786
+01:50:01 verifier: iteration 8 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2278068537
+01:50:01 verifier: iteration 11 started, seed 850086547
+01:50:06 verifier: iteration 7 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 3676054154
+01:50:06 verifier: iteration 12 started, seed 3057540899
+01:53:26 verifier: iteration 9 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 4270784122
+01:53:26 verifier: iteration 13 started, seed 2388003521
+01:53:39 verifier: iteration 11 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 850086547
+01:53:39 verifier: iteration 14 started, seed 4287152072
+01:53:52 verifier: iteration 10 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 1539503786
+01:53:52 verifier: iteration 15 started, seed 3654435446
+01:54:29 verifier: iteration 12 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3057540899
+01:54:29 verifier: iteration 16 started, seed 1140442773
+01:58:09 verifier: iteration 13 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2388003521
+01:58:09 verifier: iteration 17 started, seed 1503864879
+01:58:10 verifier: iteration 14 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 4287152072
+01:58:10 verifier: iteration 18 started, seed 1610723752
+01:58:13 verifier: iteration 15 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3654435446
+01:58:13 verifier: iteration 19 started, seed 2800057729
+01:59:28 verifier: iteration 16 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1140442773
+01:59:28 verifier: iteration 20 started, seed 3141033661
+02:02:34 verifier: iteration 19 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2800057729
+02:02:37 verifier: iteration 17 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1503864879
+02:02:38 verifier: iteration 18 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1610723752
+02:03:18 verifier: iteration 20 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3141033661
+02:03:18 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440: shuffled passed (20) in 1339137 ms
+02:06:17 verifier: nightjar/fix-test-ent844-expired-approval-outcome-py-testthereplacepathaudits-deebc7010df0-20261222-153440 3161f5f90d712c9e43465154e16c71f86b59f3bb: PR https://github.com/goodchanges/trinity/pull/9 gate OK
+02:06:28 verifier: test_ent844_expired_approval_outcome.py::TestTheReplacePathAuditSaysSoToo::test_the_replace_path_expiry_audit_row_names_an_unknown_outcome: ready-for-human: verified; gate OK
+02:06:28 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: estimated verification 5045551 ms from survey and solo timings
+02:06:29 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: diff policy passed (1) in 288 ms
+02:06:29 verifier: iteration 1 started, seed 1897899580
+02:06:29 verifier: iteration 2 started, seed 1515303361
+02:06:29 verifier: iteration 3 started, seed 4108097109
+02:06:29 verifier: iteration 4 started, seed 3711438588
+02:10:59 verifier: iteration 4 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3711438588
+02:10:59 verifier: iteration 2 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 1515303361
+02:11:00 verifier: iteration 3 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4108097109
+02:11:00 verifier: iteration 1 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1897899580
+02:11:00 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: replay rejected (4) in 271538 ms — replay: failed: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending
+02:11:00 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: verify repair round 1
+02:11:00 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-1, attempt 1
+02:12:02 fixer: Gemini quota pause 1/6 for nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-1: wait 59169 ms, 32 requests left
+02:13:02 fixer: Tirion quota resume 1/6 for nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-1 after 59169 ms, 32 requests left
+02:14:01 fixer: Gemini quota pause 2/6 for nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-1: wait 61706 ms, 26 requests left
+02:15:05 fixer: Tirion quota resume 2/6 for nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-1 after 61706 ms, 26 requests left
+02:15:12 fixer: completed nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-1, attempt 1
+02:15:12 fixer: Tirion nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-1 attempt 1: completed, exit 0
+02:15:13 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: estimated verification 5045551 ms from survey and solo timings
+02:15:13 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: diff policy passed (1) in 548 ms
+02:15:13 verifier: iteration 1 started, seed 1897899580
+02:15:13 verifier: iteration 2 started, seed 1515303361
+02:15:13 verifier: iteration 3 started, seed 4108097109
+02:15:13 verifier: iteration 4 started, seed 3711438588
+02:19:45 verifier: iteration 1 done, 1067 tests (1027 passed, 2 failed, 37 error, 1 skipped), seed 1897899580
+02:19:46 verifier: iteration 3 done, 1067 tests (1027 passed, 2 failed, 37 error, 1 skipped), seed 4108097109
+02:19:46 verifier: iteration 594 started, seed 1897899580
+02:19:46 verifier: iteration 2 done, 1067 tests (1019 passed, 2 failed, 45 error, 1 skipped), seed 1515303361
+02:19:47 verifier: iteration 596 started, seed 4108097109
+02:19:48 verifier: iteration 595 started, seed 1515303361
+02:19:49 verifier: iteration 4 done, 1067 tests (1019 passed, 2 failed, 45 error, 1 skipped), seed 3711438588
+02:19:50 verifier: iteration 597 started, seed 3711438588
+02:24:18 verifier: iteration 594 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1897899580
+02:24:19 verifier: iteration 594 started, seed 1897899580
+02:24:20 verifier: iteration 596 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4108097109
+02:24:20 verifier: iteration 596 started, seed 4108097109
+02:24:23 verifier: iteration 595 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 1515303361
+02:24:23 verifier: iteration 595 started, seed 1515303361
+02:24:26 verifier: iteration 597 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3711438588
+02:24:26 verifier: iteration 597 started, seed 3711438588
+02:28:48 verifier: iteration 594 done, 1067 tests (1027 passed, 2 failed, 37 error, 1 skipped), seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_already_replaced_ask_names_its_successor with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_unknown_request_id_is_a_uniform_404 with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_pending_ask_past_its_deadline_is_withdrawn_like_a_persons_cancel with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_withdrawing_a_successor_leaves_the_predecessors_link_as_history with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_gate_observer_ignores_a_withdraw with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replay_of_a_withdrawn_ask_through_raise_says_who_ended_it with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[blank] with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_operators_cancel_is_named_as_such with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_row_about_a_person_is_the_same_404 with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[not-text] with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[too-long] with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replace_refuses_a_withdrawn_predecessor_naming_the_withdraw with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_platform_row_about_the_agent_is_the_same_404 with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_gate_approval_is_the_same_404_and_stays_pending with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[empty] with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_reason_is_whitespace_normalised_at_ingest with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_expired_ask_is_named_as_denied_by_timeout with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[whitespace] with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_500_char_reason_is_accepted with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[none] with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_another_agents_ask_is_the_same_404 with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_person_who_answered_first_wins_with_ids_and_enums_only with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_wakes_nobody_even_when_the_owner_opted_in with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[system-key-for-another-agent] with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-person] with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_readback_shows_the_withdraw_like_a_replace with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_retry_is_a_200_replay with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_body_field_is_refused with seed 1897899580
+02:28:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_answered_ask_is_a_409_naming_the_row with seed 1897899580
+02:28:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-connector] with seed 1897899580
+02:28:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_blank_reason_is_a_422_with_the_named_code with seed 1897899580
+02:28:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_agent_withdraws_its_own_ask_and_gets_a_200_receipt with seed 1897899580
+02:28:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_ask_is_a_404_with_the_named_code with seed 1897899580
+02:28:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[another-agents-key] with seed 1897899580
+02:28:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-user-key] with seed 1897899580
+02:28:52 verifier: iteration 596 done, 1067 tests (1027 passed, 2 failed, 37 error, 1 skipped), seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[another-agents-key] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_blank_reason_is_a_422_with_the_named_code with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[system-key-for-another-agent] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_answered_ask_is_a_409_naming_the_row with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_agent_withdraws_its_own_ask_and_gets_a_200_receipt with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_ask_is_a_404_with_the_named_code with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-user-key] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-connector] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_body_field_is_refused with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_readback_shows_the_withdraw_like_a_replace with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_retry_is_a_200_replay with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-person] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_expired_ask_is_named_as_denied_by_timeout with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_platform_row_about_the_agent_is_the_same_404 with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[empty] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[none] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_already_replaced_ask_names_its_successor with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_another_agents_ask_is_the_same_404 with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replace_refuses_a_withdrawn_predecessor_naming_the_withdraw with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_operators_cancel_is_named_as_such with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_row_about_a_person_is_the_same_404 with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_wakes_nobody_even_when_the_owner_opted_in with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[not-text] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_gate_observer_ignores_a_withdraw with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_500_char_reason_is_accepted with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[too-long] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_unknown_request_id_is_a_uniform_404 with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_reason_is_whitespace_normalised_at_ingest with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[whitespace] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_gate_approval_is_the_same_404_and_stays_pending with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_person_who_answered_first_wins_with_ids_and_enums_only with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replay_of_a_withdrawn_ask_through_raise_says_who_ended_it with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[blank] with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_pending_ask_past_its_deadline_is_withdrawn_like_a_persons_cancel with seed 4108097109
+02:28:52 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_withdrawing_a_successor_leaves_the_predecessors_link_as_history with seed 4108097109
+02:29:01 verifier: iteration 595 done, 1067 tests (1019 passed, 2 failed, 45 error, 1 skipped), seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[empty] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_already_replaced_ask_names_its_successor with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_500_char_reason_is_accepted with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_gate_observer_ignores_a_withdraw with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_person_who_answered_first_wins_with_ids_and_enums_only with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_platform_row_about_the_agent_is_the_same_404 with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_row_about_a_person_is_the_same_404 with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_operators_cancel_is_named_as_such with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[too-long] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[not-text] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_reason_is_whitespace_normalised_at_ingest with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_gate_approval_is_the_same_404_and_stays_pending with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_pending_ask_past_its_deadline_is_withdrawn_like_a_persons_cancel with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_expired_ask_is_named_as_denied_by_timeout with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replay_of_a_withdrawn_ask_through_raise_says_who_ended_it with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_unknown_request_id_is_a_uniform_404 with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[blank] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_wakes_nobody_even_when_the_owner_opted_in with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_withdrawing_a_successor_leaves_the_predecessors_link_as_history with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replace_refuses_a_withdrawn_predecessor_naming_the_withdraw with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[whitespace] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[none] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_another_agents_ask_is_the_same_404 with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[another-agents-key] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[system-key-for-another-agent] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_agent_withdraws_its_own_ask_and_gets_a_200_receipt with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_readback_shows_the_withdraw_like_a_replace with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_body_field_is_refused with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-connector] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_answered_ask_is_a_409_naming_the_row with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-user-key] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_blank_reason_is_a_422_with_the_named_code with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_retry_is_a_200_replay with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-person] with seed 1515303361
+02:29:01 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_ask_is_a_404_with_the_named_code with seed 1515303361
+02:29:02 verifier: iteration 597 done, 1067 tests (1019 passed, 2 failed, 45 error, 1 skipped), seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_pending_ask_past_its_deadline_is_withdrawn_like_a_persons_cancel with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_reason_is_whitespace_normalised_at_ingest with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[whitespace] with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_unknown_request_id_is_a_uniform_404 with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replay_of_a_withdrawn_ask_through_raise_says_who_ended_it with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_wakes_nobody_even_when_the_owner_opted_in with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[none] with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_expired_ask_is_named_as_denied_by_timeout with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_gate_approval_is_the_same_404_and_stays_pending with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_already_replaced_ask_names_its_successor with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[too-long] with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_another_agents_ask_is_the_same_404 with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[empty] with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[not-text] with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_withdrawing_a_successor_leaves_the_predecessors_link_as_history with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replace_refuses_a_withdrawn_predecessor_naming_the_withdraw with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_gate_observer_ignores_a_withdraw with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_500_char_reason_is_accepted with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_person_who_answered_first_wins_with_ids_and_enums_only with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[blank] with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_operators_cancel_is_named_as_such with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_row_about_a_person_is_the_same_404 with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_platform_row_about_the_agent_is_the_same_404 with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_ask_is_a_404_with_the_named_code with seed 3711438588
+02:29:02 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_answered_ask_is_a_409_naming_the_row with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-user-key] with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_body_field_is_refused with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[system-key-for-another-agent] with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_blank_reason_is_a_422_with_the_named_code with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_readback_shows_the_withdraw_like_a_replace with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-person] with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_retry_is_a_200_replay with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[another-agents-key] with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-connector] with seed 3711438588
+02:29:03 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_agent_withdraws_its_own_ask_and_gets_a_200_receipt with seed 3711438588
+02:29:03 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: replay rejected (8) in 829310 ms — replay: error: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending
+02:29:03 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: verify repair round 2
+02:29:03 fixer: reserved 40 gemini-3.5-flash-lite requests for nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-2, attempt 1
+02:29:40 fixer: completed nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-2, attempt 1
+02:29:40 fixer: Tirion nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440:verify-2 attempt 1: completed, exit 0
+02:29:40 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: estimated verification 5045551 ms from survey and solo timings
+02:29:40 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: diff policy passed (1) in 573 ms
+02:29:41 verifier: iteration 1 started, seed 1897899580
+02:29:41 verifier: iteration 2 started, seed 1515303361
+02:29:41 verifier: iteration 3 started, seed 4108097109
+02:29:41 verifier: iteration 4 started, seed 3711438588
+02:34:39 verifier: iteration 3 done, 1067 tests (1027 passed, 2 failed, 37 error, 1 skipped), seed 4108097109
+02:34:40 verifier: iteration 608 started, seed 4108097109
+02:34:41 verifier: iteration 1 done, 1067 tests (1027 passed, 2 failed, 37 error, 1 skipped), seed 1897899580
+02:34:41 verifier: iteration 2 done, 1067 tests (1019 passed, 2 failed, 45 error, 1 skipped), seed 1515303361
+02:34:42 verifier: iteration 606 started, seed 1897899580
+02:34:42 verifier: iteration 4 done, 1067 tests (1019 passed, 2 failed, 45 error, 1 skipped), seed 3711438588
+02:34:43 verifier: iteration 607 started, seed 1515303361
+02:34:43 verifier: iteration 609 started, seed 3711438588
+02:39:33 verifier: iteration 608 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4108097109
+02:39:33 verifier: iteration 608 started, seed 4108097109
+02:39:40 verifier: iteration 607 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 1515303361
+02:39:40 verifier: iteration 607 started, seed 1515303361
+02:39:42 verifier: iteration 609 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3711438588
+02:39:43 verifier: iteration 609 started, seed 3711438588
+02:39:43 verifier: iteration 606 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1897899580
+02:39:43 verifier: iteration 606 started, seed 1897899580
+02:43:48 verifier: iteration 608 done, 1067 tests (1027 passed, 2 failed, 37 error, 1 skipped), seed 4108097109
+02:43:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[another-agents-key] with seed 4108097109
+02:43:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_blank_reason_is_a_422_with_the_named_code with seed 4108097109
+02:43:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[system-key-for-another-agent] with seed 4108097109
+02:43:48 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_answered_ask_is_a_409_naming_the_row with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_agent_withdraws_its_own_ask_and_gets_a_200_receipt with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_ask_is_a_404_with_the_named_code with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-user-key] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-connector] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_body_field_is_refused with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_readback_shows_the_withdraw_like_a_replace with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_retry_is_a_200_replay with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-person] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_expired_ask_is_named_as_denied_by_timeout with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_platform_row_about_the_agent_is_the_same_404 with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[empty] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[none] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_already_replaced_ask_names_its_successor with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_another_agents_ask_is_the_same_404 with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replace_refuses_a_withdrawn_predecessor_naming_the_withdraw with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_operators_cancel_is_named_as_such with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_row_about_a_person_is_the_same_404 with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_wakes_nobody_even_when_the_owner_opted_in with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[not-text] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_gate_observer_ignores_a_withdraw with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_500_char_reason_is_accepted with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[too-long] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_unknown_request_id_is_a_uniform_404 with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_reason_is_whitespace_normalised_at_ingest with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[whitespace] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_gate_approval_is_the_same_404_and_stays_pending with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_person_who_answered_first_wins_with_ids_and_enums_only with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replay_of_a_withdrawn_ask_through_raise_says_who_ended_it with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[blank] with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_pending_ask_past_its_deadline_is_withdrawn_like_a_persons_cancel with seed 4108097109
+02:43:49 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_withdrawing_a_successor_leaves_the_predecessors_link_as_history with seed 4108097109
+02:44:11 verifier: iteration 607 done, 1067 tests (1019 passed, 2 failed, 45 error, 1 skipped), seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[empty] with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_already_replaced_ask_names_its_successor with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_500_char_reason_is_accepted with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_gate_observer_ignores_a_withdraw with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_person_who_answered_first_wins_with_ids_and_enums_only with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_platform_row_about_the_agent_is_the_same_404 with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_row_about_a_person_is_the_same_404 with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_operators_cancel_is_named_as_such with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[too-long] with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[not-text] with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_reason_is_whitespace_normalised_at_ingest with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_gate_approval_is_the_same_404_and_stays_pending with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_pending_ask_past_its_deadline_is_withdrawn_like_a_persons_cancel with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_expired_ask_is_named_as_denied_by_timeout with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replay_of_a_withdrawn_ask_through_raise_says_who_ended_it with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_unknown_request_id_is_a_uniform_404 with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[blank] with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_wakes_nobody_even_when_the_owner_opted_in with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_withdrawing_a_successor_leaves_the_predecessors_link_as_history with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replace_refuses_a_withdrawn_predecessor_naming_the_withdraw with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[whitespace] with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[none] with seed 1515303361
+02:44:11 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_another_agents_ask_is_the_same_404 with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[another-agents-key] with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[system-key-for-another-agent] with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_agent_withdraws_its_own_ask_and_gets_a_200_receipt with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_readback_shows_the_withdraw_like_a_replace with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_body_field_is_refused with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-connector] with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_answered_ask_is_a_409_naming_the_row with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-user-key] with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_blank_reason_is_a_422_with_the_named_code with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_retry_is_a_200_replay with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-person] with seed 1515303361
+02:44:12 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_ask_is_a_404_with_the_named_code with seed 1515303361
+02:44:13 verifier: iteration 606 done, 1067 tests (1027 passed, 2 failed, 37 error, 1 skipped), seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_already_replaced_ask_names_its_successor with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_unknown_request_id_is_a_uniform_404 with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_pending_ask_past_its_deadline_is_withdrawn_like_a_persons_cancel with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_withdrawing_a_successor_leaves_the_predecessors_link_as_history with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_gate_observer_ignores_a_withdraw with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replay_of_a_withdrawn_ask_through_raise_says_who_ended_it with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[blank] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_operators_cancel_is_named_as_such with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_row_about_a_person_is_the_same_404 with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[not-text] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[too-long] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replace_refuses_a_withdrawn_predecessor_naming_the_withdraw with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_platform_row_about_the_agent_is_the_same_404 with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_gate_approval_is_the_same_404_and_stays_pending with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[empty] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_reason_is_whitespace_normalised_at_ingest with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_expired_ask_is_named_as_denied_by_timeout with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[whitespace] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_500_char_reason_is_accepted with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[none] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_another_agents_ask_is_the_same_404 with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_person_who_answered_first_wins_with_ids_and_enums_only with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_wakes_nobody_even_when_the_owner_opted_in with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[system-key-for-another-agent] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-person] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_readback_shows_the_withdraw_like_a_replace with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_retry_is_a_200_replay with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_body_field_is_refused with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_answered_ask_is_a_409_naming_the_row with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-connector] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_blank_reason_is_a_422_with_the_named_code with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_agent_withdraws_its_own_ask_and_gets_a_200_receipt with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_ask_is_a_404_with_the_named_code with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[another-agents-key] with seed 1897899580
+02:44:13 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-user-key] with seed 1897899580
+02:44:16 verifier: iteration 609 done, 1067 tests (1019 passed, 2 failed, 45 error, 1 skipped), seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_pending_ask_past_its_deadline_is_withdrawn_like_a_persons_cancel with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_reason_is_whitespace_normalised_at_ingest with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[whitespace] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_unknown_request_id_is_a_uniform_404 with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replay_of_a_withdrawn_ask_through_raise_says_who_ended_it with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_withdraw_wakes_nobody_even_when_the_owner_opted_in with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[none] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_expired_ask_is_named_as_denied_by_timeout with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_gate_approval_is_the_same_404_and_stays_pending with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_already_replaced_ask_names_its_successor with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[too-long] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_another_agents_ask_is_the_same_404 with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[empty] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[not-text] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_withdrawing_a_successor_leaves_the_predecessors_link_as_history with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_replace_refuses_a_withdrawn_predecessor_naming_the_withdraw with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_the_gate_observer_ignores_a_withdraw with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_500_char_reason_is_accepted with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_person_who_answered_first_wins_with_ids_and_enums_only with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_missing_blank_or_oversized_reason_is_refused_and_nothing_is_written[blank] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_an_operators_cancel_is_named_as_such with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_row_about_a_person_is_the_same_404 with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_platform_row_about_the_agent_is_the_same_404 with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_ask_is_a_404_with_the_named_code with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_answered_ask_is_a_409_naming_the_row with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-user-key] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_an_unknown_body_field_is_refused with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[system-key-for-another-agent] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_blank_reason_is_a_422_with_the_named_code with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_readback_shows_the_withdraw_like_a_replace with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-person] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_a_retry_is_a_200_replay with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[another-agents-key] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_only_the_agent_itself_may_withdraw[a-connector] with seed 3711438588
+02:44:16 verifier: regression: test_ent901_withdraw_ask.py::TestWithdrawRoute::test_the_agent_withdraws_its_own_ask_and_gets_a_200_receipt with seed 3711438588
+02:44:16 verifier: nightjar/fix-test-ent901-withdraw-ask-py-testwithdrawsink-test-a-repeated-wit-9e7ac5d7da25-20261222-153440: replay rejected (8) in 875678 ms — replay: error: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending
+02:44:16 verifier: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending: rejected: replay: error: test_ent901_withdraw_ask.py::TestWithdrawSink::test_a_repeated_withdraw_replays_without_a_second_ending
+02:44:16 nightjar: verify done
+02:44:16 nightjar: patrol running
+02:44:16 scout: iteration 1 started, seed 4015806056
+02:47:39 scout: iteration 1 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 4015806056
+02:47:40 scout: iteration 2 started, seed 3008721046
+02:50:59 scout: iteration 2 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 3008721046
+02:50:59 scout: iteration 3 started, seed 3115600073
+02:54:17 scout: iteration 3 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3115600073
+02:54:17 scout: iteration 4 started, seed 1813275680
+02:57:37 scout: iteration 4 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1813275680
+02:57:37 scout: iteration 5 started, seed 900268408
+03:02:34 scout: iteration 5 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 900268408
+03:02:34 scout: iteration 6 started, seed 975063602
+03:06:18 scout: iteration 6 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 975063602
+03:06:18 scout: iteration 7 started, seed 2860348984
+03:10:28 scout: iteration 7 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 2860348984
+03:10:28 scout: iteration 8 started, seed 353941848
+03:13:56 scout: iteration 8 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 353941848
+03:13:56 scout: iteration 9 started, seed 1984210625
+03:17:19 scout: iteration 9 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1984210625
+03:17:19 scout: iteration 10 started, seed 2431592577
+03:20:43 scout: iteration 10 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2431592577
+03:20:43 scout: iteration 11 started, seed 855825146
+03:24:01 scout: iteration 11 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 855825146
+03:24:01 scout: iteration 12 started, seed 3853416495
+03:27:30 scout: iteration 12 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3853416495
+03:27:31 scout: iteration 13 started, seed 641237703
+03:30:45 scout: iteration 13 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 641237703
+03:30:45 scout: iteration 14 started, seed 1794217037
+03:34:06 scout: iteration 14 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 1794217037
+03:34:07 scout: iteration 15 started, seed 2579822579
+03:37:26 scout: iteration 15 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2579822579
+03:37:26 scout: iteration 16 started, seed 111148164
+03:40:40 scout: iteration 16 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 111148164
+03:40:40 scout: iteration 17 started, seed 1225990659
+03:44:19 scout: iteration 17 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1225990659
+03:44:20 scout: iteration 18 started, seed 202543611
+03:47:59 scout: iteration 18 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 202543611
+03:47:59 scout: iteration 19 started, seed 581240345
+03:51:37 scout: iteration 19 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 581240345
+03:51:38 scout: iteration 20 started, seed 4126442308
+03:55:17 scout: iteration 20 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4126442308
+03:55:18 scout: iteration 21 started, seed 1478032720
+03:58:33 scout: iteration 21 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 1478032720
+03:58:33 scout: iteration 22 started, seed 3590494436
+04:01:45 scout: iteration 22 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3590494436
+04:01:45 scout: iteration 23 started, seed 2273082114
+04:05:06 scout: iteration 23 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 2273082114
+04:05:06 scout: iteration 24 started, seed 2281535476
+04:08:52 scout: iteration 24 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 2281535476
+04:08:52 scout: iteration 25 started, seed 2020669669
+04:12:38 scout: iteration 25 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2020669669
+04:12:38 scout: iteration 26 started, seed 3393107476
+04:15:56 scout: iteration 26 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3393107476
+04:15:56 scout: iteration 27 started, seed 2649657206
+04:19:40 scout: iteration 27 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 2649657206
+04:19:40 scout: iteration 28 started, seed 2881766181
+04:22:54 scout: iteration 28 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 2881766181
+04:22:54 scout: iteration 29 started, seed 4127482185
+04:26:19 scout: iteration 29 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 4127482185
+04:26:19 scout: iteration 30 started, seed 2014166615
+04:29:48 scout: iteration 30 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 2014166615
+04:29:49 scout: iteration 31 started, seed 330144718
+04:33:26 scout: iteration 31 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 330144718
+04:33:26 scout: iteration 32 started, seed 1697327695
+04:37:02 scout: iteration 32 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1697327695
+04:37:02 scout: iteration 33 started, seed 1688949703
+04:40:19 scout: iteration 33 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1688949703
+04:40:20 scout: iteration 34 started, seed 2846617649
+04:44:49 scout: iteration 34 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2846617649
+04:44:49 scout: iteration 35 started, seed 2986631534
+04:49:13 scout: iteration 35 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2986631534
+04:49:14 scout: iteration 36 started, seed 1493877365
+04:52:23 scout: iteration 36 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1493877365
+04:52:23 scout: iteration 37 started, seed 3070426622
+04:56:52 scout: iteration 37 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3070426622
+04:56:53 scout: iteration 38 started, seed 481271492
+05:00:25 scout: iteration 38 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 481271492
+05:00:26 scout: iteration 39 started, seed 1894603907
+05:04:03 scout: iteration 39 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 1894603907
+05:04:03 scout: iteration 40 started, seed 2723997147
+05:07:12 scout: iteration 40 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2723997147
+05:07:12 scout: iteration 41 started, seed 1485395969
+05:10:47 scout: iteration 41 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 1485395969
+05:10:48 scout: iteration 42 started, seed 3511412165
+05:14:24 scout: iteration 42 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 3511412165
+05:14:24 scout: iteration 43 started, seed 2234028593
+05:17:59 scout: iteration 43 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2234028593
+05:17:59 scout: iteration 44 started, seed 4177804317
+05:21:34 scout: iteration 44 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4177804317
+05:21:34 scout: iteration 45 started, seed 4243844797
+05:25:07 scout: iteration 45 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 4243844797
+05:25:08 scout: iteration 46 started, seed 3051881336
+05:29:33 scout: iteration 46 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3051881336
+05:29:33 scout: iteration 47 started, seed 2507663247
+05:33:52 scout: iteration 47 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 2507663247
+05:33:52 scout: iteration 48 started, seed 2215541379
+05:38:32 scout: iteration 48 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2215541379
+05:38:33 scout: iteration 49 started, seed 3565699833
+05:42:24 scout: iteration 49 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 3565699833
+05:42:24 scout: iteration 50 started, seed 2840189398
+05:45:51 scout: iteration 50 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2840189398
+05:45:51 scout: iteration 51 started, seed 2797176932
+05:50:12 scout: iteration 51 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2797176932
+05:50:12 scout: iteration 52 started, seed 2816567074
+05:54:25 scout: iteration 52 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2816567074
+05:54:25 scout: iteration 53 started, seed 3116460036
+05:58:14 scout: iteration 53 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 3116460036
+05:58:15 scout: iteration 54 started, seed 2119275400
+06:02:17 scout: iteration 54 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2119275400
+06:02:17 scout: iteration 55 started, seed 2137059025
+06:06:12 scout: iteration 55 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 2137059025
+06:06:12 scout: iteration 56 started, seed 1521440109
+06:09:41 scout: iteration 56 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 1521440109
+06:09:41 scout: iteration 57 started, seed 4177547241
+06:13:18 scout: iteration 57 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 4177547241
+06:13:18 scout: iteration 58 started, seed 3484398040
+06:16:36 scout: iteration 58 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3484398040
+06:16:36 scout: iteration 59 started, seed 3335746855
+06:20:23 scout: iteration 59 done, 1067 tests (1054 passed, 4 failed, 8 error, 1 skipped), seed 3335746855
+06:20:23 scout: iteration 60 started, seed 2950619816
+06:23:32 scout: iteration 60 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 2950619816
+06:23:33 scout: iteration 61 started, seed 2725889905
+06:27:01 scout: iteration 61 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 2725889905
+06:27:01 scout: iteration 62 started, seed 463843929
+06:31:13 scout: iteration 62 done, 1067 tests (1056 passed, 2 failed, 8 error, 1 skipped), seed 463843929
+06:31:13 scout: iteration 63 started, seed 385507734
+06:34:49 scout: iteration 63 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 385507734
+06:34:50 scout: iteration 64 started, seed 346717128
+06:38:52 scout: iteration 64 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 346717128
+06:38:52 scout: iteration 65 started, seed 3519434389
+06:42:29 scout: iteration 65 done, 1067 tests (1058 passed, 0 failed, 8 error, 1 skipped), seed 3519434389
+06:42:30 scout: iteration 66 started, seed 856467825
+06:45:56 scout: iteration 66 done, 1067 tests (1064 passed, 2 failed, 0 error, 1 skipped), seed 856467825
+06:45:56 scout: iteration 67 started, seed 3494061484
+06:49:14 scout: iteration 67 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 3494061484
+06:49:14 scout: iteration 68 started, seed 1288207326
+06:53:01 scout: iteration 68 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1288207326
+06:53:02 scout: iteration 69 started, seed 2323583884
+06:56:58 scout: iteration 69 done, 1067 tests (1062 passed, 4 failed, 0 error, 1 skipped), seed 2323583884
+06:56:59 scout: iteration 70 started, seed 1706108237
+07:00:20 scout: iteration 70 done, 1067 tests (1066 passed, 0 failed, 0 error, 1 skipped), seed 1706108237
+07:00:21 nightjar: patrol done
+07:00:21 nightjar: report running
+07:00:21 reporter: reserved 1 gemini-3.5-flash-lite requests for morning-intro, attempt 1
+07:00:22 reporter: completed morning-intro, attempt 1
+07:00:22 nightjar: report done
+07:00:22 nightjar: shift ended
+07:00:22 nightjar: 20261222-153440: shift ended; step report; survey 100/100 done, 0 in flight, 0 infra; 12 classified
