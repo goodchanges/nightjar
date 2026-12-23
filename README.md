@@ -2,10 +2,25 @@
 
 A pytest failure that disappears on rerun costs time and can hide a regression. Nightjar runs the same tests in different orders at one Git revision, looks for shared state, and asks Tirion for a repair. It replays the failures and tests the patch in isolation before opening a pull request on **the fork only**. In the morning, a maintainer gets the evidence, the rejections and the work that still needs a decision.
 
-- **Official unattended 6+ hour run: not done yet.**
-- **Demo video: not done yet.**
+## Official unattended run
 
-The [1.5-hour crash rehearsal](#pull-the-plug) is separate. It is evidence of recovery, not a successful six-hour run or a passing SonarQube gate.
+Nightjar `2c3365e` ran as a systemd user service from 2026-12-22 21:04:42 to 2026-12-23 07:00:22 IST (**9 h 55 min 40 s**). There was no operator intervention, crash or restart. The `kill -9` evidence comes from the [separate crash rehearsal](#pull-the-plug).
+
+The [morning report](runs/20261222-153440/morning-report.md) lists **12 flaky tests in 3 groups**. Before and after counts are failures/observations **per test**.
+
+| Group | Before | After | SonarQube gate | Result |
+|---|---|---|---|---|
+| login (8 tests) | 37/100 | 0/277 | OK | [PR #8](https://github.com/goodchanges/trinity/pull/8) · `ready-for-human` |
+| ent844 (2 tests) | 58/100 | 0/138 | OK | [PR #9](https://github.com/goodchanges/trinity/pull/9) · `ready-for-human` |
+| ent901 (2 tests) | 56/100 | 8/8 (final replay) | — | No PR; needs human investigation |
+
+**ent901 was not fixed.** Replay rejected the first patch and both repairs.
+
+Fork PRs #1–#7 came from earlier live tests. The official run opened #8 and #9. Neither is merged, so all 12 tests are still flaky on the base branch.
+
+The [run log](runs/20261222-153440/run.log) records 1,770 events. All 687 completed iterations had unique IDs, including 100 survey runs and 70 patrol runs. Gemini Flash was overloaded, so Flash Lite wrote all three briefs. Tirion resumed after each of two Gemini quota pauses.
+
+**Demo video: not done yet.**
 
 ## How a night works
 
@@ -139,7 +154,17 @@ Compare `iteration.retried` and `iteration.done` IDs and seeds in `run.jsonl`. A
 
 ## Verify the log
 
-No target, credentials or database needed after `npm ci`. This is read-only:
+Both checks are read-only. No target, credentials or database needed after `npm ci`.
+
+**Official unattended run:**
+
+```sh
+node src/cli.ts verify-log runs/20261222-153440 \
+  --expect-count 1770 \
+  --expect-hash 95a5cdcdeffd2ce4dcad2c3b8411482715e665d35e8c0b19a59e9e619f03b5da
+```
+
+**Separate crash rehearsal:**
 
 ```sh
 node src/cli.ts verify-log runs/2026-12-22T04-42-35.248Z \
@@ -172,8 +197,12 @@ After a ten-minute analysis wait, a missing result stays pending. Patrol can rec
 
 ## Read the morning handoff
 
-Open `runs/<nightId>/morning-report.md` or `morning-report.html`, keeping `verification-failures.md` beside it. The greeting counts **repair groups**; the forecast counts outstanding **tests** and separates unconfirmed GitHub publication or updates from missing SonarQube analysis. None is ready. Expand a member to see any fresh-process substitution and the actual number checked. Only locally verified, gate-OK proposals with confirmed updates or merges reduce that count. An unmerged proposal has not changed the base. Expand a group for per-test observations, then inspect **Needs you**, **What went wrong** and the local tracebacks. Missing cost or usage is unknown, not free.
+Open `runs/<nightId>/morning-report.md` or `morning-report.html`, keeping `verification-failures.md` beside it. The greeting counts **repair groups**; the forecast counts outstanding **tests** and separates unconfirmed GitHub publication or updates from missing SonarQube analysis. Neither case is ready for review. Expand a member to see any fresh-process substitution and the actual number checked. Only locally verified, gate-OK proposals with confirmed updates or merges reduce that count. An unmerged proposal has not changed the base. Expand a group for per-test observations, then inspect **Needs you**, **What went wrong** and the local tracebacks. Missing cost or usage is unknown, not free.
 
 ## AI tools used
 
-Tirion was the main builder. Codex and Claude helped with planning, review and live testing. At runtime Nightjar orchestrates the agents with Omega, uses Gemini for diagnosis and greeting text, and invokes Tirion headlessly for repairs. Counts and decisions come from the ledger, not generated prose.
+Tirion was the main builder. Codex and Claude helped with planning, review and live testing. Claude also wrote the build prompts given to Tirion and checked the results.
+
+At runtime Nightjar orchestrates the agents with Omega, uses Gemini for diagnosis and greeting text, and invokes Tirion headlessly for repairs. Counts and decisions come from the ledger, not generated prose.
+
+Greptile, a GitHub app installed on the account, automatically commented on the fork PRs. Nightjar does not use those comments for any decision.
